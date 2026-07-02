@@ -5,6 +5,11 @@ import SupabaseStatus from '@/components/SupabaseStatus'
 
 const links = [
   {
+    href: '/order',
+    title: 'Online Ordering',
+    description: 'Public menu link for reservation pre-orders, takeaway, and delivery requests.'
+  },
+  {
     href: '/table/1',
     title: 'Guest Flow',
     description: 'Verify a guest, fetch the menu, and place orders for a table.'
@@ -46,7 +51,7 @@ export default function HomePage() {
 
         <div className="buttonRow">
           <Button asChild size="form" className="md:w-auto">
-            <Link href="/table/1">Open guest flow</Link>
+            <Link href="/order">Open online menu</Link>
           </Button>
           <Button asChild variant="secondary" size="form" className="md:w-auto">
             <Link href="/admin/login">Open admin flow</Link>

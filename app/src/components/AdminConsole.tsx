@@ -32,6 +32,7 @@ import type {
   AdminMenuCategory,
   AdminMenuItem,
   AdminOrder,
+  AdminOnlineOrderRequest,
   AdminOutCheck,
   AdminOverviewData,
   AdminTabsData,
@@ -54,6 +55,7 @@ type FlashState = {
 type OrderType = 'table' | 'out'
 type OrderStatus = Database['public']['Tables']['orders']['Row']['status']
 type OrderItemMutationAction = 'decrement' | 'remove'
+type OnlineRequestAction = 'accept' | 'reject' | 'cancel' | 'convert'
 
 const orderStatuses: OrderStatus[] = ['placed', 'preparing', 'served', 'cancelled']
 
@@ -118,6 +120,16 @@ function formatTimestamp(value: string) {
 
 function formatOrderIdentity(name: string, phone: string | null) {
   return phone?.trim() ? `${name} (${phone})` : name
+}
+
+function formatOnlineMode(mode: AdminOnlineOrderRequest['mode']) {
+  if (mode === 'reservation') return 'Reserve table'
+  if (mode === 'delivery') return 'Delivery'
+  return 'Takeaway'
+}
+
+function formatRequestedTime(value: string | null) {
+  return value ? formatTimestamp(value) : 'As soon as possible'
 }
 
 async function fetchOverviewData() {
@@ -193,6 +205,8 @@ export default function AdminConsole({
   const [isTransferringToTab, setIsTransferringToTab] = useState(false)
   const [pendingOrderItemIds, setPendingOrderItemIds] = useState<string[]>([])
   const [removeOrderItemTarget, setRemoveOrderItemTarget] = useState<RemoveOrderItemTarget | null>(null)
+  const [pendingOnlineRequestKey, setPendingOnlineRequestKey] = useState<string | null>(null)
+  const [onlineRequestTableIds, setOnlineRequestTableIds] = useState<Record<string, string>>({})
   const activeOrdersCarouselRef = useRef<HTMLDivElement | null>(null)
   const createMenuRef = useRef<HTMLDivElement | null>(null)
   const adminMenuResultsRef = useRef<HTMLDivElement | null>(null)
@@ -780,6 +794,60 @@ export default function AdminConsole({
 
   }
 
+  async function handleOnlineRequestAction(
+    request: AdminOnlineOrderRequest,
+    action: OnlineRequestAction
+  ) {
+    const tableId = onlineRequestTableIds[request.id] || tables[0]?.id || ''
+
+    if (action === 'convert' && request.mode === 'reservation' && !tableId) {
+      setFlash({
+        tone: 'error',
+        message: 'Choose a table before converting this reservation request.'
+      })
+      return
+    }
+
+    setFlash(null)
+    setPendingOnlineRequestKey(`${request.id}:${action}`)
+
+    const result = await apiFetch<{ message?: string }>(
+      `/api/admin/online-orders/${request.id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          action,
+          tableId: action === 'convert' && request.mode === 'reservation' ? tableId : undefined
+        })
+      },
+      'Could not update the online request.'
+    )
+
+    if (!result.ok) {
+      if (result.status === 401) {
+        router.replace('/admin/login?error=unauthorized')
+        return
+      }
+
+      setFlash({
+        tone: 'error',
+        message: result.message
+      })
+      setPendingOnlineRequestKey(null)
+      return
+    }
+
+    await refreshAdminOverviewState()
+    setFlash({
+      tone: 'success',
+      message: result.data.message ?? 'Online request updated.'
+    })
+    setPendingOnlineRequestKey(null)
+  }
+
   function selectOutCheck(outCheckId: string | null) {
     setSelectedOutCheckId(outCheckId)
 
@@ -1306,6 +1374,161 @@ export default function AdminConsole({
     )
   }
 
+  function renderOnlineRequestCard(request: AdminOnlineOrderRequest) {
+    const isNew = request.status === 'new'
+    const isAccepted = request.status === 'accepted'
+    const tableId = onlineRequestTableIds[request.id] || tables[0]?.id || ''
+    const isAccepting = pendingOnlineRequestKey === `${request.id}:accept`
+    const isRejecting = pendingOnlineRequestKey === `${request.id}:reject`
+    const isCancelling = pendingOnlineRequestKey === `${request.id}:cancel`
+    const isConverting = pendingOnlineRequestKey === `${request.id}:convert`
+
+    return (
+      <SectionCard key={request.id} density="compact" className="bg-[var(--card-bg-strong)]">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge>{formatOnlineMode(request.mode)}</StatusBadge>
+                <StatusBadge variant={request.status === 'new' ? 'default' : 'secondary'}>
+                  {request.status}
+                </StatusBadge>
+              </div>
+              <h2 className="mt-2">{request.customer_name}</h2>
+              <p>{formatOrderIdentity(request.customer_name, request.customer_phone)}</p>
+            </div>
+            <div className="text-left md:text-right">
+              <p className="finePrint">Requested</p>
+              <strong>{formatRequestedTime(request.requested_at)}</strong>
+            </div>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card-bg)] p-4">
+              {request.mode === 'reservation' ? (
+                <>
+                  <SummaryRow>
+                    <span>Party size</span>
+                    <strong>{request.party_size ?? '-'}</strong>
+                  </SummaryRow>
+                  <SummaryRow>
+                    <span>Preference</span>
+                    <strong>{request.seating_preference || 'None'}</strong>
+                  </SummaryRow>
+                </>
+              ) : null}
+              {request.mode === 'delivery' ? (
+                <SummaryRow>
+                  <span>Address</span>
+                  <strong>{request.delivery_address}</strong>
+                </SummaryRow>
+              ) : null}
+              <SummaryRow>
+                <span>Total</span>
+                <strong>{toPrice(request.total_cents)}</strong>
+              </SummaryRow>
+            </div>
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card-bg)] p-4">
+              <p className="finePrint">Items</p>
+              <div className="mt-2 flex flex-col gap-2">
+                {request.items.map((item) => (
+                  <SummaryRow key={item.id}>
+                    <span>{item.item_name} x {item.quantity}</span>
+                    <strong>{toPrice(item.line_total_cents)}</strong>
+                  </SummaryRow>
+                ))}
+              </div>
+              {request.note ? <p className="mt-3">Note: {request.note}</p> : null}
+            </div>
+          </div>
+
+          {isAccepted && request.mode === 'reservation' ? (
+            <div className="formField">
+              <label htmlFor={`online-request-table-${request.id}`}>Assign table</label>
+              <select
+                id={`online-request-table-${request.id}`}
+                value={tableId}
+                onChange={(event) =>
+                  setOnlineRequestTableIds((current) => ({
+                    ...current,
+                    [request.id]: event.target.value
+                  }))
+                }
+              >
+                {tables.map((table) => {
+                  const session = data.sessions.find((entry) => entry.table_id === table.id)
+
+                  return (
+                    <option key={table.id} value={table.id}>
+                      {session ? `${table.label} - active session` : table.label}
+                    </option>
+                  )
+                })}
+              </select>
+            </div>
+          ) : null}
+
+          <div className="buttonRow">
+            {isNew ? (
+              <>
+                <LoadingButton
+                  size="form"
+                  className="md:w-auto"
+                  type="button"
+                  loading={isAccepting}
+                  loadingLabel="Accepting..."
+                  disabled={Boolean(pendingOnlineRequestKey)}
+                  onClick={() => void handleOnlineRequestAction(request, 'accept')}
+                >
+                  Accept
+                </LoadingButton>
+                <LoadingButton
+                  size="form"
+                  variant="secondary"
+                  className="md:w-auto"
+                  type="button"
+                  loading={isRejecting}
+                  loadingLabel="Rejecting..."
+                  disabled={Boolean(pendingOnlineRequestKey)}
+                  onClick={() => void handleOnlineRequestAction(request, 'reject')}
+                >
+                  Reject
+                </LoadingButton>
+              </>
+            ) : null}
+            {isAccepted ? (
+              <>
+                <LoadingButton
+                  size="form"
+                  className="md:w-auto"
+                  type="button"
+                  loading={isConverting}
+                  loadingLabel="Converting..."
+                  disabled={Boolean(pendingOnlineRequestKey)}
+                  onClick={() => void handleOnlineRequestAction(request, 'convert')}
+                >
+                  {request.mode === 'reservation' ? 'Assign to table' : 'Create out check'}
+                </LoadingButton>
+                <LoadingButton
+                  size="form"
+                  variant="secondary"
+                  className="md:w-auto"
+                  type="button"
+                  loading={isCancelling}
+                  loadingLabel="Cancelling..."
+                  disabled={Boolean(pendingOnlineRequestKey)}
+                  onClick={() => void handleOnlineRequestAction(request, 'cancel')}
+                >
+                  Cancel
+                </LoadingButton>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </SectionCard>
+    )
+  }
+
   function jumpToAdminMenuCategory(categoryId: string, anchorId: string) {
     const container = adminMenuResultsRef.current
     const element = document.getElementById(anchorId)
@@ -1383,6 +1606,27 @@ export default function AdminConsole({
       </div>
 
       {flash ? <FlashMessage tone={flash.tone}>{flash.message}</FlashMessage> : null}
+
+      <SectionCard>
+        <div className="activeOrdersHeader">
+          <div>
+            <p className="eyebrow">Online requests</p>
+            <h2>Customer requests</h2>
+            <p>Accept requests first, then convert accepted requests into normal table or out-check orders.</p>
+          </div>
+          <StatusBadge>{data.onlineOrderRequests.length}</StatusBadge>
+        </div>
+
+        {data.onlineOrderRequests.length === 0 ? (
+          <p className="finePrint">
+            <em>No new online requests.</em>
+          </p>
+        ) : (
+          <div className="grid">
+            {data.onlineOrderRequests.map((request) => renderOnlineRequestCard(request))}
+          </div>
+        )}
+      </SectionCard>
 
       <SectionCard>
         <div className="activeOrdersHeader">

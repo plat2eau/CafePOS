@@ -266,6 +266,136 @@ export type Database = {
           }
         ]
       }
+      online_order_request_items: {
+        Row: {
+          created_at: string
+          id: string
+          item_name: string
+          line_total_cents: number
+          menu_item_id: string | null
+          online_order_request_id: string
+          portion: 'half' | 'full' | null
+          quantity: number
+          unit_price_cents: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_name: string
+          line_total_cents: number
+          menu_item_id?: string | null
+          online_order_request_id: string
+          portion?: 'half' | 'full' | null
+          quantity: number
+          unit_price_cents: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_name?: string
+          line_total_cents?: number
+          menu_item_id?: string | null
+          online_order_request_id?: string
+          portion?: 'half' | 'full' | null
+          quantity?: number
+          unit_price_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'online_order_request_items_menu_item_id_fkey'
+            columns: ['menu_item_id']
+            isOneToOne: false
+            referencedRelation: 'menu_items'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'online_order_request_items_request_id_fkey'
+            columns: ['online_order_request_id']
+            isOneToOne: false
+            referencedRelation: 'online_order_requests'
+            referencedColumns: ['id']
+          }
+        ]
+      }
+      online_order_requests: {
+        Row: {
+          converted_order_id: string | null
+          converted_out_check_id: string | null
+          converted_session_id: string | null
+          created_at: string
+          customer_name: string
+          customer_phone: string
+          delivery_address: string | null
+          id: string
+          mode: 'reservation' | 'takeaway' | 'delivery'
+          note: string | null
+          party_size: number | null
+          requested_at: string | null
+          seating_preference: string | null
+          status: 'new' | 'accepted' | 'rejected' | 'cancelled' | 'converted' | 'completed'
+          total_cents: number
+          updated_at: string
+        }
+        Insert: {
+          converted_order_id?: string | null
+          converted_out_check_id?: string | null
+          converted_session_id?: string | null
+          created_at?: string
+          customer_name: string
+          customer_phone: string
+          delivery_address?: string | null
+          id?: string
+          mode: 'reservation' | 'takeaway' | 'delivery'
+          note?: string | null
+          party_size?: number | null
+          requested_at?: string | null
+          seating_preference?: string | null
+          status?: 'new' | 'accepted' | 'rejected' | 'cancelled' | 'converted' | 'completed'
+          total_cents?: number
+          updated_at?: string
+        }
+        Update: {
+          converted_order_id?: string | null
+          converted_out_check_id?: string | null
+          converted_session_id?: string | null
+          created_at?: string
+          customer_name?: string
+          customer_phone?: string
+          delivery_address?: string | null
+          id?: string
+          mode?: 'reservation' | 'takeaway' | 'delivery'
+          note?: string | null
+          party_size?: number | null
+          requested_at?: string | null
+          seating_preference?: string | null
+          status?: 'new' | 'accepted' | 'rejected' | 'cancelled' | 'converted' | 'completed'
+          total_cents?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'online_order_requests_converted_order_id_fkey'
+            columns: ['converted_order_id']
+            isOneToOne: false
+            referencedRelation: 'orders'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'online_order_requests_converted_out_check_id_fkey'
+            columns: ['converted_out_check_id']
+            isOneToOne: false
+            referencedRelation: 'out_checks'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'online_order_requests_converted_session_id_fkey'
+            columns: ['converted_session_id']
+            isOneToOne: false
+            referencedRelation: 'table_sessions'
+            referencedColumns: ['id']
+          }
+        ]
+      }
       orders: {
         Row: {
           archived_at: string | null

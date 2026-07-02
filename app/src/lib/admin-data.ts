@@ -58,6 +58,35 @@ export type AdminServiceRequest = {
   guest_name: string | null
 }
 
+export type AdminOnlineOrderRequestItem = {
+  id: string
+  menu_item_id: string | null
+  item_name: string
+  portion: 'half' | 'full' | null
+  quantity: number
+  unit_price_cents: number
+  line_total_cents: number
+}
+
+export type AdminOnlineOrderRequest = {
+  id: string
+  mode: 'reservation' | 'takeaway' | 'delivery'
+  status: 'new' | 'accepted' | 'rejected' | 'cancelled' | 'converted' | 'completed'
+  customer_name: string
+  customer_phone: string
+  requested_at: string | null
+  party_size: number | null
+  seating_preference: string | null
+  delivery_address: string | null
+  note: string | null
+  total_cents: number
+  converted_order_id: string | null
+  converted_out_check_id: string | null
+  converted_session_id: string | null
+  created_at: string
+  items: AdminOnlineOrderRequestItem[]
+}
+
 export type AdminSession = {
   id: string
   table_id: string
@@ -158,6 +187,7 @@ export type AdminOverviewData = {
   outChecks: AdminOutCheck[]
   orders: AdminOrder[]
   serviceRequests: AdminServiceRequest[]
+  onlineOrderRequests: AdminOnlineOrderRequest[]
 }
 
 export type AdminDashboardRange = {
@@ -497,7 +527,11 @@ async function fetchOrdersWithItems(options?: {
 
 export async function getAdminOverviewData(): Promise<AdminOverviewData> {
   const supabase = createServerSupabaseClient()
-  const [{ data: sessions, error: sessionsError }, { data: outChecks, error: outChecksError }] =
+  const [
+    { data: sessions, error: sessionsError },
+    { data: outChecks, error: outChecksError },
+    { data: onlineRequests, error: onlineRequestsError }
+  ] =
     await Promise.all([
       supabase
         .from('table_sessions')
@@ -508,7 +542,15 @@ export async function getAdminOverviewData(): Promise<AdminOverviewData> {
         .from('out_checks')
         .select('id, customer_name, customer_phone, created_at')
         .eq('status', 'open')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('online_order_requests')
+        .select(
+          'id, mode, status, customer_name, customer_phone, requested_at, party_size, seating_preference, delivery_address, note, total_cents, converted_order_id, converted_out_check_id, converted_session_id, created_at'
+        )
+        .in('status', ['new', 'accepted'])
         .order('created_at', { ascending: false })
+        .limit(30)
     ])
 
   if (sessionsError) {
@@ -521,6 +563,14 @@ export async function getAdminOverviewData(): Promise<AdminOverviewData> {
 
   if (outChecksError) {
     throw new Error('Could not load open out checks.')
+  }
+
+  if (onlineRequestsError) {
+    throwDataLoadError(
+      'adminData.getAdminOverviewData.onlineRequests',
+      'Could not load online order requests.',
+      onlineRequestsError
+    )
   }
 
   const activeSessionIds = (sessions ?? []).map((session) => session.id)
@@ -547,7 +597,38 @@ export async function getAdminOverviewData(): Promise<AdminOverviewData> {
     )
   }
 
+  const onlineRequestIds = (onlineRequests ?? []).map((request) => request.id)
+  const { data: onlineRequestItems, error: onlineRequestItemsError } = onlineRequestIds.length
+    ? await supabase
+        .from('online_order_request_items')
+        .select('id, online_order_request_id, menu_item_id, item_name, portion, quantity, unit_price_cents, line_total_cents')
+        .in('online_order_request_id', onlineRequestIds)
+    : { data: [], error: null }
+
+  if (onlineRequestItemsError) {
+    throwDataLoadError(
+      'adminData.getAdminOverviewData.onlineRequestItems',
+      'Could not load online order request items.',
+      onlineRequestItemsError
+    )
+  }
+
   const sessionNameById = new Map((sessions ?? []).map((session) => [session.id, session.guest_name]))
+  const onlineItemsByRequestId = new Map<string, AdminOnlineOrderRequestItem[]>()
+
+  for (const item of onlineRequestItems ?? []) {
+    const list = onlineItemsByRequestId.get(item.online_order_request_id) ?? []
+    list.push({
+      id: item.id,
+      menu_item_id: item.menu_item_id,
+      item_name: item.item_name,
+      portion: item.portion,
+      quantity: item.quantity,
+      unit_price_cents: item.unit_price_cents,
+      line_total_cents: item.line_total_cents
+    })
+    onlineItemsByRequestId.set(item.online_order_request_id, list)
+  }
 
   return {
     generatedAt: new Date().toISOString(),
@@ -560,6 +641,10 @@ export async function getAdminOverviewData(): Promise<AdminOverviewData> {
     serviceRequests: (serviceRequests ?? []).map((request) => ({
       ...request,
       guest_name: sessionNameById.get(request.session_id) ?? null
+    })),
+    onlineOrderRequests: (onlineRequests ?? []).map((request) => ({
+      ...request,
+      items: onlineItemsByRequestId.get(request.id) ?? []
     }))
   }
 }
