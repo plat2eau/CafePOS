@@ -34,12 +34,14 @@ type BuildReceiptPayloadOptions = {
   activeSession: Pick<AdminSession, 'guest_name'> | null
   recentOrders: AdminOrder[]
   discountPercentage?: number | null
+  discountAmountCents?: number | null
 }
 
 type BuildReceiptPayloadForOrdersOptions = {
   guestName: string
   orders: AdminOrder[]
   discountPercentage?: number | null
+  discountAmountCents?: number | null
 }
 
 export function toReceiptPrice(priceCents: number) {
@@ -94,7 +96,8 @@ export function buildReceiptQrValue(payload: ReceiptPayload) {
 export function buildReceiptPayload({
   activeSession,
   recentOrders,
-  discountPercentage
+  discountPercentage,
+  discountAmountCents
 }: BuildReceiptPayloadOptions): ReceiptPayload | null {
   if (!activeSession) {
     return null
@@ -103,14 +106,16 @@ export function buildReceiptPayload({
   return buildReceiptPayloadForOrders({
     guestName: activeSession.guest_name,
     orders: recentOrders,
-    discountPercentage
+    discountPercentage,
+    discountAmountCents
   })
 }
 
 export function buildReceiptPayloadForOrders({
   guestName,
   orders,
-  discountPercentage
+  discountPercentage,
+  discountAmountCents
 }: BuildReceiptPayloadForOrdersOptions): ReceiptPayload {
   const normalizedGuestName = guestName.trim() || 'Guest'
 
@@ -123,9 +128,13 @@ export function buildReceiptPayloadForOrders({
     typeof discountPercentage === 'number' && Number.isFinite(discountPercentage) && discountPercentage > 0
       ? Math.min(discountPercentage, 100)
       : null
-  const discountAmountCents = normalizedDiscountPercentage
+  const normalizedDiscountAmountCents =
+    typeof discountAmountCents === 'number' && Number.isFinite(discountAmountCents) && discountAmountCents > 0
+      ? Math.min(Math.round(discountAmountCents), subtotalCents)
+      : null
+  const resolvedDiscountAmountCents = normalizedDiscountPercentage
     ? Math.round((subtotalCents * normalizedDiscountPercentage) / 100)
-    : null
+    : normalizedDiscountAmountCents
 
   return {
     generatedAt: new Date().toISOString(),
@@ -146,9 +155,17 @@ export function buildReceiptPayloadForOrders({
     })),
     subtotalCents,
     discountPercentage: normalizedDiscountPercentage,
-    discountAmountCents,
-    grandTotalCents: subtotalCents - (discountAmountCents ?? 0)
+    discountAmountCents: resolvedDiscountAmountCents,
+    grandTotalCents: subtotalCents - (resolvedDiscountAmountCents ?? 0)
   }
+}
+
+export function getReceiptDiscountLabel(payload: Pick<ReceiptPayload, 'discountPercentage' | 'discountAmountCents'>) {
+  if (!payload.discountAmountCents) {
+    return null
+  }
+
+  return payload.discountPercentage ? `Discount (${payload.discountPercentage}%)` : 'Discount'
 }
 
 export function buildBluetoothPrintJson(payload: ReceiptPayload) {
@@ -165,6 +182,7 @@ export function buildBluetoothPrintJson(payload: ReceiptPayload) {
     quantityColumnWidth,
     amountColumnWidth
   )
+  const discountLabel = getReceiptDiscountLabel(payload)
   const lines: Array<Record<string, number | string>> = [
     {
       type: 0,
@@ -293,11 +311,11 @@ export function buildBluetoothPrintJson(payload: ReceiptPayload) {
       align: 1,
       format: 0
     },
-    ...(payload.discountPercentage && payload.discountAmountCents
+    ...(discountLabel && payload.discountAmountCents
       ? [
           {
             type: 0,
-            content: `Discount (${payload.discountPercentage}%)  -${toReceiptPrice(payload.discountAmountCents)}`,
+            content: `${discountLabel}  -${toReceiptPrice(payload.discountAmountCents)}`,
             bold: 0,
             align: 2,
             format: 0

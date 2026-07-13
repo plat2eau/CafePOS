@@ -7,7 +7,6 @@ import type { AdminTabDetailData, AdminTabsData } from '@/lib/admin-data'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -309,11 +308,6 @@ export default function AdminTabsClient({ initialData, initialDetail }: AdminTab
               />
             </div>
             <DialogFooter>
-              <DialogClose asChild disabled={isPaying}>
-                <Button variant="secondary" size="form" type="button">
-                  Cancel
-                </Button>
-              </DialogClose>
               <LoadingButton
                 size="form"
                 type="button"
@@ -419,11 +413,6 @@ export default function AdminTabsClient({ initialData, initialDetail }: AdminTab
             </div>
           </div>
           <DialogFooter>
-            <DialogClose asChild disabled={isCreating}>
-              <Button variant="secondary" size="form" type="button">
-                Cancel
-              </Button>
-            </DialogClose>
             <LoadingButton
               size="form"
               type="button"

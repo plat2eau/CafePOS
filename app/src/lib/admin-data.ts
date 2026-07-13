@@ -189,7 +189,10 @@ export type AdminDashboardOrderItem = {
 
 export type AdminDashboardOrderDetail = {
   id: string
+  sessionId: string | null
+  outCheckId: string | null
   tableId: string | null
+  tableLabel: string | null
   createdAt: string
   status: AdminOrder['status']
   note: string | null
@@ -198,6 +201,10 @@ export type AdminDashboardOrderDetail = {
   orderedByPhone: string
   guestName: string | null
   guestPhone: string | null
+  sessionStartedAt: string | null
+  outCheckCustomerName: string | null
+  outCheckCustomerPhone: string | null
+  outCheckCreatedAt: string | null
   items: AdminDashboardOrderItem[]
 }
 
@@ -652,7 +659,7 @@ export async function getAdminDashboardData(options?: {
   const orderSessionsResult = orderSessionIds.length
     ? await supabase
         .from('table_sessions')
-        .select('id, guest_name, guest_phone')
+        .select('id, table_id, guest_name, guest_phone, started_at')
         .in('id', orderSessionIds)
     : { data: [], error: null }
 
@@ -668,11 +675,60 @@ export async function getAdminDashboardData(options?: {
     (orderSessionsResult.data ?? []).map((session) => [
       session.id,
       {
+        tableId: session.table_id,
         guestName: session.guest_name,
-        guestPhone: session.guest_phone
+        guestPhone: session.guest_phone,
+        startedAt: session.started_at
       }
     ])
   )
+  const orderOutCheckIds = Array.from(
+    new Set(
+      orders
+        .map((order) => order.out_check_id)
+        .filter((outCheckId): outCheckId is string => Boolean(outCheckId))
+    )
+  )
+  const orderTableIds = Array.from(
+    new Set(
+      orders
+        .map((order) => order.table_id)
+        .filter((tableId): tableId is string => Boolean(tableId))
+    )
+  )
+  const [outChecksResult, tablesResult] = await Promise.all([
+    orderOutCheckIds.length
+      ? supabase
+          .from('out_checks')
+          .select('id, customer_name, customer_phone, created_at')
+          .in('id', orderOutCheckIds)
+      : Promise.resolve({ data: [], error: null }),
+    orderTableIds.length
+      ? supabase
+          .from('tables')
+          .select('id, label')
+          .in('id', orderTableIds)
+      : Promise.resolve({ data: [], error: null })
+  ])
+
+  if (outChecksResult.error) {
+    throwDataLoadError(
+      'adminData.getAdminDashboardData.outChecks',
+      'Could not load dashboard out checks.',
+      outChecksResult.error
+    )
+  }
+
+  if (tablesResult.error) {
+    throwDataLoadError(
+      'adminData.getAdminDashboardData.tables',
+      'Could not load dashboard table labels.',
+      tablesResult.error
+    )
+  }
+
+  const outCheckById = new Map((outChecksResult.data ?? []).map((outCheck) => [outCheck.id, outCheck]))
+  const tableLabelById = new Map((tablesResult.data ?? []).map((table) => [table.id, table.label]))
   const orderItemsByOrderId = new Map<string, AdminDashboardOrderItem[]>()
 
   for (const item of orderItemsResult.data ?? []) {
@@ -693,10 +749,14 @@ export async function getAdminDashboardData(options?: {
     )
     .map((order) => {
       const sessionGuest = order.session_id ? sessionGuestById.get(order.session_id) : null
+      const outCheck = order.out_check_id ? outCheckById.get(order.out_check_id) : null
 
       return {
         id: order.id,
+        sessionId: order.session_id,
+        outCheckId: order.out_check_id,
         tableId: order.table_id,
+        tableLabel: order.table_id ? tableLabelById.get(order.table_id) ?? null : null,
         createdAt: order.created_at,
         status: order.status,
         note: order.note,
@@ -705,6 +765,10 @@ export async function getAdminDashboardData(options?: {
         orderedByPhone: order.ordered_by_phone,
         guestName: sessionGuest?.guestName ?? null,
         guestPhone: sessionGuest?.guestPhone ?? null,
+        sessionStartedAt: sessionGuest?.startedAt ?? null,
+        outCheckCustomerName: outCheck?.customer_name ?? null,
+        outCheckCustomerPhone: outCheck?.customer_phone ?? null,
+        outCheckCreatedAt: outCheck?.created_at ?? null,
         items: orderItemsByOrderId.get(order.id) ?? []
       }
     })

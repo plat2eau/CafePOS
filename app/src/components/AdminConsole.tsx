@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Fragment } from 'react'
+import type { SyntheticEvent } from 'react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { EmptyStateCard, OrderCard, ServiceRequestCard } from '@/components/AppCards'
@@ -10,7 +11,6 @@ import { ActionGroup } from '@/components/ui/action-group'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -26,6 +26,7 @@ import { StatusBadge } from '@/components/ui/status-badge'
 import { SummaryRow } from '@/components/ui/summary-row'
 import { Textarea } from '@/components/ui/textarea'
 import { searchMenuItems } from '@/lib/menu-search'
+import { buildKotPayloadForOrders } from '@/lib/kot-print'
 import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
 import { apiFetch } from '@/lib/api-client'
 import type {
@@ -54,6 +55,7 @@ type FlashState = {
 type OrderType = 'table' | 'out'
 type OrderStatus = Database['public']['Tables']['orders']['Row']['status']
 type OrderItemMutationAction = 'decrement' | 'remove'
+type DiscountMode = 'percentage' | 'amount'
 
 const orderStatuses: OrderStatus[] = ['placed', 'preparing', 'served', 'cancelled']
 
@@ -71,6 +73,15 @@ type RemoveOrderItemTarget = {
   itemId: string
   itemName: string
   cancelsOrder: boolean
+}
+
+type ClearTargetSnapshot = {
+  tableId: string
+  tableLabel: string
+  sessionId: string
+  guestName: string
+  guestPhone: string | null
+  orders: AdminOrder[]
 }
 
 function buildQuantityKey(itemId: string, portion?: Portion | null) {
@@ -96,6 +107,10 @@ function parsePriceToCents(value: string) {
   if (!Number.isFinite(numberValue) || numberValue < 0) return null
 
   return Math.round(numberValue * 100)
+}
+
+function normalizePhone(value: string) {
+  return value.replace(/\D/g, '')
 }
 
 function createLocalId() {
@@ -167,6 +182,7 @@ export default function AdminConsole({
   const [expandedOutCheckId, setExpandedOutCheckId] = useState<string | null>(null)
   const [isAddOrderDialogOpen, setIsAddOrderDialogOpen] = useState(false)
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false)
+  const [openTableMenuId, setOpenTableMenuId] = useState<string | null>(null)
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
   const [orderType, setOrderType] = useState<OrderType>(tables.length > 0 ? 'table' : 'out')
   const [selectedTableId, setSelectedTableId] = useState(tables[0]?.id ?? '')
@@ -181,8 +197,21 @@ export default function AdminConsole({
   const [customItemPrice, setCustomItemPrice] = useState('')
   const [pendingStatusKey, setPendingStatusKey] = useState<string | null>(null)
   const [clearTargetTableId, setClearTargetTableId] = useState<string | null>(null)
+  const [clearTargetSnapshot, setClearTargetSnapshot] = useState<ClearTargetSnapshot | null>(null)
   const [isClearingTable, setIsClearingTable] = useState(false)
   const [isOpeningReceipt, setIsOpeningReceipt] = useState(false)
+  const [pendingKotTableId, setPendingKotTableId] = useState<string | null>(null)
+  const [kotDialogTableId, setKotDialogTableId] = useState<string | null>(null)
+  const [kotLaunchMessage, setKotLaunchMessage] = useState<string | null>(null)
+  const [kotPrintFrameUrl, setKotPrintFrameUrl] = useState<string | null>(null)
+  const [receiptLaunchMessage, setReceiptLaunchMessage] = useState<string | null>(null)
+  const [receiptPrintFrameUrl, setReceiptPrintFrameUrl] = useState<string | null>(null)
+  const [isTableTransferDialogOpen, setIsTableTransferDialogOpen] = useState(false)
+  const [tabSearchQuery, setTabSearchQuery] = useState('')
+  const [isCreatingInlineTab, setIsCreatingInlineTab] = useState(false)
+  const [inlineTabName, setInlineTabName] = useState('')
+  const [inlineTabPhone, setInlineTabPhone] = useState('')
+  const [discountMode, setDiscountMode] = useState<DiscountMode>('percentage')
   const [discountPercentage, setDiscountPercentage] = useState('')
   const [pendingReceiptOutCheckId, setPendingReceiptOutCheckId] = useState<string | null>(null)
   const [closeTargetOutCheckId, setCloseTargetOutCheckId] = useState<string | null>(null)
@@ -195,6 +224,7 @@ export default function AdminConsole({
   const [removeOrderItemTarget, setRemoveOrderItemTarget] = useState<RemoveOrderItemTarget | null>(null)
   const activeOrdersCarouselRef = useRef<HTMLDivElement | null>(null)
   const createMenuRef = useRef<HTMLDivElement | null>(null)
+  const tableMenuRef = useRef<HTMLDivElement | null>(null)
   const adminMenuResultsRef = useRef<HTMLDivElement | null>(null)
   const adminNavigatorInnerRef = useRef<HTMLDivElement | null>(null)
   const lastNavigatorScrollIdRef = useRef<string | null>(null)
@@ -254,6 +284,32 @@ export default function AdminConsole({
   }, [isCreateMenuOpen])
 
   useEffect(() => {
+    if (!openTableMenuId) {
+      return
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      if (!tableMenuRef.current?.contains(event.target as Node)) {
+        setOpenTableMenuId(null)
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpenTableMenuId(null)
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [openTableMenuId])
+
+  useEffect(() => {
     const shouldLoadTabs = Boolean(clearTargetTableId || closeTargetOutCheckId)
 
     if (!shouldLoadTabs || tabsData) {
@@ -261,6 +317,10 @@ export default function AdminConsole({
     }
 
     let cancelled = false
+    const activeClearSession = clearTargetTableId
+      ? data.sessions.find((session) => session.table_id === clearTargetTableId)
+      : null
+    const activeClearPhone = normalizePhone(activeClearSession?.guest_phone ?? '')
     setIsLoadingTabs(true)
 
     async function loadTabs() {
@@ -272,7 +332,17 @@ export default function AdminConsole({
 
       if (nextTabsData) {
         setTabsData(nextTabsData)
-        setSelectedTabAccountId((current) => current || nextTabsData.tabs[0]?.id || '')
+        setSelectedTabAccountId((current) => {
+          if (current && nextTabsData.tabs.some((tab) => tab.id === current)) {
+            return current
+          }
+
+          const matchingPhoneTab = activeClearPhone
+            ? nextTabsData.tabs.find((tab) => tab.phone === activeClearPhone)
+            : null
+
+          return matchingPhoneTab?.id || nextTabsData.tabs[0]?.id || ''
+        })
       }
 
       setIsLoadingTabs(false)
@@ -283,7 +353,20 @@ export default function AdminConsole({
     return () => {
       cancelled = true
     }
-  }, [clearTargetTableId, closeTargetOutCheckId, tabsData])
+  }, [clearTargetTableId, closeTargetOutCheckId, data.sessions, tabsData])
+
+  useEffect(() => {
+    if (!clearTargetTableId) {
+      return
+    }
+
+    setReceiptLaunchMessage(null)
+    setReceiptPrintFrameUrl(null)
+    setIsTableTransferDialogOpen(false)
+    setTabSearchQuery('')
+    setInlineTabName(clearTargetSnapshot?.guestName ?? '')
+    setInlineTabPhone(normalizePhone(clearTargetSnapshot?.guestPhone ?? ''))
+  }, [clearTargetTableId, clearTargetSnapshot])
 
   useEffect(() => {
     setOrderType((current) => (current === 'table' && tables.length === 0 ? 'out' : current))
@@ -299,9 +382,14 @@ export default function AdminConsole({
       setExpandedTableId(null)
     }
 
-    if (clearTargetTableId && !data.sessions.some((session) => session.table_id === clearTargetTableId)) {
+    if (
+      clearTargetTableId &&
+      !clearTargetSnapshot &&
+      !data.sessions.some((session) => session.table_id === clearTargetTableId)
+    ) {
       setClearTargetTableId(null)
       setDiscountPercentage('')
+      setDiscountMode('percentage')
     }
 
     if (selectedOutCheckId && !data.outChecks.some((outCheck) => outCheck.id === selectedOutCheckId)) {
@@ -315,6 +403,7 @@ export default function AdminConsole({
     }
   }, [
     clearTargetTableId,
+    clearTargetSnapshot,
     data.outChecks,
     data.sessions,
     expandedOutCheckId,
@@ -495,7 +584,89 @@ export default function AdminConsole({
     data.outChecks.find((outCheck) => outCheck.id === selectedOutCheckId) ?? null
   const clearTargetSession =
     data.sessions.find((session) => session.table_id === clearTargetTableId) ?? null
-  const clearTargetOrders = clearTargetTableId ? ordersByTable.get(clearTargetTableId) ?? [] : []
+  const clearTargetSnapshotForTable =
+    clearTargetSnapshot && clearTargetSnapshot.tableId === clearTargetTableId ? clearTargetSnapshot : null
+  const activeClearTarget = clearTargetSession
+    ? {
+      tableId: clearTargetSession.table_id,
+      tableLabel: clearTargetTableId
+        ? tableLabelById.get(clearTargetTableId) ?? `Table ${clearTargetTableId}`
+        : '',
+      sessionId: clearTargetSession.id,
+      guestName: clearTargetSession.guest_name,
+      guestPhone: clearTargetSession.guest_phone
+    }
+    : clearTargetSnapshotForTable
+  const liveClearTargetOrders = clearTargetTableId ? ordersByTable.get(clearTargetTableId) ?? [] : []
+  const clearTargetOrders =
+    liveClearTargetOrders.length > 0 ? liveClearTargetOrders : clearTargetSnapshotForTable?.orders ?? []
+  const clearTargetTableLabel = clearTargetTableId
+    ? activeClearTarget?.tableLabel ?? tableLabelById.get(clearTargetTableId) ?? `Table ${clearTargetTableId}`
+    : ''
+  const clearTargetSubtotalCents = clearTargetOrders.reduce((sum, order) => sum + order.total_cents, 0)
+  const clearTargetDiscountPercentage =
+    discountMode === 'percentage' && discountPercentage.trim() !== ''
+      ? Number.parseFloat(discountPercentage)
+      : null
+  const clearTargetDiscountAmountCents =
+    discountMode === 'amount' && discountPercentage.trim() !== ''
+      ? parsePriceToCents(discountPercentage)
+      : null
+  const clearTargetReceiptPayload =
+    activeClearTarget && clearTargetOrders.length > 0
+      ? buildReceiptPayloadForOrders({
+        guestName: activeClearTarget.guestName,
+        orders: clearTargetOrders,
+        discountPercentage: clearTargetDiscountPercentage,
+        discountAmountCents: clearTargetDiscountAmountCents
+      })
+      : null
+  const normalizedTabSearchQuery = tabSearchQuery.trim().toLowerCase()
+  const normalizedClearTargetPhone = normalizePhone(activeClearTarget?.guestPhone ?? '')
+  const tabTransferAmountCents = clearTargetSubtotalCents
+  const sortedTabs = useMemo(() => {
+    const tabs = tabsData?.tabs ?? []
+
+    return [...tabs].sort((left, right) => {
+      const leftMatchesPhone = normalizedClearTargetPhone && left.phone === normalizedClearTargetPhone
+      const rightMatchesPhone = normalizedClearTargetPhone && right.phone === normalizedClearTargetPhone
+
+      if (leftMatchesPhone !== rightMatchesPhone) {
+        return leftMatchesPhone ? -1 : 1
+      }
+
+      if (right.due_cents !== left.due_cents) {
+        return right.due_cents - left.due_cents
+      }
+
+      return left.name.localeCompare(right.name)
+    })
+  }, [normalizedClearTargetPhone, tabsData])
+  const filteredTabs = useMemo(() => {
+    if (!normalizedTabSearchQuery) {
+      return sortedTabs
+    }
+
+    return sortedTabs.filter((tab) =>
+      `${tab.name} ${tab.phone}`.toLowerCase().includes(normalizedTabSearchQuery)
+    )
+  }, [normalizedTabSearchQuery, sortedTabs])
+  const selectedTabAccount = (tabsData?.tabs ?? []).find((tab) => tab.id === selectedTabAccountId) ?? null
+  useEffect(() => {
+    if (!clearTargetTableId || sortedTabs.length === 0) {
+      return
+    }
+
+    setSelectedTabAccountId((current) =>
+      sortedTabs.some((tab) => tab.id === current) ? current : sortedTabs[0]?.id ?? ''
+    )
+  }, [clearTargetTableId, sortedTabs])
+  const kotTargetSession =
+    data.sessions.find((session) => session.table_id === kotDialogTableId) ?? null
+  const kotTargetOrders = kotDialogTableId ? ordersByTable.get(kotDialogTableId) ?? [] : []
+  const kotTargetTableLabel = kotDialogTableId
+    ? tableLabelById.get(kotDialogTableId) ?? `Table ${kotDialogTableId}`
+    : ''
   const closeTargetOutCheck =
     data.outChecks.find((outCheck) => outCheck.id === closeTargetOutCheckId) ?? null
   const searchSummary = normalizedSearchQuery
@@ -754,6 +925,7 @@ export default function AdminConsole({
 
     if (!result.ok) {
       if (result.status === 401) {
+        setIsClearingTable(false)
         router.replace('/admin/login?error=unauthorized')
         return
       }
@@ -1095,7 +1267,7 @@ export default function AdminConsole({
   }
 
   async function handleClearTable() {
-    if (!clearTargetTableId || !clearTargetSession) {
+    if (!clearTargetTableId || !activeClearTarget) {
       return
     }
 
@@ -1110,7 +1282,7 @@ export default function AdminConsole({
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          sessionId: clearTargetSession.id
+          sessionId: activeClearTarget.sessionId
         })
       },
       'Could not clear the table session.'
@@ -1137,10 +1309,10 @@ export default function AdminConsole({
     } else {
       setData((current) => ({
         ...current,
-        sessions: current.sessions.filter((session) => session.id !== clearTargetSession.id),
-        orders: current.orders.filter((order) => order.session_id !== clearTargetSession.id),
+        sessions: current.sessions.filter((session) => session.id !== activeClearTarget.sessionId),
+        orders: current.orders.filter((order) => order.session_id !== activeClearTarget.sessionId),
         serviceRequests: current.serviceRequests.filter(
-          (request) => request.session_id !== clearTargetSession.id
+          (request) => request.session_id !== activeClearTarget.sessionId
         )
       }))
     }
@@ -1150,7 +1322,15 @@ export default function AdminConsole({
     }
 
     setClearTargetTableId(null)
+    setClearTargetSnapshot(null)
     setDiscountPercentage('')
+    setDiscountMode('percentage')
+    setReceiptLaunchMessage(null)
+    setReceiptPrintFrameUrl(null)
+    setIsTableTransferDialogOpen(false)
+    setTabSearchQuery('')
+    setInlineTabName('')
+    setInlineTabPhone('')
     setFlash({
       tone: 'success',
       message: result.data?.message ?? 'Table session cleared.'
@@ -1158,8 +1338,8 @@ export default function AdminConsole({
     setIsClearingTable(false)
   }
 
-  async function handleTransferTableToTab() {
-    if (!clearTargetTableId || !clearTargetSession || !selectedTabAccountId) {
+  async function handleTransferTableToTab(tabAccountId = selectedTabAccountId) {
+    if (!clearTargetTableId || !activeClearTarget || !tabAccountId) {
       setFlash({ tone: 'error', message: 'Choose a tab account first.' })
       return
     }
@@ -1175,8 +1355,8 @@ export default function AdminConsole({
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          sessionId: clearTargetSession.id,
-          tabAccountId: selectedTabAccountId
+          sessionId: activeClearTarget.sessionId,
+          tabAccountId
         })
       },
       'Could not transfer the table session to tab.'
@@ -1184,6 +1364,7 @@ export default function AdminConsole({
 
     if (!result.ok) {
       if (result.status === 401) {
+        setIsTransferringToTab(false)
         router.replace('/admin/login?error=unauthorized')
         return
       }
@@ -1203,10 +1384,10 @@ export default function AdminConsole({
     } else {
       setData((current) => ({
         ...current,
-        sessions: current.sessions.filter((session) => session.id !== clearTargetSession.id),
-        orders: current.orders.filter((order) => order.session_id !== clearTargetSession.id),
+        sessions: current.sessions.filter((session) => session.id !== activeClearTarget.sessionId),
+        orders: current.orders.filter((order) => order.session_id !== activeClearTarget.sessionId),
         serviceRequests: current.serviceRequests.filter(
-          (request) => request.session_id !== clearTargetSession.id
+          (request) => request.session_id !== activeClearTarget.sessionId
         )
       }))
     }
@@ -1217,7 +1398,15 @@ export default function AdminConsole({
 
     setTabsData(null)
     setClearTargetTableId(null)
+    setClearTargetSnapshot(null)
     setDiscountPercentage('')
+    setDiscountMode('percentage')
+    setReceiptLaunchMessage(null)
+    setReceiptPrintFrameUrl(null)
+    setIsTableTransferDialogOpen(false)
+    setTabSearchQuery('')
+    setInlineTabName('')
+    setInlineTabPhone('')
     setFlash({
       tone: 'success',
       message: result.data?.message ?? 'Table session transferred to tab.'
@@ -1225,22 +1414,13 @@ export default function AdminConsole({
     setIsTransferringToTab(false)
   }
 
-  async function handleOpenTableReceipt() {
-    if (!clearTargetSession) {
-      return
+  async function createTableReceiptToken() {
+    if (!clearTargetReceiptPayload) {
+      setFlash({ tone: 'error', message: 'No receipt is available for this table.' })
+      return null
     }
 
-    setFlash(null)
-    setIsOpeningReceipt(true)
-
-    const payload = buildReceiptPayloadForOrders({
-      guestName: clearTargetSession.guest_name,
-      orders: clearTargetOrders,
-      discountPercentage:
-        discountPercentage.trim() === '' ? null : Number.parseFloat(discountPercentage)
-    })
-
-    const result = await apiFetch<{ receiptUrl?: string; message?: string }>(
+    const result = await apiFetch<{ token?: string; receiptUrl?: string; message?: string }>(
       '/api/admin/print/receipt-token',
       {
         method: 'POST',
@@ -1248,13 +1428,13 @@ export default function AdminConsole({
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          payload
+          payload: clearTargetReceiptPayload
         })
       },
       'Could not open the receipt right now.'
     )
 
-    if (!result.ok || !result.data?.receiptUrl) {
+    if (!result.ok || !result.data?.token || !result.data?.receiptUrl) {
       if (!result.ok && result.status === 401) {
         router.replace('/admin/login?error=unauthorized')
         return
@@ -1264,22 +1444,276 @@ export default function AdminConsole({
         tone: 'error',
         message: result.ok ? 'Could not open the receipt right now.' : result.message
       })
+      return null
+    }
+
+    return result.data
+  }
+
+  async function loadReceiptBluetoothPrintJson(responseUrl: URL) {
+    const result = await apiFetch<unknown>(
+      responseUrl.toString(),
+      {
+        method: 'GET',
+        cache: 'no-store'
+      },
+      'Could not load receipt print JSON before launch.'
+    )
+
+    if (!result.ok) {
+      setReceiptLaunchMessage(result.message)
+      return false
+    }
+
+    console.log('Receipt Bluetooth print JSON', result.data)
+    return true
+  }
+
+  async function handleLaunchTableReceiptPrint(platform: 'android' | 'ios') {
+    setIsOpeningReceipt(true)
+    setReceiptLaunchMessage(
+      platform === 'android'
+        ? 'If nothing opens, try this page in Android Chrome instead of the installed app.'
+        : 'If nothing opens, enable Browser Print in the iOS Bluetooth Print app settings first.'
+    )
+
+    const result = await createTableReceiptToken()
+
+    if (!result?.token) {
       setIsOpeningReceipt(false)
       return
     }
 
-    const receiptWindow = window.open(result.data.receiptUrl, '_blank')
+    const responseUrl = new URL(
+      `/api/print/receipt?token=${encodeURIComponent(result.token)}`,
+      window.location.origin
+    )
+    await loadReceiptBluetoothPrintJson(responseUrl)
+    window.location.href =
+      platform === 'android'
+        ? `my.bluetoothprint.scheme://${responseUrl.toString()}`
+        : `bprint://${responseUrl.toString()}`
+    setIsOpeningReceipt(false)
+  }
 
-    if (!receiptWindow) {
+  async function handlePrintTableReceiptOnWindows() {
+    setIsOpeningReceipt(true)
+    setReceiptLaunchMessage('Opening Windows print dialog...')
+
+    const result = await createTableReceiptToken()
+
+    if (!result?.receiptUrl) {
+      setIsOpeningReceipt(false)
+      return
+    }
+
+    setReceiptPrintFrameUrl(result.receiptUrl)
+    setIsOpeningReceipt(false)
+  }
+
+  function handleReceiptPrintFrameLoad(event: SyntheticEvent<HTMLIFrameElement>) {
+    const frameWindow = event.currentTarget.contentWindow
+
+    if (!frameWindow) {
+      setReceiptLaunchMessage('Could not open the Windows print dialog.')
+      return
+    }
+
+    frameWindow.focus()
+    frameWindow.print()
+    setReceiptLaunchMessage('Windows print dialog opened.')
+  }
+
+  async function handleCreateInlineTabAndTransfer() {
+    const name = inlineTabName.trim()
+    const phone = normalizePhone(inlineTabPhone)
+
+    if (!name) {
+      setFlash({ tone: 'error', message: 'Enter a tab account name.' })
+      return
+    }
+
+    if (!/^\d{10}$/.test(phone)) {
+      setFlash({ tone: 'error', message: 'Enter a valid 10-digit phone number.' })
+      return
+    }
+
+    setFlash(null)
+    setIsCreatingInlineTab(true)
+
+    const result = await apiFetch<{ tab?: { id: string }; message?: string }>(
+      '/api/admin/tabs',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phone })
+      },
+      'Could not create tab account.'
+    )
+
+    if (!result.ok || !result.data?.tab?.id) {
+      if (!result.ok && result.status === 401) {
+        setIsCreatingInlineTab(false)
+        router.replace('/admin/login?error=unauthorized')
+        return
+      }
+
       setFlash({
         tone: 'error',
-        message: 'Receipt page was blocked. Allow pop-ups and try again.'
+        message: result.ok ? 'Could not create tab account.' : result.message
       })
-      setIsOpeningReceipt(false)
+      setIsCreatingInlineTab(false)
       return
     }
 
-    setIsOpeningReceipt(false)
+    setSelectedTabAccountId(result.data.tab.id)
+    setIsCreatingInlineTab(false)
+    await handleTransferTableToTab(result.data.tab.id)
+  }
+
+  function handleOpenKotDialog(tableId: string) {
+    const session = data.sessions.find((entry) => entry.table_id === tableId)
+    const orders = ordersByTable.get(tableId) ?? []
+
+    if (!session || orders.length === 0) {
+      setFlash({
+        tone: 'error',
+        message: 'No orders found for this table.'
+      })
+      return
+    }
+
+    setFlash(null)
+    setOpenTableMenuId(null)
+    setKotLaunchMessage(null)
+    setKotDialogTableId(tableId)
+  }
+
+  async function createKotPrintToken() {
+    if (!kotDialogTableId || !kotTargetSession || kotTargetOrders.length === 0) {
+      setFlash({
+        tone: 'error',
+        message: 'No orders found for this table.'
+      })
+      return null
+    }
+
+    const payload = buildKotPayloadForOrders({
+      tableLabel: kotTargetTableLabel,
+      guestName: kotTargetSession.guest_name,
+      orders: kotTargetOrders
+    })
+
+    const result = await apiFetch<{ token?: string; kotUrl?: string; message?: string }>(
+      '/api/admin/print/kot-token',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          payload
+        })
+      },
+      'Could not open the KOT right now.'
+    )
+
+    if (!result.ok || !result.data?.token || !result.data?.kotUrl) {
+      if (!result.ok && result.status === 401) {
+        router.replace('/admin/login?error=unauthorized')
+        return
+      }
+
+      setFlash({
+        tone: 'error',
+        message: result.ok ? 'Could not open the KOT right now.' : result.message
+      })
+      return null
+    }
+
+    return result.data
+  }
+
+  async function loadKotBluetoothPrintJson(responseUrl: URL) {
+    const result = await apiFetch<unknown>(
+      responseUrl.toString(),
+      {
+        method: 'GET',
+        cache: 'no-store'
+      },
+      'Could not load KOT print JSON before launch.'
+    )
+
+    if (!result.ok) {
+      setKotLaunchMessage(result.message)
+      return false
+    }
+
+    console.log('KOT Bluetooth print JSON', result.data)
+    return true
+  }
+
+  async function handleLaunchKotPrint(platform: 'android' | 'ios') {
+    if (!kotDialogTableId) {
+      return
+    }
+
+    setPendingKotTableId(kotDialogTableId)
+    setKotLaunchMessage(
+      platform === 'android'
+        ? 'If nothing opens, try this page in Android Chrome instead of the installed app.'
+        : 'If nothing opens, enable Browser Print in the iOS Bluetooth Print app settings first.'
+    )
+
+    const result = await createKotPrintToken()
+
+    if (!result?.token) {
+      setPendingKotTableId(null)
+      return
+    }
+
+    const responseUrl = new URL(
+      `/api/print/kot?token=${encodeURIComponent(result.token)}`,
+      window.location.origin
+    )
+    await loadKotBluetoothPrintJson(responseUrl)
+    window.location.href =
+      platform === 'android'
+        ? `my.bluetoothprint.scheme://${responseUrl.toString()}`
+        : `bprint://${responseUrl.toString()}`
+    setPendingKotTableId(null)
+  }
+
+  async function handlePrintKotOnWindows() {
+    if (!kotDialogTableId) {
+      return
+    }
+
+    setPendingKotTableId(kotDialogTableId)
+    setKotLaunchMessage('Opening Windows print dialog...')
+
+    const result = await createKotPrintToken()
+
+    if (!result?.kotUrl) {
+      setPendingKotTableId(null)
+      return
+    }
+
+    setKotPrintFrameUrl(result.kotUrl)
+    setPendingKotTableId(null)
+  }
+
+  function handleKotPrintFrameLoad(event: SyntheticEvent<HTMLIFrameElement>) {
+    const frameWindow = event.currentTarget.contentWindow
+
+    if (!frameWindow) {
+      setKotLaunchMessage('Could not open the Windows print dialog.')
+      return
+    }
+
+    frameWindow.focus()
+    frameWindow.print()
+    setKotLaunchMessage('Windows print dialog opened.')
   }
 
   function renderStatusButton(order: AdminOrder, status: OrderStatus) {
@@ -1423,23 +1857,23 @@ export default function AdminConsole({
               {activeOrders.map((order) => (
                 <div className="activeOrdersCarouselItem" key={order.id}>
                   <OrderCard
-                  title={order.table_id ? `Table ${order.table_id}` : 'Out check'}
-                  timestamp={formatTimestamp(order.created_at)}
-                  summary={
-                    <p>
-                      {formatOrderIdentity(order.ordered_by_name, order.ordered_by_phone)} ·{' '}
-                      <StatusBadge>{order.status}</StatusBadge>
-                    </p>
-                  }
-                  items={order.items.map((item, index) => ({
-                    id: item.id ?? `${order.id}-${index}`,
-                    name: item.item_name,
-                    quantity: item.quantity,
-                    total: toPrice(item.line_total_cents),
-                    actions: renderOrderItemActions(order, item)
-                  }))}
-                  note={order.note}
-                  total={toPrice(order.total_cents)}
+                    title={order.table_id ? `Table ${order.table_id}` : 'Out check'}
+                    timestamp={formatTimestamp(order.created_at)}
+                    summary={
+                      <p>
+                        {formatOrderIdentity(order.ordered_by_name, order.ordered_by_phone)} ·{' '}
+                        <StatusBadge>{order.status}</StatusBadge>
+                      </p>
+                    }
+                    items={order.items.map((item, index) => ({
+                      id: item.id ?? `${order.id}-${index}`,
+                      name: item.item_name,
+                      quantity: item.quantity,
+                      total: toPrice(item.line_total_cents),
+                      actions: renderOrderItemActions(order, item)
+                    }))}
+                    note={order.note}
+                    total={toPrice(order.total_cents)}
                   />
                 </div>
               ))}
@@ -1471,6 +1905,59 @@ export default function AdminConsole({
                     style={{ display: "flex", gap: "16px", flexDirection: "column" }}
                     className="serviceCardSurface serviceCardSurfaceTable bg-[radial-gradient(circle_at_top_right,rgb(var(--accent-rgb)/0.08),transparent_32%),var(--card-bg-strong)]"
                   >
+                    <div className="serviceCardMenu" ref={openTableMenuId === session.table_id ? tableMenuRef : null}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="serviceCardMenuTrigger"
+                        aria-label={`Open actions for ${tableLabel}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openTableMenuId === session.table_id}
+                        onClick={() =>
+                          setOpenTableMenuId((current) =>
+                            current === session.table_id ? null : session.table_id
+                          )
+                        }
+                      >
+                        <span aria-hidden="true">...</span>
+                      </Button>
+                      {openTableMenuId === session.table_id ? (
+                        <div className="serviceCardMenuPanel" role="menu">
+                          <button
+                            type="button"
+                            className="serviceCardMenuItem"
+                            role="menuitem"
+                            disabled={isClearingTable}
+                            onClick={() => {
+                              setOpenTableMenuId(null)
+                              setDiscountPercentage('')
+                              setDiscountMode('percentage')
+                              setClearTargetSnapshot({
+                                tableId: session.table_id,
+                                tableLabel,
+                                sessionId: session.id,
+                                guestName: session.guest_name,
+                                guestPhone: session.guest_phone,
+                                orders: tableOrders
+                              })
+                              setClearTargetTableId(session.table_id)
+                            }}
+                          >
+                            Clear table
+                          </button>
+                          <button
+                            type="button"
+                            className="serviceCardMenuItem"
+                            role="menuitem"
+                            disabled={pendingKotTableId === session.table_id}
+                            onClick={() => handleOpenKotDialog(session.table_id)}
+                          >
+                            Print KOT
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                     <span className="serviceCardBookmark">
                       <svg
                         aria-hidden="true"
@@ -1493,35 +1980,19 @@ export default function AdminConsole({
                       </span>
                       <span className="metaPill">Last active {formatTimestamp(session.last_active_at)}</span>
                     </div>
-                    <ActionGroup>
-                      <LoadingButton
-                        size="form"
-                        className="md:w-auto"
-                        type="button"
-                        loading={isClearingTable && clearTargetTableId === session.table_id}
-                        loadingLabel="Clearing table..."
-                        disabled={isClearingTable}
-                        onClick={() => {
-                          setDiscountPercentage('')
-                          setClearTargetTableId(session.table_id)
-                        }}
-                      >
-                        Clear table
-                      </LoadingButton>
-                      <Button
-                        size="form"
-                        className="md:w-auto"
-                        type="button"
-                        variant="secondary"
-                        onClick={() =>
-                          setExpandedTableId((current) =>
-                            current === session.table_id ? null : session.table_id
-                          )
-                        }
-                      >
-                        {isExpanded ? 'Hide details' : 'View Details'}
-                      </Button>
-                    </ActionGroup>
+                    <button
+                      type="button"
+                      className="serviceCardAccordionTrigger"
+                      aria-expanded={isExpanded}
+                      onClick={() =>
+                        setExpandedTableId((current) =>
+                          current === session.table_id ? null : session.table_id
+                        )
+                      }
+                    >
+                      <span>Details</span>
+                      <span aria-hidden="true">{isExpanded ? '-' : '+'}</span>
+                    </button>
 
                     {isExpanded ? (
                       <div className="stack pt-2">
@@ -1596,20 +2067,6 @@ export default function AdminConsole({
                         </div>
 
                         <ActionGroup layout="stack">
-                          <LoadingButton
-                            size="form"
-                            className="md:w-auto"
-                            type="button"
-                            loading={isClearingTable && clearTargetTableId === session.table_id}
-                            loadingLabel="Clearing table..."
-                            disabled={isClearingTable}
-                            onClick={() => {
-                              setDiscountPercentage('')
-                              setClearTargetTableId(session.table_id)
-                            }}
-                          >
-                            Clear table
-                          </LoadingButton>
                           <p className="finePrint">
                             This closes the active guest session and archives its orders.
                           </p>
@@ -1620,109 +2077,109 @@ export default function AdminConsole({
                 )
               })}
               {data.outChecks.map((outCheck) => {
-              const outCheckTotal = outCheck.orders.reduce((sum, order) => sum + order.total_cents, 0)
-              const isExpanded = expandedOutCheckId === outCheck.id
+                const outCheckTotal = outCheck.orders.reduce((sum, order) => sum + order.total_cents, 0)
+                const isExpanded = expandedOutCheckId === outCheck.id
 
-              return (
-                <SectionCard
-                  key={outCheck.id}
-                  tone="support"
-                  style={{ display: "flex", gap: "16px", flexDirection: "column" }}
-                  className="serviceCardSurface serviceCardSurfaceOutCheck bg-[radial-gradient(circle_at_top_right,rgb(var(--accent-rgb)/0.08),transparent_32%),var(--card-bg-strong)]"
-                >
-                  <span className="serviceCardBookmark">
-                    <svg
-                      aria-hidden="true"
-                      className="serviceCardBookmarkIcon"
-                      viewBox="0 0 24 24"
-                    >
-                      <path d="M7 3h10v18l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2V3Zm3 5h6V6h-6v2Zm0 4h6v-2h-6v2Zm0 4h4v-2h-4v2Z" />
-                    </svg>
-                    Check {outCheck.id.slice(0, 8)}
-                  </span>
-                  <SummaryRow>
-                    <b>{outCheck.customer_name}</b>
-                    <span>{outCheck.orders.length} order{outCheck.orders.length === 1 ? '' : 's'}</span>
-                  </SummaryRow>
-                  <p>{outCheck.customer_phone || 'No phone number'}</p>
-                  <div className="metaPillRow">
-                    <span className="metaPill">Opened {formatTimestamp(outCheck.created_at)}</span>
-                    <span className="metaPill">
-                      <span>Check total</span>
-                      <strong>{toPrice(outCheckTotal)}</strong>
+                return (
+                  <SectionCard
+                    key={outCheck.id}
+                    tone="support"
+                    style={{ display: "flex", gap: "16px", flexDirection: "column" }}
+                    className="serviceCardSurface serviceCardSurfaceOutCheck bg-[radial-gradient(circle_at_top_right,rgb(var(--accent-rgb)/0.08),transparent_32%),var(--card-bg-strong)]"
+                  >
+                    <span className="serviceCardBookmark">
+                      <svg
+                        aria-hidden="true"
+                        className="serviceCardBookmarkIcon"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M7 3h10v18l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2V3Zm3 5h6V6h-6v2Zm0 4h6v-2h-6v2Zm0 4h4v-2h-4v2Z" />
+                      </svg>
+                      Check {outCheck.id.slice(0, 8)}
                     </span>
-                  </div>
-                  <ActionGroup>
-                    <LoadingButton
-                      size="form"
-                      className="md:w-auto"
-                      type="button"
-                      loading={isClosingOutCheck && closeTargetOutCheckId === outCheck.id}
-                      loadingLabel="Closing out check..."
-                      disabled={isClosingOutCheck}
-                      onClick={() => setCloseTargetOutCheckId(outCheck.id)}
-                    >
-                      Close out check
-                    </LoadingButton>
-                    <Button
-                      variant="secondary"
-                      size="form"
-                      className="md:w-auto"
-                      type="button"
-                      onClick={() =>
-                        setExpandedOutCheckId((current) =>
-                          current === outCheck.id ? null : outCheck.id
-                        )
-                      }
-                    >
-                      {isExpanded ? 'Hide details' : 'View details'}
-                    </Button>
-                  </ActionGroup>
-                  {isExpanded ? (
-                    <div className="stack pt-2">
-                      <ActionGroup>
-                        <Button
-                          size="form"
-                          className="md:w-auto"
-                          type="button"
-                          onClick={() => handleAddOutCheckOrder(outCheck)}
-                        >
-                          Add order
-                        </Button>
-                        <LoadingButton
-                          variant="secondary"
-                          size="form"
-                          className="md:w-auto"
-                          type="button"
-                          loading={pendingReceiptOutCheckId === outCheck.id}
-                          loadingLabel="Opening receipt..."
-                          disabled={pendingReceiptOutCheckId !== null || isClosingOutCheck}
-                          onClick={() => void handleOpenOutCheckReceipt(outCheck.id)}
-                        >
-                          Print receipt
-                        </LoadingButton>
-                      </ActionGroup>
-                      {outCheck.orders.map((order) => (
-                        <OrderCard
-                          key={order.id}
-                          title={`Order ${order.id.slice(0, 8)}`}
-                          timestamp={formatTimestamp(order.created_at)}
-                          summary={<StatusBadge>{order.status}</StatusBadge>}
-                          items={order.items.map((item) => ({
-                            id: item.id,
-                            name: item.item_name,
-                            quantity: item.quantity,
-                            total: toPrice(item.line_total_cents),
-                            actions: renderOrderItemActions(order, item)
-                          }))}
-                          note={order.note}
-                          total={toPrice(order.total_cents)}
-                        />
-                      ))}
+                    <SummaryRow>
+                      <b>{outCheck.customer_name}</b>
+                      <span>{outCheck.orders.length} order{outCheck.orders.length === 1 ? '' : 's'}</span>
+                    </SummaryRow>
+                    <p>{outCheck.customer_phone || 'No phone number'}</p>
+                    <div className="metaPillRow">
+                      <span className="metaPill">Opened {formatTimestamp(outCheck.created_at)}</span>
+                      <span className="metaPill">
+                        <span>Check total</span>
+                        <strong>{toPrice(outCheckTotal)}</strong>
+                      </span>
                     </div>
-                  ) : null}
-                </SectionCard>
-              )
+                    <ActionGroup>
+                      <LoadingButton
+                        size="form"
+                        className="md:w-auto"
+                        type="button"
+                        loading={isClosingOutCheck && closeTargetOutCheckId === outCheck.id}
+                        loadingLabel="Closing out check..."
+                        disabled={isClosingOutCheck}
+                        onClick={() => setCloseTargetOutCheckId(outCheck.id)}
+                      >
+                        Close out check
+                      </LoadingButton>
+                      <Button
+                        variant="secondary"
+                        size="form"
+                        className="md:w-auto"
+                        type="button"
+                        onClick={() =>
+                          setExpandedOutCheckId((current) =>
+                            current === outCheck.id ? null : outCheck.id
+                          )
+                        }
+                      >
+                        {isExpanded ? 'Hide details' : 'View details'}
+                      </Button>
+                    </ActionGroup>
+                    {isExpanded ? (
+                      <div className="stack pt-2">
+                        <ActionGroup>
+                          <Button
+                            size="form"
+                            className="md:w-auto"
+                            type="button"
+                            onClick={() => handleAddOutCheckOrder(outCheck)}
+                          >
+                            Add order
+                          </Button>
+                          <LoadingButton
+                            variant="secondary"
+                            size="form"
+                            className="md:w-auto"
+                            type="button"
+                            loading={pendingReceiptOutCheckId === outCheck.id}
+                            loadingLabel="Opening receipt..."
+                            disabled={pendingReceiptOutCheckId !== null || isClosingOutCheck}
+                            onClick={() => void handleOpenOutCheckReceipt(outCheck.id)}
+                          >
+                            Print receipt
+                          </LoadingButton>
+                        </ActionGroup>
+                        {outCheck.orders.map((order) => (
+                          <OrderCard
+                            key={order.id}
+                            title={`Order ${order.id.slice(0, 8)}`}
+                            timestamp={formatTimestamp(order.created_at)}
+                            summary={<StatusBadge>{order.status}</StatusBadge>}
+                            items={order.items.map((item) => ({
+                              id: item.id,
+                              name: item.item_name,
+                              quantity: item.quantity,
+                              total: toPrice(item.line_total_cents),
+                              actions: renderOrderItemActions(order, item)
+                            }))}
+                            note={order.note}
+                            total={toPrice(order.total_cents)}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </SectionCard>
+                )
               })}
             </div>
           )}
@@ -1759,17 +2216,12 @@ export default function AdminConsole({
                   {removeOrderItemTarget.cancelsOrder
                     ? `Removing ${removeOrderItemTarget.itemName} will leave the order empty and mark it as cancelled.`
                     : `Remove ${removeOrderItemTarget.itemName} from the order.`}
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <DialogClose asChild disabled={isRemovingOrderItem}>
-                  <Button variant="secondary" size="form" type="button">
-                    Cancel
-                  </Button>
-                </DialogClose>
-                <LoadingButton
-                  size="form"
-                  type="button"
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <LoadingButton
+                size="form"
+                type="button"
                   loading={isRemovingOrderItem}
                   loadingLabel="Removing item..."
                   disabled={isRemovingOrderItem}
@@ -1884,11 +2336,6 @@ export default function AdminConsole({
                 >
                   Transfer to tab
                 </LoadingButton>
-                <DialogClose asChild disabled={isClosingOutCheck || isTransferringToTab || pendingReceiptOutCheckId !== null}>
-                  <Button variant="secondary" size="form" type="button">
-                    Cancel
-                  </Button>
-                </DialogClose>
               </DialogFooter>
             </>
           ) : null}
@@ -1896,129 +2343,438 @@ export default function AdminConsole({
       </Dialog>
 
       <Dialog
-        open={Boolean(clearTargetSession)}
+        open={Boolean(kotTargetSession)}
         onOpenChange={(open) => {
-          if (!open && !isClearingTable && !isOpeningReceipt && !isTransferringToTab) {
-            setClearTargetTableId(null)
-            setDiscountPercentage('')
+          if (!open && !pendingKotTableId) {
+            setKotDialogTableId(null)
+            setKotLaunchMessage(null)
+            setKotPrintFrameUrl(null)
           }
         }}
       >
         <DialogContent
           onEscapeKeyDown={(event) => {
-            if (isClearingTable || isOpeningReceipt || isTransferringToTab) {
+            if (pendingKotTableId) {
               event.preventDefault()
             }
           }}
           onInteractOutside={(event) => {
-            if (isClearingTable || isOpeningReceipt || isTransferringToTab) {
+            if (pendingKotTableId) {
               event.preventDefault()
             }
           }}
         >
-          {clearTargetSession ? (
+          {kotTargetSession ? (
             <>
               <DialogHeader>
-                <p className="eyebrow">Close session</p>
-                <DialogTitle id="clear-table-dialog-title">
-                  Open receipt before clearing the table?
-                </DialogTitle>
+                <p className="eyebrow">Kitchen order ticket</p>
+                <DialogTitle>Print KOT for {kotTargetTableLabel}</DialogTitle>
                 <DialogDescription>
-                  Open the HTML receipt page first, then clear the table after printing or sharing it.
+                  This ticket includes item names, portions, quantities, and order notes only.
                 </DialogDescription>
               </DialogHeader>
+
               <div className="dialogSummary">
                 <SummaryRow>
                   <span>Guest</span>
-                  <strong>{clearTargetSession.guest_name}</strong>
+                  <strong>{kotTargetSession.guest_name}</strong>
                 </SummaryRow>
                 <SummaryRow>
                   <span>Orders</span>
-                  <strong>{clearTargetOrders.length}</strong>
-                </SummaryRow>
-                <SummaryRow variant="total">
-                  <span>Total</span>
-                  <strong>
-                    {toPrice(clearTargetOrders.reduce((sum, order) => sum + order.total_cents, 0))}
-                  </strong>
+                  <strong>{kotTargetOrders.length}</strong>
                 </SummaryRow>
               </div>
-              <div className="formField">
-                <label htmlFor="receipt-discount">Discount %</label>
-                <Input
-                  id="receipt-discount"
-                  name="receipt-discount"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  placeholder="Optional"
-                  value={discountPercentage}
-                  onChange={(event) => setDiscountPercentage(event.target.value)}
-                />
+
+              <div className="kotDialogPreview">
+                {kotTargetOrders.map((order) => (
+                  <section className="kotDialogOrder" key={order.id}>
+                    <SummaryRow>
+                      <strong>Order {order.id.slice(0, 8)}</strong>
+                      <span>{formatTimestamp(order.created_at)}</span>
+                    </SummaryRow>
+                    <p className="finePrint">By {order.ordered_by_name}</p>
+                    <table className="receiptItemsTable">
+                      <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>Qty</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {order.items.map((item) => (
+                          <tr key={item.id}>
+                            <td>{item.portion ? `${item.item_name} (${item.portion})` : item.item_name}</td>
+                            <td>{item.quantity}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {order.note ? <p className="receiptNote">Note: {order.note}</p> : null}
+                  </section>
+                ))}
               </div>
-              <div className="formField">
-                <label htmlFor="table-transfer-tab">Transfer to tab</label>
-                <select
-                  id="table-transfer-tab"
-                  value={selectedTabAccountId}
-                  disabled={isLoadingTabs || isClearingTable || isTransferringToTab}
-                  onChange={(event) => setSelectedTabAccountId(event.target.value)}
-                >
-                  <option value="">
-                    {isLoadingTabs ? 'Loading tabs...' : 'Choose tab account'}
-                  </option>
-                  {(tabsData?.tabs ?? []).map((tab) => (
-                    <option key={tab.id} value={tab.id}>
-                      {tab.name} - {tab.phone} - {toPrice(tab.due_cents)} due
-                    </option>
-                  ))}
-                </select>
+
+              {kotLaunchMessage ? <p className="finePrint">{kotLaunchMessage}</p> : null}
+
+              <div className="kotPrintChooser">
+                <h3>Print</h3>
+                <div className="kotPrintIconRow" role="group" aria-label="Print KOT options">
+                  <button
+                    type="button"
+                    className="kotPrintIconButton"
+                    disabled={pendingKotTableId !== null}
+                    onClick={() => void handlePrintKotOnWindows()}
+                    aria-label="Print KOT on Windows"
+                  >
+                    <span aria-hidden="true">WIN</span>
+                    <strong>Windows</strong>
+                  </button>
+                  <button
+                    type="button"
+                    className="kotPrintIconButton"
+                    disabled={pendingKotTableId !== null}
+                    onClick={() => void handleLaunchKotPrint('android')}
+                    aria-label="Print KOT on Android"
+                  >
+                    <span aria-hidden="true">A</span>
+                    <strong>Android</strong>
+                  </button>
+                  <button
+                    type="button"
+                    className="kotPrintIconButton"
+                    disabled={pendingKotTableId !== null}
+                    onClick={() => void handleLaunchKotPrint('ios')}
+                    aria-label="Print KOT on iOS"
+                  >
+                    <span aria-hidden="true">i</span>
+                    <strong>iOS</strong>
+                  </button>
+                </div>
               </div>
-              <DialogFooter>
-                <LoadingButton
-                  size="form"
-                  type="button"
-                  loading={isOpeningReceipt}
-                  loadingLabel="Opening receipt..."
-                  disabled={isClearingTable || isOpeningReceipt || isTransferringToTab}
-                  onClick={() => void handleOpenTableReceipt()}
-                >
-                  Open receipt
-                </LoadingButton>
-                <LoadingButton
-                  variant="secondary"
-                  size="form"
-                  type="button"
-                  loading={isClearingTable}
-                  loadingLabel="Clearing table..."
-                  disabled={isClearingTable || isTransferringToTab}
-                  onClick={() => void handleClearTable()}
-                >
-                  Clear table
-                </LoadingButton>
+
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {kotPrintFrameUrl ? (
+        <iframe
+          title="KOT print frame"
+          src={kotPrintFrameUrl}
+          className="hiddenPrintFrame"
+          onLoad={handleKotPrintFrameLoad}
+        />
+      ) : null}
+
+      <Dialog
+        open={Boolean(activeClearTarget)}
+        onOpenChange={(open) => {
+          if (!open && !isClearingTable && !isOpeningReceipt && !isTransferringToTab && !isCreatingInlineTab) {
+            setClearTargetTableId(null)
+            setClearTargetSnapshot(null)
+            setDiscountPercentage('')
+            setDiscountMode('percentage')
+            setReceiptLaunchMessage(null)
+            setReceiptPrintFrameUrl(null)
+            setTabSearchQuery('')
+            setInlineTabName('')
+            setInlineTabPhone('')
+          }
+        }}
+      >
+        <DialogContent
+          className="settlementDialog"
+          onEscapeKeyDown={(event) => {
+            if (isClearingTable || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab) {
+              event.preventDefault()
+            }
+          }}
+          onInteractOutside={(event) => {
+            if (isClearingTable || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab) {
+              event.preventDefault()
+            }
+          }}
+        >
+          {activeClearTarget ? (
+            <>
+              <DialogHeader>
+                <p className="eyebrow">Settle table</p>
+                <DialogTitle id="clear-table-dialog-title">Settle {clearTargetTableLabel}</DialogTitle>
+                <DialogDescription>
+                  Print the receipt, then record cash payment or move this session to a customer tab.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="settlementSummary">
+                <div className="dialogSummary">
+                  <SummaryRow>
+                    <span>Table</span>
+                    <strong>{clearTargetTableLabel}</strong>
+                  </SummaryRow>
+                  <SummaryRow>
+                    <span>Guest</span>
+                    <strong>{activeClearTarget.guestName}</strong>
+                  </SummaryRow>
+                  <SummaryRow>
+                    <span>Orders</span>
+                    <strong>{clearTargetOrders.length}</strong>
+                  </SummaryRow>
+                  <SummaryRow variant="total">
+                    <span>Order total</span>
+                    <strong>{toPrice(clearTargetSubtotalCents)}</strong>
+                  </SummaryRow>
+                  {clearTargetReceiptPayload?.discountAmountCents ? (
+                    <SummaryRow>
+                      <span>Receipt discount</span>
+                      <strong>-{toPrice(clearTargetReceiptPayload.discountAmountCents)}</strong>
+                    </SummaryRow>
+                  ) : null}
+                  {clearTargetReceiptPayload ? (
+                    <SummaryRow variant="total">
+                      <span>Receipt total</span>
+                      <strong>{toPrice(clearTargetReceiptPayload.grandTotalCents)}</strong>
+                    </SummaryRow>
+                  ) : null}
+                </div>
+                <div className="formField">
+                  <label>Discount for receipt</label>
+                  <div className="requestTypeRow" role="radiogroup" aria-label="Receipt discount type">
+                    <label className="radioChoice">
+                      <input
+                        type="radio"
+                        name="receipt-discount-mode"
+                        value="percentage"
+                        checked={discountMode === 'percentage'}
+                        disabled={isClearingTable || isOpeningReceipt || isTransferringToTab}
+                        onChange={() => setDiscountMode('percentage')}
+                      />
+                      <span>Percent</span>
+                    </label>
+                    <label className="radioChoice">
+                      <input
+                        type="radio"
+                        name="receipt-discount-mode"
+                        value="amount"
+                        checked={discountMode === 'amount'}
+                        disabled={isClearingTable || isOpeningReceipt || isTransferringToTab}
+                        onChange={() => setDiscountMode('amount')}
+                      />
+                      <span>Amount</span>
+                    </label>
+                  </div>
+                  <Input
+                    id="receipt-discount"
+                    name="receipt-discount"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    max={discountMode === 'percentage' ? '100' : undefined}
+                    step="0.01"
+                    placeholder={discountMode === 'percentage' ? 'Optional %' : 'Optional amount'}
+                    value={discountPercentage}
+                    disabled={isClearingTable || isOpeningReceipt || isTransferringToTab}
+                    onChange={(event) => setDiscountPercentage(event.target.value)}
+                  />
+                  <p className="finePrint">Discount affects printed receipt only. Tab transfer uses the order total.</p>
+                </div>
+              </div>
+
+              <div className="settlementSection">
+                <h3>Receipt</h3>
+                <div className="kotPrintIconRow" role="group" aria-label="Print receipt options">
+                  <button
+                    type="button"
+                    className="kotPrintIconButton"
+                    disabled={isOpeningReceipt || isClearingTable || isTransferringToTab}
+                    onClick={() => void handlePrintTableReceiptOnWindows()}
+                    aria-label="Print receipt on Windows"
+                  >
+                    <span aria-hidden="true">WIN</span>
+                    <strong>Windows</strong>
+                  </button>
+                  <button
+                    type="button"
+                    className="kotPrintIconButton"
+                    disabled={isOpeningReceipt || isClearingTable || isTransferringToTab}
+                    onClick={() => void handleLaunchTableReceiptPrint('android')}
+                    aria-label="Print receipt on Android"
+                  >
+                    <span aria-hidden="true">A</span>
+                    <strong>Android</strong>
+                  </button>
+                  <button
+                    type="button"
+                    className="kotPrintIconButton"
+                    disabled={isOpeningReceipt || isClearingTable || isTransferringToTab}
+                    onClick={() => void handleLaunchTableReceiptPrint('ios')}
+                    aria-label="Print receipt on iOS"
+                  >
+                    <span aria-hidden="true">i</span>
+                    <strong>iOS</strong>
+                  </button>
+                </div>
+                {receiptLaunchMessage ? <p className="finePrint">{receiptLaunchMessage}</p> : null}
+              </div>
+
+              <div className="settlementSection">
+                <h3>Settle</h3>
+                <div className="settlementChoiceGrid">
+                  <LoadingButton
+                    size="form"
+                    type="button"
+                    loading={isClearingTable}
+                    loadingLabel="Recording cash..."
+                    disabled={isClearingTable || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab}
+                    onClick={() => void handleClearTable()}
+                  >
+                    Record cash payment
+                  </LoadingButton>
+                  <Button
+                    variant="secondary"
+                    size="form"
+                    type="button"
+                    disabled={isClearingTable || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab}
+                    onClick={() => setIsTableTransferDialogOpen(true)}
+                  >
+                    Transfer to tab
+                  </Button>
+                </div>
+              </div>
+
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={isTableTransferDialogOpen && Boolean(activeClearTarget)}
+        onOpenChange={(open) => {
+          if (!open && !isTransferringToTab && !isCreatingInlineTab) {
+            setIsTableTransferDialogOpen(false)
+          }
+        }}
+      >
+        <DialogContent
+          className="settlementDialog"
+          onEscapeKeyDown={(event) => {
+            if (isTransferringToTab || isCreatingInlineTab) {
+              event.preventDefault()
+            }
+          }}
+          onInteractOutside={(event) => {
+            if (isTransferringToTab || isCreatingInlineTab) {
+              event.preventDefault()
+            }
+          }}
+        >
+          {activeClearTarget ? (
+            <>
+              <DialogHeader>
+                <p className="eyebrow">Transfer to tab</p>
+                <DialogTitle>Move {clearTargetTableLabel} to a tab</DialogTitle>
+                <DialogDescription>
+                  Choose an existing tab or create a new one, then confirm the transfer.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="settlementTransferPanel">
+                <div className="settlementTransferHeader">
+                  <div>
+                    <strong>{activeClearTarget.guestName}</strong>
+                    <p className="finePrint">
+                      Move {toPrice(tabTransferAmountCents)} from {clearTargetOrders.length} order
+                      {clearTargetOrders.length === 1 ? '' : 's'}.
+                    </p>
+                  </div>
+                </div>
+                <div className="formField">
+                  <label htmlFor="table-transfer-tab-search">Find tab</label>
+                  <Input
+                    id="table-transfer-tab-search"
+                    type="search"
+                    placeholder="Search name or phone"
+                    value={tabSearchQuery}
+                    disabled={isLoadingTabs || isTransferringToTab || isCreatingInlineTab}
+                    onChange={(event) => setTabSearchQuery(event.target.value)}
+                  />
+                </div>
+                <div className="settlementTabList" role="radiogroup" aria-label="Tab accounts">
+                  {isLoadingTabs ? (
+                    <p className="finePrint">Loading tabs...</p>
+                  ) : filteredTabs.length === 0 ? (
+                    <p className="finePrint">No tab accounts match that search.</p>
+                  ) : (
+                    filteredTabs.map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        className="settlementTabCard"
+                        data-selected={selectedTabAccountId === tab.id}
+                        role="radio"
+                        aria-checked={selectedTabAccountId === tab.id}
+                        disabled={isTransferringToTab || isCreatingInlineTab}
+                        onClick={() => setSelectedTabAccountId(tab.id)}
+                      >
+                        <span>
+                          <strong>{tab.name}</strong>
+                          <span className="finePrint">{tab.phone}</span>
+                        </span>
+                        <span>
+                          <span className="finePrint">Due</span>
+                          <strong>{toPrice(tab.due_cents)}</strong>
+                        </span>
+                        <span>
+                          <span className="finePrint">After</span>
+                          <strong>{toPrice(tab.due_cents + tabTransferAmountCents)}</strong>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+                {selectedTabAccount ? (
+                  <div className="dialogSummary">
+                    <SummaryRow>
+                      <span>Selected tab</span>
+                      <strong>{selectedTabAccount.name}</strong>
+                    </SummaryRow>
+                    <SummaryRow>
+                      <span>Amount moved</span>
+                      <strong>{toPrice(tabTransferAmountCents)}</strong>
+                    </SummaryRow>
+                  </div>
+                ) : null}
                 <LoadingButton
                   variant="secondary"
                   size="form"
                   type="button"
                   loading={isTransferringToTab}
                   loadingLabel="Transferring..."
-                  disabled={isClearingTable || isOpeningReceipt || isTransferringToTab || !selectedTabAccountId}
+                  disabled={
+                    isClearingTable ||
+                    isOpeningReceipt ||
+                    isTransferringToTab ||
+                    isCreatingInlineTab ||
+                    !selectedTabAccountId
+                  }
                   onClick={() => void handleTransferTableToTab()}
                 >
                   Transfer to tab
                 </LoadingButton>
-                <DialogClose asChild disabled={isClearingTable || isOpeningReceipt || isTransferringToTab}>
-                  <Button variant="secondary" size="form" type="button">
-                    Cancel
-                  </Button>
-                </DialogClose>
-              </DialogFooter>
+              </div>
+
             </>
           ) : null}
         </DialogContent>
       </Dialog>
+
+      {receiptPrintFrameUrl ? (
+        <iframe
+          title="Receipt print frame"
+          src={receiptPrintFrameUrl}
+          className="hiddenPrintFrame"
+          onLoad={handleReceiptPrintFrameLoad}
+        />
+      ) : null}
 
       <Dialog
         open={isAddOrderDialogOpen}
@@ -2401,11 +3157,6 @@ export default function AdminConsole({
               </SummaryRow>
 
               <DialogFooter>
-                <DialogClose asChild disabled={isSubmittingOrder}>
-                  <Button variant="secondary" size="form" type="button">
-                    Cancel
-                  </Button>
-                </DialogClose>
                 <LoadingButton
                   size="form"
                   type="button"

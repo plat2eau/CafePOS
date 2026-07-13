@@ -6,6 +6,7 @@ import {
   buildReceiptQrValue,
   cafeReceiptHeader,
   formatReceiptTimestamp,
+  getReceiptDiscountLabel,
   toReceiptPrice
 } from '@/lib/receipt-print'
 import { verifyReceiptToken } from '@/lib/receipt-print-server'
@@ -30,6 +31,7 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
   }
 
   const responsePath = `/api/print/receipt?token=${encodeURIComponent(token)}`
+  const discountLabel = getReceiptDiscountLabel(payload)
   const qrCodeDataUrl = await QRCode.toDataURL(buildReceiptQrValue(payload), {
     margin: 1,
     width: 240
@@ -100,10 +102,10 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
 
           <div className="receiptRule" />
 
-          {payload.discountPercentage && payload.discountAmountCents ? (
+          {discountLabel && payload.discountAmountCents ? (
             <>
               <div className="summaryRow receiptDiscountRow">
-                <span>Discount ({payload.discountPercentage}%)</span>
+                <span>{discountLabel}</span>
                 <strong>-{toReceiptPrice(payload.discountAmountCents)}</strong>
               </div>
               <div className="receiptRule" />

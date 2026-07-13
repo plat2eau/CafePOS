@@ -6,6 +6,7 @@ import {
   buildReceiptQrValue,
   cafeReceiptHeader,
   formatReceiptTimestamp,
+  getReceiptDiscountLabel,
   toReceiptPrice,
   type ReceiptPayload
 } from '@/lib/receipt-print'
@@ -33,6 +34,7 @@ export default function GuestPaymentTab({
       window.location.href = upiUrl
     }
   }
+  const discountLabel = receiptPayload ? getReceiptDiscountLabel(receiptPayload) : null
 
   return (
     <div className="sectionStack guestPaymentTabContent">
@@ -128,11 +130,11 @@ export default function GuestPaymentTab({
               <span>Subtotal</span>
               <strong>{toReceiptPrice(receiptPayload.subtotalCents)}</strong>
             </div>
-            {receiptPayload.discountPercentage && receiptPayload.discountAmountCents ? (
+            {discountLabel && receiptPayload.discountAmountCents ? (
               <>
                 <div className="receiptRule" />
                 <div className="summaryRow receiptDiscountRow">
-                  <span>Discount ({receiptPayload.discountPercentage}%)</span>
+                  <span>{discountLabel}</span>
                   <strong>-{toReceiptPrice(receiptPayload.discountAmountCents)}</strong>
                 </div>
               </>

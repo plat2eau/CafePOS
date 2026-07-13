@@ -39,6 +39,9 @@ function DialogContent({
         {...props}
       >
         {children}
+        <DialogPrimitive.Close className="dialogIconClose" aria-label="Close dialog">
+          <span aria-hidden="true" />
+        </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPortal>
   )

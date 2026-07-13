@@ -1,8 +1,6 @@
 import * as React from 'react'
-import { Button } from '@/components/ui/button'
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -16,7 +14,6 @@ type AppOverlaySheetProps = {
   title: string
   description?: string
   eyebrow?: string
-  closeLabel?: string
   children: React.ReactNode
   bodyClassName?: string
   contentClassName?: string
@@ -28,7 +25,6 @@ export default function AppOverlaySheet({
   title,
   description,
   eyebrow,
-  closeLabel = 'Close',
   children,
   bodyClassName,
   contentClassName
@@ -43,22 +39,14 @@ export default function AppOverlaySheet({
       >
         <div className="flex max-h-[calc(100vh-32px)] flex-col">
           <DialogHeader className="border-b border-border/80 px-4 py-4 sm:px-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-2">
-                {eyebrow ? <p className="eyebrow mb-0">{eyebrow}</p> : null}
-                <DialogTitle>{title}</DialogTitle>
-                {description ? (
-                  <DialogDescription className="max-w-[48ch] text-[var(--muted)]">
-                    {description}
-                  </DialogDescription>
-                ) : null}
-              </div>
-
-              <DialogClose asChild>
-                <Button size="sm" variant="secondary" type="button">
-                  {closeLabel}
-                </Button>
-              </DialogClose>
+            <div className="space-y-2 pr-10">
+              {eyebrow ? <p className="eyebrow mb-0">{eyebrow}</p> : null}
+              <DialogTitle>{title}</DialogTitle>
+              {description ? (
+                <DialogDescription className="max-w-[48ch] text-[var(--muted)]">
+                  {description}
+                </DialogDescription>
+              ) : null}
             </div>
           </DialogHeader>
 
