@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Figtree } from 'next/font/google'
 import ThemeToggle from '@/components/ThemeToggle'
 import { defaultColorScheme, getColorSchemeBootScript } from '@/lib/color-schemes'
+import { SpeedInsights } from "@vercel/speed-insights/next"
 import './globals.css'
 
 const figtree = Figtree({
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeToggle />
         {children}
       </body>
+      <SpeedInsights />
     </html>
   )
 }
