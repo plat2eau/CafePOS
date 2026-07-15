@@ -1,5 +1,5 @@
 import { apiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import type { AdminPurchaseItem, AdminVendor } from '@/lib/admin-data'
 import {
   isPurchasePaymentMethod,
   isPurchasePaymentStatus,
@@ -119,7 +119,11 @@ function normalizePurchaseDate(value?: string) {
 }
 
 export async function normalizeAdminPurchasePayload(
-  body: RequestedPurchasePayload | null
+  body: RequestedPurchasePayload | null,
+  options: {
+    vendors: AdminVendor[]
+    purchaseItems: AdminPurchaseItem[]
+  }
 ): Promise<NormalizeResult> {
   const vendorId = body?.vendorId?.trim() ?? ''
 
@@ -181,20 +185,13 @@ export async function normalizeAdminPurchasePayload(
     }
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: vendor, error: vendorError } = await supabase
-    .from('vendors')
-    .select('id, is_active')
-    .eq('id', vendorId)
-    .maybeSingle()
+  const vendor = options.vendors.find((entry) => entry.id === vendorId) ?? null
 
-  if (vendorError || !vendor) {
+  if (!vendor) {
     return {
       ok: false,
       response: apiError('That vendor could not be found.', 404, {
-        code: 'vendor_not_found',
-        context: 'admin.purchases.normalize.vendor',
-        cause: vendorError
+        code: 'vendor_not_found'
       })
     }
   }
@@ -221,23 +218,7 @@ export async function normalizeAdminPurchasePayload(
     }
   }
 
-  const { data: purchaseItems, error: purchaseItemsError } = await supabase
-    .from('purchase_items')
-    .select('id, name, is_active')
-    .in('id', itemIds)
-
-  if (purchaseItemsError || !purchaseItems) {
-    return {
-      ok: false,
-      response: apiError('Could not validate purchase items.', 500, {
-        code: 'purchase_item_validation_failed',
-        context: 'admin.purchases.normalize.items',
-        cause: purchaseItemsError
-      })
-    }
-  }
-
-  const purchaseItemById = new Map(purchaseItems.map((item) => [item.id, item]))
+  const purchaseItemById = new Map(options.purchaseItems.map((item) => [item.id, item]))
   const lines: NormalizedPurchaseLine[] = []
   let subtotalCents = 0
 

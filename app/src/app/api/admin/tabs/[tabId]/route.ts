@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
-import { getAdminTabDetailData } from '@/lib/admin-data'
+import { backend } from '@/lib/backend'
 
 type RouteContext = {
   params: Promise<{
@@ -19,7 +19,7 @@ export async function GET(_request: Request, context: RouteContext) {
   const { tabId } = await context.params
 
   try {
-    const data = await getAdminTabDetailData(tabId)
+    const data = await backend.tabs.getTabDetail(tabId)
 
     if (!data) {
       return apiError('Tab account not found.', 404, { code: 'tab_not_found' })

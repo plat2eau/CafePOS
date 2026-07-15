@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 
 type RouteContext = {
   params: Promise<{
@@ -25,17 +25,16 @@ export async function POST(request: Request, context: RouteContext) {
     return apiError('Choose a tab account.', 400, { code: 'tab_account_required' })
   }
 
-  const supabase = createServerSupabaseClient()
-  const { error } = await supabase.rpc('transfer_out_check_to_tab', {
-    p_out_check_id: outCheckId,
-    p_tab_account_id: tabAccountId
+  const result = await backend.outChecks.transferOutCheckToTab({
+    outCheckId,
+    tabAccountId
   })
 
-  if (error) {
-    return apiError('Could not transfer the out check to tab.', 400, {
-      code: 'out_check_tab_transfer_failed',
-      context: 'admin.outChecks.transferToTab',
-      cause: error
+  if (!result.ok) {
+    return apiError(result.message, result.status, {
+      code: result.code,
+      context: result.context,
+      cause: result.cause
     })
   }
 

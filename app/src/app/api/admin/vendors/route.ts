@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 
 export async function POST(request: Request) {
   const auth = await getAdminAuthContext()
@@ -26,23 +26,18 @@ export async function POST(request: Request) {
     return apiError('Enter a vendor name.', 400, { code: 'vendor_name_required' })
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: vendor, error } = await supabase
-    .from('vendors')
-    .insert({
-      name,
-      phone: body?.phone?.trim() || null,
-      address: body?.address?.trim() || null,
-      notes: body?.notes?.trim() || null
-    })
-    .select('id, name, phone, address, notes, is_active, created_at, updated_at')
-    .single()
+  const result = await backend.purchases.createVendor({
+    name,
+    phone: body?.phone?.trim() || null,
+    address: body?.address?.trim() || null,
+    notes: body?.notes?.trim() || null
+  })
 
-  if (error || !vendor) {
-    return apiError('Could not create the vendor.', 500, {
-      code: 'vendor_create_failed',
-      context: 'admin.vendors.post',
-      cause: error
+  if (!result.ok) {
+    return apiError(result.message, result.status, {
+      code: result.code,
+      context: result.context,
+      cause: result.cause
     })
   }
 
@@ -50,7 +45,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    vendor,
+    vendor: result.vendor,
     message: 'Vendor added.'
   })
 }

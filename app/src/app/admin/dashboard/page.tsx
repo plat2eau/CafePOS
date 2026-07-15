@@ -6,7 +6,7 @@ import { StatusBadge } from '@/components/ui/status-badge'
 import { SummaryRow } from '@/components/ui/summary-row'
 import { requireAdminAuth } from '@/lib/admin-auth'
 import type { AdminDashboardData, AdminDashboardTopItem } from '@/lib/admin-data'
-import { getAdminDashboardData } from '@/lib/admin-data'
+import { backend } from '@/lib/backend'
 
 type AdminDashboardPageProps = {
   searchParams: Promise<{
@@ -477,7 +477,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
   const timezone = params.timezone?.trim() || 'Asia/Kolkata'
   const [, dashboard] = await Promise.all([
     requireAdminAuth(),
-    getAdminDashboardData({ fromTimestamp, toTimestamp, timezone })
+    backend.admin.getDashboard({ fromTimestamp, toTimestamp, timezone })
   ])
   const totalSalesCents = dashboard.kpis.salesCents
   const totalOrderCount = dashboard.salesMix.tableOrderCount + dashboard.salesMix.outOrderCount

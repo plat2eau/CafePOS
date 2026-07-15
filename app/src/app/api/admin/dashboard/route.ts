@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAdminAuthContext } from '@/lib/admin-auth'
-import { getAdminDashboardData } from '@/lib/admin-data'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { backend } from '@/lib/backend'
 
 export async function GET(request: Request) {
   const auth = await getAdminAuthContext()
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const timezone = searchParams.get('timezone')?.trim() || 'Asia/Kolkata'
 
   try {
-    const data = await getAdminDashboardData({ fromTimestamp, toTimestamp, timezone })
+    const data = await backend.admin.getDashboard({ fromTimestamp, toTimestamp, timezone })
     return NextResponse.json(data)
   } catch (error) {
     return apiError('Could not load admin dashboard data.', 500, {

@@ -2,8 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
-import { logApiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 import {
   getTableOrderIdentityCookieName,
   getTableSessionCookieOptions,
@@ -103,108 +102,27 @@ export async function createOrRefreshTableSession(
     }
   }
 
-  const supabase = createServerSupabaseClient()
   const cookieStore = await cookies()
   const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId))?.value
 
-  const { data: table, error: tableError } = await supabase
-    .from('tables')
-    .select('id, is_active')
-    .eq('id', tableId)
-    .maybeSingle()
+  const result = await backend.tableSessions.createOrRefreshSession({
+    tableId,
+    currentSessionId,
+    orderIdentity,
+    providedPin,
+    generateSessionPin
+  })
 
-  if (tableError || !table) {
-    logApiError('table.actions.createOrRefresh.loadTable', tableError)
+  if (!result.ok) {
     return {
       status: 'error',
-      message: 'This table does not exist in the database yet.'
-    }
-  }
-
-  if (!table.is_active) {
-    return {
-      status: 'error',
-      message: 'This table is inactive right now.'
-    }
-  }
-
-  const { data: existingSession, error: existingSessionError } = await supabase
-    .from('table_sessions')
-    .select('id, session_pin')
-    .eq('table_id', tableId)
-    .eq('status', 'active')
-    .maybeSingle()
-
-  if (existingSessionError) {
-    logApiError('table.actions.createOrRefresh.loadExistingSession', existingSessionError)
-    return {
-      status: 'error',
-      message: 'Could not check the current session for this table.'
-    }
-  }
-
-  const now = new Date().toISOString()
-  const isCurrentGuestSession = existingSession?.id === currentSessionId
-
-  if (existingSession && !isCurrentGuestSession) {
-    if (!/^\d{4}$/.test(providedPin)) {
-      return {
-        status: 'error',
-        message: 'Enter the 4-digit session PIN to open this table.'
-      }
-    }
-
-    if (providedPin !== existingSession.session_pin) {
-      return {
-        status: 'error',
-        message: 'That PIN is incorrect for this table.'
-      }
-    }
-  }
-
-  const sessionMutation = existingSession
-    ? isCurrentGuestSession
-      ? await supabase
-          .from('table_sessions')
-          .update({
-            guest_name: orderIdentity.name,
-            guest_phone: orderIdentity.phone,
-            last_active_at: now
-          })
-          .eq('id', existingSession.id)
-          .select('id')
-          .single()
-      : await supabase
-          .from('table_sessions')
-          .update({
-            last_active_at: now
-          })
-          .eq('id', existingSession.id)
-          .select('id')
-          .single()
-    : await supabase
-        .from('table_sessions')
-        .insert({
-          table_id: tableId,
-          guest_name: orderIdentity.name,
-          guest_phone: orderIdentity.phone,
-          session_pin: generateSessionPin(),
-          last_active_at: now
-        })
-        .select('id')
-        .single()
-
-  if (sessionMutation.error || !sessionMutation.data) {
-    logApiError('table.actions.createOrRefresh.saveSession', sessionMutation.error)
-    return {
-      status: 'error',
-      message: 'Could not save the guest session. Please try again.'
+      message: result.message
     }
   }
 
   cookieStore.set(
     getTableSessionCookieName(tableId),
-    sessionMutation.data.id,
+    result.sessionId,
     getTableSessionCookieOptions()
   )
   await setTableOrderIdentityCookie(tableId, orderIdentity)
@@ -216,11 +134,12 @@ export async function createOrRefreshTableSession(
 
   return {
     status: 'success',
-    message: existingSession
-      ? isCurrentGuestSession
+    message:
+      result.outcome === 'refreshed_current'
         ? 'Your table session was refreshed.'
-        : 'PIN verified. This table session is now open on this device.'
-      : 'Your table session has started.'
+        : result.outcome === 'verified_existing'
+          ? 'PIN verified. This table session is now open on this device.'
+          : 'Your table session has started.'
   }
 }
 
@@ -240,184 +159,29 @@ export async function placeOrderForTable(
     }
   }
 
-  const supabase = createServerSupabaseClient()
   const cookieStore = await cookies()
   const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId))?.value
   const storedIdentity = parseTableOrderIdentityCookie(
     cookieStore.get(getTableOrderIdentityCookieName(tableId))?.value
   )
 
-  if (!currentSessionId) {
+  const result = await backend.orders.placeTableOrder({
+    tableId,
+    currentSessionId,
+    storedIdentity,
+    requestedItems,
+    note
+  })
+
+  if (!result.ok) {
     return {
       status: 'error',
-      message: 'Start your table session before placing an order.'
-    }
-  }
-
-  const { data: session, error: sessionError } = await supabase
-    .from('table_sessions')
-    .select('id, table_id, status, guest_name, guest_phone')
-    .eq('id', currentSessionId)
-    .eq('table_id', tableId)
-    .eq('status', 'active')
-    .maybeSingle()
-
-  if (sessionError || !session) {
-    logApiError('table.actions.placeOrder.loadSession', sessionError)
-    return {
-      status: 'error',
-      message: 'Your session is no longer active. Please refresh your session and try again.'
-    }
-  }
-
-  const orderIdentity =
-    storedIdentity ?? getValidatedOrderIdentity(session.guest_name, session.guest_phone ?? '')
-
-  if (!orderIdentity) {
-    return {
-      status: 'error',
-      message: 'Your order identity is missing. Reopen the table and try again.'
+      message: result.message
     }
   }
 
   if (!storedIdentity) {
-    await setTableOrderIdentityCookie(tableId, orderIdentity)
-  }
-
-  const uniqueItemIds = Array.from(new Set(requestedItems.map((item) => item.itemId)))
-  const { data: menuItems, error: menuItemsError } = await supabase
-    .from('menu_items')
-    .select('id, name, price_cents, half_price_cents, full_price_cents, is_available')
-    .in('id', uniqueItemIds)
-
-  if (menuItemsError || !menuItems) {
-    logApiError('table.actions.placeOrder.loadMenuItems', menuItemsError)
-    return {
-      status: 'error',
-      message: 'Could not validate the selected menu items.'
-    }
-  }
-
-  const menuItemMap = new Map(menuItems.map((item) => [item.id, item]))
-  let totalCents = 0
-
-  let normalizedOrderItems: Array<{
-    menu_item_id: string
-    portion: 'half' | 'full' | null
-    item_name: string
-    unit_price_cents: number
-    quantity: number
-    line_total_cents: number
-  }> = []
-
-  try {
-    normalizedOrderItems = requestedItems.map((requestedItem) => {
-      const menuItem = menuItemMap.get(requestedItem.itemId)
-
-      if (!menuItem || !menuItem.is_available) {
-        throw new Error(`Invalid or unavailable item: ${requestedItem.itemId}`)
-      }
-
-      const portionEnabled = (menuItem.half_price_cents ?? 0) > 0 && (menuItem.full_price_cents ?? 0) > 0
-      let portion = requestedItem.portion
-
-      if (portion && !portionEnabled) {
-        throw new Error(`Portion selection is not available for item: ${requestedItem.itemId}`)
-      }
-
-      if (!portion && portionEnabled) {
-        portion = 'full'
-      }
-
-      const unitPriceCents =
-        portion === 'half'
-          ? menuItem.half_price_cents
-          : portion === 'full'
-            ? menuItem.full_price_cents
-            : menuItem.price_cents
-
-      if (typeof unitPriceCents !== 'number' || !Number.isFinite(unitPriceCents) || unitPriceCents < 0) {
-        throw new Error(`Invalid unit price for item: ${requestedItem.itemId}`)
-      }
-
-      const lineTotalCents = unitPriceCents * requestedItem.quantity
-      totalCents += lineTotalCents
-
-      return {
-        menu_item_id: menuItem.id,
-        portion,
-        item_name: portion ? `${menuItem.name} (${portion === 'half' ? 'Half' : 'Full'})` : menuItem.name,
-        unit_price_cents: unitPriceCents,
-        quantity: requestedItem.quantity,
-        line_total_cents: lineTotalCents
-      }
-    })
-  } catch (error) {
-    logApiError('table.actions.placeOrder.normalizeItems', error)
-    return {
-      status: 'error',
-      message: 'One or more selected items are unavailable.'
-    }
-  }
-
-  if (normalizedOrderItems.length === 0) {
-    return {
-      status: 'error',
-      message: 'Add at least one valid item to place an order.'
-    }
-  }
-
-  const { data: createdOrder, error: orderError } = await supabase
-    .from('orders')
-    .insert({
-      session_id: session.id,
-      table_id: tableId,
-      ordered_by_name: orderIdentity.name,
-      ordered_by_phone: orderIdentity.phone,
-      note: note || null,
-      total_cents: totalCents
-    })
-    .select('id')
-    .single()
-
-  if (orderError || !createdOrder) {
-    logApiError('table.actions.placeOrder.createOrder', orderError)
-    return {
-      status: 'error',
-      message: 'Could not create the order. Please try again.'
-    }
-  }
-
-  const { error: orderItemsError } = await supabase
-    .from('order_items')
-    .insert(
-      normalizedOrderItems.map((item) => ({
-        order_id: createdOrder.id,
-        ...item
-      }))
-    )
-
-  if (orderItemsError) {
-    const { error: cleanupError } = await supabase.from('orders').delete().eq('id', createdOrder.id)
-    if (cleanupError) {
-      logApiError('table.actions.placeOrder.cleanupOrderAfterItemsFailure', cleanupError)
-    }
-    logApiError('table.actions.placeOrder.createOrderItems', orderItemsError)
-
-    return {
-      status: 'error',
-      message: 'Could not save the order items. Please try again.'
-    }
-  }
-
-  const { error: touchSessionError } = await supabase
-    .from('table_sessions')
-    .update({
-      last_active_at: new Date().toISOString()
-    })
-    .eq('id', session.id)
-  if (touchSessionError) {
-    logApiError('table.actions.placeOrder.touchSession', touchSessionError)
+    await setTableOrderIdentityCookie(tableId, result.orderIdentity)
   }
 
   revalidatePath(`/table/${tableId}`)
@@ -446,58 +210,21 @@ export async function createServiceRequestForTable(
     }
   }
 
-  const supabase = createServerSupabaseClient()
   const cookieStore = await cookies()
   const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId))?.value
 
-  if (!currentSessionId) {
+  const result = await backend.tableSessions.createServiceRequest({
+    tableId,
+    currentSessionId,
+    requestType,
+    note
+  })
+
+  if (!result.ok) {
     return {
       status: 'error',
-      message: 'Start your table session before requesting help.'
+      message: result.message
     }
-  }
-
-  const { data: session, error: sessionError } = await supabase
-    .from('table_sessions')
-    .select('id, table_id, status')
-    .eq('id', currentSessionId)
-    .eq('table_id', tableId)
-    .eq('status', 'active')
-    .maybeSingle()
-
-  if (sessionError || !session) {
-    logApiError('table.actions.createServiceRequest.loadSession', sessionError)
-    return {
-      status: 'error',
-      message: 'Your session is no longer active. Please refresh and try again.'
-    }
-  }
-
-  const { error: requestError } = await supabase
-    .from('service_requests')
-    .insert({
-      session_id: session.id,
-      table_id: tableId,
-      request_type: requestType,
-      note: note || null
-    })
-
-  if (requestError) {
-    logApiError('table.actions.createServiceRequest.createRequest', requestError)
-    return {
-      status: 'error',
-      message: 'Could not notify the staff right now. Please try again.'
-    }
-  }
-
-  const { error: touchSessionError } = await supabase
-    .from('table_sessions')
-    .update({
-      last_active_at: new Date().toISOString()
-    })
-    .eq('id', session.id)
-  if (touchSessionError) {
-    logApiError('table.actions.createServiceRequest.touchSession', touchSessionError)
   }
 
   revalidatePath(`/table/${tableId}`)

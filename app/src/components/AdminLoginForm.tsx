@@ -6,8 +6,11 @@ import { Button, ButtonSpinner } from '@/components/ui/button'
 import { FlashMessage } from '@/components/ui/flash-message'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  signInAdminClient,
+  signOutAdminClient
+} from '@/lib/backend/supabase/admin-auth-client'
 import { apiFetch } from '@/lib/api-client'
-import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 
 type AdminLoginFormProps = {
   initialError?: string
@@ -35,17 +38,10 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
     setMessage('')
     setIsSubmitting(true)
 
-    const supabase = createBrowserSupabaseClient()
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    }).catch((signInError: unknown) => ({
-      data: { session: null, user: null },
-      error: signInError instanceof Error ? signInError : new Error('Could not sign in right now.')
-    }))
+    const signInResult = await signInAdminClient(email, password)
 
-    if (error || !data.session) {
-      setMessage(error?.message ?? 'Could not sign in right now.')
+    if (!signInResult.ok) {
+      setMessage(signInResult.message)
       setIsSubmitting(false)
       return
     }
@@ -58,15 +54,15 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          accessToken: data.session.access_token,
-          refreshToken: data.session.refresh_token
+          accessToken: signInResult.accessToken,
+          refreshToken: signInResult.refreshToken
         })
       },
       'This account is not allowed into the admin area.'
     )
 
     if (!result.ok) {
-      await supabase.auth.signOut()
+      await signOutAdminClient()
       setMessage(result.message)
       setIsSubmitting(false)
       return

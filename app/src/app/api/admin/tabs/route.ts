@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
-import { getAdminTabsData } from '@/lib/admin-data'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 
 function normalizePhone(value: string) {
   return value.replace(/\D/g, '')
@@ -17,7 +16,7 @@ export async function GET() {
   }
 
   try {
-    return NextResponse.json(await getAdminTabsData())
+    return NextResponse.json(await backend.tabs.getTabs())
   } catch (error) {
     return apiError('Could not load tabs.', 500, {
       code: 'tabs_load_failed',
@@ -51,27 +50,16 @@ export async function POST(request: Request) {
     return apiError('Enter a valid 10-digit phone number.', 400, { code: 'tab_phone_invalid' })
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: tab, error } = await supabase
-    .from('tab_accounts')
-    .insert({
-      name,
-      phone
-    })
-    .select('id, name, phone, is_active, created_at, updated_at')
-    .single()
+  const result = await backend.tabs.createTab({
+    name,
+    phone
+  })
 
-  if (error || !tab) {
-    if (error?.code === '23505') {
-      return apiError('A tab account already exists for that phone number.', 409, {
-        code: 'tab_phone_duplicate'
-      })
-    }
-
-    return apiError('Could not create the tab account.', 500, {
-      code: 'tab_create_failed',
-      context: 'admin.tabs.post',
-      cause: error
+  if (!result.ok) {
+    return apiError(result.message, result.status, {
+      code: result.code,
+      context: result.context,
+      cause: result.cause
     })
   }
 
@@ -79,7 +67,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    tab,
+    tab: result.tab,
     message: 'Tab account created.'
   })
 }

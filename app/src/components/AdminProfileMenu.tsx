@@ -4,8 +4,8 @@ import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { ButtonSpinner } from '@/components/ui/button'
+import { signOutAdminClient } from '@/lib/backend/supabase/admin-auth-client'
 import { apiFetch } from '@/lib/api-client'
-import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 
 export type AdminProfileMenuAuth = {
   displayName: string | null
@@ -56,10 +56,8 @@ export default function AdminProfileMenu({ auth }: AdminProfileMenuProps) {
   }, [isOpen])
 
   async function handleLogout() {
-    const supabase = createBrowserSupabaseClient()
-
     setIsOpen(false)
-    await supabase.auth.signOut().catch(() => undefined)
+    await signOutAdminClient()
     await apiFetch<{ ok: boolean }>(
       '/api/admin/session',
       {

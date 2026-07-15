@@ -3,17 +3,15 @@
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button, ButtonSpinner } from '@/components/ui/button'
+import { signOutAdminClient } from '@/lib/backend/supabase/admin-auth-client'
 import { apiFetch } from '@/lib/api-client'
-import { createBrowserSupabaseClient } from '@/lib/supabase/client'
 
 export default function AdminLogoutButton() {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
   async function handleLogout() {
-    const supabase = createBrowserSupabaseClient()
-
-    await supabase.auth.signOut().catch(() => undefined)
+    await signOutAdminClient()
     await apiFetch<{ ok: boolean }>(
       '/api/admin/session',
       {

@@ -16,10 +16,9 @@ import GuestServiceRequestPanel from '@/components/GuestServiceRequestPanel'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { getAdminAuthContext } from '@/lib/admin-auth'
-import { logApiError } from '@/lib/api-errors'
 import type { AdminOrder } from '@/lib/admin-data'
+import { backend } from '@/lib/backend'
 import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
 import {
   getTableOrderIdentityCookieName,
   getTableSessionCookieName,
@@ -39,77 +38,37 @@ type TablePageProps = {
 export default async function TablePage({ params, searchParams }: TablePageProps) {
   const { tableId } = await params
   const { placed, tab } = await searchParams
-  const supabase = createServerSupabaseClient()
   const cookieStore = await cookies()
   const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId))?.value
   const orderIdentity = parseTableOrderIdentityCookie(
     cookieStore.get(getTableOrderIdentityCookieName(tableId))?.value
   )
+  const adminAuth = await getAdminAuthContext()
+  const isAdminPreview = Boolean(adminAuth)
 
-  const [
-    adminAuth,
-    { data: table, error: tableError },
-    { data: activeSession, error: activeSessionError },
-    { data: categories, error: categoriesError },
-    { data: items, error: itemsError }
-  ] = await Promise.all([
-    getAdminAuthContext(),
-    supabase
-      .from('tables')
-      .select('id, label, is_active')
-      .eq('id', tableId)
-      .maybeSingle(),
-    supabase
-      .from('table_sessions')
-      .select('id, guest_name, guest_phone, last_active_at, session_pin, status')
-      .eq('table_id', tableId)
-      .eq('status', 'active')
-      .maybeSingle(),
-    supabase
-      .from('menu_categories')
-      .select('id, name, sort_order, created_at')
-      .order('sort_order', { ascending: true }),
-    supabase
-      .from('menu_items')
-      .select('id, category_id, name, description, price_cents, half_price_cents, full_price_cents, is_available, sort_order, created_at, updated_at')
-      .eq('is_available', true)
-      .order('sort_order', { ascending: true })
-  ])
-
-  const hasError = tableError || activeSessionError || categoriesError || itemsError
-
-  if (hasError) {
-    if (tableError) logApiError('table.page.loadTable', tableError)
-    if (activeSessionError) logApiError('table.page.loadActiveSession', activeSessionError)
-    if (categoriesError) logApiError('table.page.loadCategories', categoriesError)
-    if (itemsError) logApiError('table.page.loadItems', itemsError)
-  }
+  const {
+    table,
+    activeSession,
+    categories,
+    items,
+    orders,
+    ordersErrorMessage,
+    accessibleSessionId,
+    hasError
+  } = await backend.tableSessions.getOrderingPageData({
+    tableId,
+    currentSessionId,
+    isAdminPreview
+  })
 
   const isCurrentGuestSession = activeSession?.id === currentSessionId
   const sessionAction = createOrRefreshTableSession.bind(null, tableId)
   const placeOrderAction = placeOrderForTable.bind(null, tableId)
   const serviceRequestAction = createServiceRequestForTable.bind(null, tableId)
-  const isAdminPreview = Boolean(adminAuth)
   const canAccessOrdering = Boolean(
     table?.is_active && (isAdminPreview || (activeSession && isCurrentGuestSession))
   )
   const activeOrdererName = orderIdentity?.name ?? activeSession?.guest_name ?? ''
-  const accessibleSessionId = currentSessionId ?? (isAdminPreview ? activeSession?.id ?? null : null)
-
-  const { data: orders, error: ordersError } = accessibleSessionId
-    ? await supabase
-      .from('orders')
-      .select(
-        'id, created_at, status, note, total_cents, ordered_by_name, ordered_by_phone, order_items(item_name, quantity, line_total_cents)'
-      )
-      .eq('table_id', tableId)
-      .eq('session_id', accessibleSessionId)
-      .order('created_at', { ascending: false })
-    : { data: null, error: null }
-
-  if (ordersError) {
-    logApiError('table.page.loadOrders', ordersError)
-  }
 
   const receiptOrders: AdminOrder[] = (orders ?? []).map((order) => ({
     id: order.id,
@@ -261,7 +220,7 @@ export default async function TablePage({ params, searchParams }: TablePageProps
                 <GuestOrderHistory
                   accessibleSessionId={accessibleSessionId}
                   adminPreview={isAdminPreview}
-                  errorMessage={ordersError?.message}
+                  errorMessage={ordersErrorMessage}
                   orders={orders}
                 />
               }

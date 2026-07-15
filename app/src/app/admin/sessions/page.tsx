@@ -1,20 +1,15 @@
 import AdminSessionHeartbeat from '@/components/AdminSessionHeartbeat'
 import AdminConsole from '@/components/AdminConsole'
 import { requireAdminAuth } from '@/lib/admin-auth'
-import {
-  getAdminMenuCategories,
-  getAdminMenuItems,
-  getAdminOverviewData,
-  getAdminTableOptions
-} from '@/lib/admin-data'
+import { backend } from '@/lib/backend'
 
 export default async function AdminSessionsPage() {
   const [, initialData, menuCategories, menuItems, tables] = await Promise.all([
     requireAdminAuth(),
-    getAdminOverviewData(),
-    getAdminMenuCategories(),
-    getAdminMenuItems(),
-    getAdminTableOptions()
+    backend.admin.getOverview(),
+    backend.menu.getCategories(),
+    backend.menu.getItems(),
+    backend.menu.getTables()
   ])
 
   return (

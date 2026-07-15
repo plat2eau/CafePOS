@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAdminAuthContext } from '@/lib/admin-auth'
-import { getAdminOverviewData } from '@/lib/admin-data'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { backend } from '@/lib/backend'
 
 export async function GET() {
   const auth = await getAdminAuthContext()
@@ -11,7 +11,7 @@ export async function GET() {
   }
 
   try {
-    const data = await getAdminOverviewData()
+    const data = await backend.admin.getOverview()
     return NextResponse.json(data)
   } catch (error) {
     return apiError('Could not load admin overview data.', 500, {

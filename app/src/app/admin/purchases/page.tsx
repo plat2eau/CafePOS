@@ -1,11 +1,11 @@
 import AdminPurchasesClient from '@/components/AdminPurchasesClient'
 import { requireAdminAuth } from '@/lib/admin-auth'
-import { getAdminPurchasesData } from '@/lib/admin-data'
+import { backend } from '@/lib/backend'
 
 export default async function AdminPurchasesPage() {
   const [, initialData] = await Promise.all([
     requireAdminAuth(),
-    getAdminPurchasesData()
+    backend.purchases.getPurchasesData()
   ])
 
   return (

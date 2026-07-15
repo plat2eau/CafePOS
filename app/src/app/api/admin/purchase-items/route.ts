@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 
 export async function POST(request: Request) {
   const auth = await getAdminAuthContext()
@@ -23,20 +23,13 @@ export async function POST(request: Request) {
     return apiError('Enter an item name.', 400, { code: 'purchase_item_name_required' })
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: purchaseItem, error } = await supabase
-    .from('purchase_items')
-    .insert({
-      name
-    })
-    .select('id, name, is_active, created_at, updated_at')
-    .single()
+  const result = await backend.purchases.createPurchaseItem({ name })
 
-  if (error || !purchaseItem) {
-    return apiError('Could not create the purchase item.', 500, {
-      code: 'purchase_item_create_failed',
-      context: 'admin.purchaseItems.post',
-      cause: error
+  if (!result.ok) {
+    return apiError(result.message, result.status, {
+      code: result.code,
+      context: result.context,
+      cause: result.cause
     })
   }
 
@@ -44,7 +37,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    purchaseItem,
+    purchaseItem: result.purchaseItem,
     message: 'Purchase item added.'
   })
 }

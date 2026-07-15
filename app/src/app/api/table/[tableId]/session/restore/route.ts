@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { apiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 import {
   getTableOrderIdentityCookieName,
   getTableSessionCookieName,
@@ -24,25 +24,22 @@ export async function POST(request: Request, context: RouteContext) {
     return apiError('Missing session id.', 400, { code: 'session_id_required' })
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: session, error } = await supabase
-    .from('table_sessions')
-    .select('id, table_id, status, guest_name, guest_phone')
-    .eq('id', sessionId)
-    .eq('table_id', tableId)
-    .eq('status', 'active')
-    .maybeSingle()
+  const result = await backend.tableSessions.restoreSession({
+    tableId,
+    sessionId
+  })
 
-  if (error || !session) {
-    return apiError('That table session is no longer active.', 404, {
-      code: 'table_session_not_active',
-      context: 'table.session.restore.post.loadSession',
-      cause: error
+  if (!result.ok) {
+    return apiError(result.message, result.status, {
+      code: result.code,
+      context: result.context,
+      cause: result.cause
     })
   }
 
   const cookieStore = await cookies()
   const cookieOptions = getTableSessionCookieOptions()
+  const { session } = result
 
   cookieStore.set(getTableSessionCookieName(tableId), session.id, cookieOptions)
 

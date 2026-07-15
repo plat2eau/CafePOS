@@ -1,7 +1,7 @@
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
+import { backend } from '@/lib/backend'
 import { publicEnv } from '@/lib/config'
-import { getSchemaReadinessReport } from '@/lib/schema-readiness'
 
 function maskProjectUrl(url: string) {
   try {
@@ -14,7 +14,7 @@ function maskProjectUrl(url: string) {
 
 export default async function SupabaseStatus() {
   const projectUrl = publicEnv.supabaseUrl
-  const report = await getSchemaReadinessReport()
+  const report = await backend.admin.getSchemaReadinessReport()
 
   return (
     <SectionCard tone={report.ok ? 'support' : 'warning'}>

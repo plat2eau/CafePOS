@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 import type { Database } from '@/lib/database.types'
 
 type OrderStatus = Database['public']['Tables']['orders']['Row']['status']
@@ -31,35 +31,17 @@ export async function PATCH(request: Request, context: RouteContext) {
     return apiError('Invalid order status.', 400, { code: 'invalid_order_status' })
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: order, error: orderError } = await supabase
-    .from('orders')
-    .select('id, table_id')
-    .eq('id', orderId)
-    .eq('table_id', tableId)
-    .maybeSingle()
+  const result = await backend.orders.updateStatus({
+    tableId,
+    orderId,
+    nextStatus
+  })
 
-  if (orderError || !order) {
-    return apiError('That order could not be found for this table.', 404, {
-      code: 'order_not_found',
-      context: 'admin.tables.orders.patch.loadOrder',
-      cause: orderError
-    })
-  }
-
-  const { error: updateError } = await supabase
-    .from('orders')
-    .update({
-      status: nextStatus,
-      updated_at: new Date().toISOString()
-    })
-    .eq('id', orderId)
-
-  if (updateError) {
-    return apiError('Could not update the order status.', 500, {
-      code: 'order_status_update_failed',
-      context: 'admin.tables.orders.patch.updateOrder',
-      cause: updateError
+  if (!result.ok) {
+    return apiError(result.message, result.status, {
+      code: result.code,
+      context: result.context,
+      cause: result.cause
     })
   }
 

@@ -1,7 +1,6 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { logApiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { loadAdminContextFromTokens } from '@/lib/backend/supabase/auth'
 import type { Database } from '@/lib/database.types'
 
 const accessTokenCookieName = 'cafepos-admin-access-token'
@@ -56,17 +55,12 @@ export async function getAdminAuthContext(
     return null
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
-    access_token: accessToken,
-    refresh_token: refreshToken
+  const { auth, refreshedSession } = await loadAdminContextFromTokens({
+    accessToken,
+    refreshToken
   })
 
-  const session = sessionData.session
-  const user = sessionData.user
-
-  if (sessionError || !user) {
-    logApiError('adminAuth.getAdminAuthContext.setSession', sessionError)
+  if (!auth) {
     if (options.clearInvalidSession) {
       await clearAdminAuthCookies()
     }
@@ -76,33 +70,13 @@ export async function getAdminAuthContext(
 
   if (
     options.persistRefreshedSession &&
-    session?.access_token &&
-    session.refresh_token &&
-    (session.access_token !== accessToken || session.refresh_token !== refreshToken)
+    refreshedSession &&
+    (refreshedSession.accessToken !== accessToken || refreshedSession.refreshToken !== refreshToken)
   ) {
-    await setAdminAuthCookies(session.access_token, session.refresh_token)
+    await setAdminAuthCookies(refreshedSession.accessToken, refreshedSession.refreshToken)
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from('staff_profiles')
-    .select('user_id, role, display_name, created_at')
-    .eq('user_id', user.id)
-    .maybeSingle()
-
-  if (profileError || !profile) {
-    logApiError('adminAuth.getAdminAuthContext.staffProfile', profileError)
-    if (options.clearInvalidSession) {
-      await clearAdminAuthCookies()
-    }
-
-    return null
-  }
-
-  return {
-    userId: user.id,
-    email: user.email ?? null,
-    profile
-  }
+  return auth
 }
 
 export async function requireAdminAuth() {

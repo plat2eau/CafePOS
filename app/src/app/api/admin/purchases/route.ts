@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminPurchasesData } from '@/lib/admin-data'
 import { getAdminAuthContext } from '@/lib/admin-auth'
-import { apiError, logApiError, unauthorizedApiError } from '@/lib/api-errors'
+import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { backend } from '@/lib/backend'
 import {
   normalizeAdminPurchasePayload,
   type RequestedPurchasePayload
 } from '@/lib/admin-purchase-write'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
 
 export async function GET() {
   const auth = await getAdminAuthContext()
@@ -17,7 +16,7 @@ export async function GET() {
   }
 
   try {
-    return NextResponse.json(await getAdminPurchasesData())
+    return NextResponse.json(await backend.purchases.getPurchasesData())
   } catch (error) {
     return apiError('Could not load purchases.', 500, {
       code: 'purchases_load_failed',
@@ -35,47 +34,29 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json().catch(() => null)) as RequestedPurchasePayload | null
-  const normalized = await normalizeAdminPurchasePayload(body)
+  const [vendors, purchaseItems] = await Promise.all([
+    backend.purchases.getVendors(),
+    backend.purchases.getPurchaseItems()
+  ])
+  const normalized = await normalizeAdminPurchasePayload(body, {
+    vendors,
+    purchaseItems
+  })
 
   if (!normalized.ok) {
     return normalized.response
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: purchase, error: purchaseError } = await supabase
-    .from('purchases')
-    .insert({
-      ...normalized.payload.purchase,
-      created_by: auth.userId
-    })
-    .select('id')
-    .single()
+  const result = await backend.purchases.createPurchase({
+    payload: normalized.payload,
+    createdBy: auth.userId
+  })
 
-  if (purchaseError || !purchase) {
-    return apiError('Could not create the purchase.', 500, {
-      code: 'purchase_create_failed',
-      context: 'admin.purchases.post.createPurchase',
-      cause: purchaseError
-    })
-  }
-
-  const { error: linesError } = await supabase.from('purchase_lines').insert(
-    normalized.payload.lines.map((line) => ({
-      purchase_id: purchase.id,
-      ...line
-    }))
-  )
-
-  if (linesError) {
-    const { error: cleanupError } = await supabase.from('purchases').delete().eq('id', purchase.id)
-    if (cleanupError) {
-      logApiError('admin.purchases.post.cleanupPurchaseAfterLinesFailure', cleanupError)
-    }
-
-    return apiError('Could not save the purchase lines.', 500, {
-      code: 'purchase_lines_create_failed',
-      context: 'admin.purchases.post.createLines',
-      cause: linesError
+  if (!result.ok) {
+    return apiError(result.message, result.status, {
+      code: result.code,
+      context: result.context,
+      cause: result.cause
     })
   }
 
@@ -83,7 +64,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    purchaseId: purchase.id,
+    purchaseId: result.purchaseId,
     message: 'Purchase saved.'
   })
 }

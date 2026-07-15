@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminAuthContext } from '@/lib/admin-auth'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 
 type RouteContext = {
   params: Promise<{
@@ -17,15 +17,12 @@ export async function POST(_request: Request, context: RouteContext) {
   }
 
   const { outCheckId } = await context.params
-  const supabase = createServerSupabaseClient()
-  const { error } = await supabase.rpc('close_out_check', {
-    p_out_check_id: outCheckId
-  })
+  const result = await backend.outChecks.closeOutCheck({ outCheckId })
 
-  if (error) {
+  if (!result.ok) {
     return NextResponse.json(
-      { message: 'Could not close the out check. It may already be closed.' },
-      { status: 400 }
+      { message: result.message },
+      { status: result.status }
     )
   }
 

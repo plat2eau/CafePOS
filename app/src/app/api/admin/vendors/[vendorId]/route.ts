@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { backend } from '@/lib/backend'
 
 type VendorRouteContext = {
   params: Promise<{
@@ -28,22 +28,16 @@ export async function PATCH(request: Request, context: VendorRouteContext) {
     return apiError('Choose whether this vendor is active.', 400, { code: 'vendor_active_required' })
   }
 
-  const supabase = createServerSupabaseClient()
-  const { data: vendor, error } = await supabase
-    .from('vendors')
-    .update({
-      is_active: body.isActive,
-      updated_at: new Date().toISOString()
-    })
-    .eq('id', vendorId)
-    .select('id, name, phone, address, notes, is_active, created_at, updated_at')
-    .maybeSingle()
+  const result = await backend.purchases.updateVendorStatus({
+    vendorId,
+    isActive: body.isActive
+  })
 
-  if (error || !vendor) {
-    return apiError('Could not update the vendor.', 500, {
-      code: 'vendor_update_failed',
-      context: 'admin.vendors.patch',
-      cause: error
+  if (!result.ok) {
+    return apiError(result.message, result.status, {
+      code: result.code,
+      context: result.context,
+      cause: result.cause
     })
   }
 
@@ -51,7 +45,7 @@ export async function PATCH(request: Request, context: VendorRouteContext) {
 
   return NextResponse.json({
     ok: true,
-    vendor,
-    message: vendor.is_active ? 'Vendor reactivated.' : 'Vendor deactivated.'
+    vendor: result.vendor,
+    message: result.vendor.is_active ? 'Vendor reactivated.' : 'Vendor deactivated.'
   })
 }
