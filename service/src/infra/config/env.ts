@@ -1,0 +1,28 @@
+import { z } from 'zod'
+
+const envSchema = z.object({
+  DATABASE_SSL: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  DATABASE_URL: z.string().url(),
+  FRONTEND_ORIGIN: z.string().url().default('http://localhost:3000'),
+  SERVICE_HOST: z.string().min(1).default('0.0.0.0'),
+  SERVICE_PORT: z.coerce.number().int().positive().default(4000)
+})
+
+export type ServiceConfig = z.infer<typeof envSchema>
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceConfig {
+  const parsed = envSchema.safeParse(env)
+
+  if (!parsed.success) {
+    const message = parsed.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ')
+
+    throw new Error(`Invalid service configuration: ${message}`)
+  }
+
+  return parsed.data
+}
