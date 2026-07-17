@@ -41,6 +41,12 @@ export async function clearAdminAuthCookies() {
 
   cookieStore.delete(accessTokenCookieName)
   cookieStore.delete(refreshTokenCookieName)
+
+  for (const cookie of cookieStore.getAll()) {
+    if (cookie.name.startsWith('sb-') || cookie.name.toLowerCase().includes('supabase')) {
+      cookieStore.delete(cookie.name)
+    }
+  }
 }
 
 type GetAdminAuthContextOptions = {
@@ -56,6 +62,10 @@ export async function getAdminAuthContext(
   const refreshToken = cookieStore.get(refreshTokenCookieName)?.value
 
   if (!accessToken || !refreshToken) {
+    if (options.clearInvalidSession && (accessToken || refreshToken)) {
+      await clearAdminAuthCookies()
+    }
+
     return null
   }
 

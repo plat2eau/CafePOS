@@ -17,6 +17,10 @@ type LoadAdminContextFromTokensResult = {
   } | null
 }
 
+function isRecoverableAuthError(error: unknown): error is BackendHttpError {
+  return error instanceof BackendHttpError && [400, 401].includes(error.status)
+}
+
 export async function loadAdminContextFromServiceTokens({
   accessToken,
   refreshToken
@@ -34,7 +38,7 @@ export async function loadAdminContextFromServiceTokens({
       refreshedSession: null
     }
   } catch (error) {
-    if (!(error instanceof BackendHttpError) || error.status !== 401) {
+    if (!isRecoverableAuthError(error)) {
       throw error
     }
   }
@@ -52,7 +56,7 @@ export async function loadAdminContextFromServiceTokens({
       }
     }
   } catch (error) {
-    if (!(error instanceof BackendHttpError) || error.status !== 401) {
+    if (!isRecoverableAuthError(error)) {
       throw error
     }
 
