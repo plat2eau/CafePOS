@@ -62,7 +62,9 @@ export const adminLoginResponseSchema = z.object({
   session: adminTokenPairSchema
 })
 
-export const adminVerifySessionRequestSchema = adminTokenPairSchema
+export const adminVerifySessionRequestSchema = z.object({
+  accessToken: z.string().min(32)
+})
 
 export const adminVerifySessionResponseSchema = z.object({
   ok: z.literal(true),
