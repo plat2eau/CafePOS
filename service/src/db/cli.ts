@@ -4,11 +4,31 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import pg from 'pg'
+import { z } from 'zod'
 
+import {
+  adminLoginRequestSchema,
+  adminRoleSchema,
+  type AdminRole
+} from '@cafepos/backend-contract'
+import {
+  loadMenuTablesConfig,
+  syncMenuTablesConfig,
+  validateMenuTablesConfig
+} from '../config-sync/menu-tables.js'
+import { createAdminUser } from '../domains/auth/repository.js'
 import { loadServiceEnvFile } from '../infra/config/dotenv.js'
 import { loadConfig } from '../infra/config/env.js'
 
-type Command = 'migrate' | 'seed' | 'status' | 'tables' | 'reset'
+type Command =
+  | 'migrate'
+  | 'seed'
+  | 'status'
+  | 'tables'
+  | 'create-admin'
+  | 'reset'
+  | 'config:validate'
+  | 'config:sync'
 
 type AppliedMigration = {
   filename: string
@@ -157,6 +177,24 @@ async function tables(): Promise<void> {
   }
 }
 
+async function createAdmin(): Promise<void> {
+  const envSchema = z.object({
+    ADMIN_DISPLAY_NAME: z.string().trim().max(120).optional(),
+    ADMIN_EMAIL: adminLoginRequestSchema.shape.email,
+    ADMIN_PASSWORD: adminLoginRequestSchema.shape.password,
+    ADMIN_ROLE: adminRoleSchema.default('admin')
+  })
+  const parsed = envSchema.parse(process.env)
+  const auth = await createAdminUser(pool, {
+    email: parsed.ADMIN_EMAIL,
+    password: parsed.ADMIN_PASSWORD,
+    role: parsed.ADMIN_ROLE as AdminRole,
+    displayName: parsed.ADMIN_DISPLAY_NAME?.trim() || null
+  })
+
+  console.log(`created admin ${auth.email} (${auth.profile.role})`)
+}
+
 async function reset(): Promise<void> {
   if (process.env.CONFIRM_DB_RESET !== 'cafepos') {
     throw new Error('Refusing to reset database. Set CONFIRM_DB_RESET=cafepos to continue.')
@@ -168,11 +206,44 @@ async function reset(): Promise<void> {
   await migrate()
 }
 
+async function validateConfig(): Promise<void> {
+  const config = await validateMenuTablesConfig(serviceRoot)
+
+  console.log(
+    `valid config (${config.tables.tables.length} tables, ${config.menu.categories.length} categories, ${config.menu.items.length} menu items)`
+  )
+}
+
+async function syncConfig(): Promise<void> {
+  const config = await loadMenuTablesConfig(serviceRoot)
+  const summary = await syncMenuTablesConfig(pool, config)
+
+  console.log(`upsert tables ${summary.tablesUpserted}`)
+  console.log(`deactivate tables ${summary.tablesDeactivated}`)
+  console.log(`upsert menu categories ${summary.categoriesUpserted}`)
+  console.log(`upsert menu items ${summary.itemsUpserted}`)
+  console.log(`deactivate menu items ${summary.itemsDeactivated}`)
+}
+
 async function main(): Promise<void> {
   const command = process.argv[2] as Command | undefined
 
-  if (!command || !['migrate', 'seed', 'status', 'tables', 'reset'].includes(command)) {
-    throw new Error('Usage: tsx src/db/cli.ts <migrate|seed|status|tables|reset>')
+  if (
+    !command ||
+    ![
+      'migrate',
+      'seed',
+      'status',
+      'tables',
+      'create-admin',
+      'reset',
+      'config:validate',
+      'config:sync'
+    ].includes(command)
+  ) {
+    throw new Error(
+      'Usage: tsx src/db/cli.ts <migrate|seed|status|tables|create-admin|reset|config:validate|config:sync>'
+    )
   }
 
   if (command === 'migrate') {
@@ -183,6 +254,12 @@ async function main(): Promise<void> {
     await status()
   } else if (command === 'tables') {
     await tables()
+  } else if (command === 'create-admin') {
+    await createAdmin()
+  } else if (command === 'config:validate') {
+    await validateConfig()
+  } else if (command === 'config:sync') {
+    await syncConfig()
   } else {
     await reset()
   }

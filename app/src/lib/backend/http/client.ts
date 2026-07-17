@@ -1,0 +1,566 @@
+import {
+  adminLoginResponseSchema,
+  adminLogoutResponseSchema,
+  adminRefreshSessionResponseSchema,
+  adminVerifySessionResponseSchema,
+  addTabPaymentResponseSchema,
+  adminTabDetailDataSchema,
+  adminTabsDataSchema,
+  createTabResponseSchema,
+  createOrRefreshTableSessionResponseSchema,
+  createTableServiceRequestResponseSchema,
+  mutationOkResponseSchema,
+  outCheckReceiptResponseSchema,
+  placeTableOrderResponseSchema,
+  restoreTableSessionResponseSchema,
+  serviceErrorResponseSchema,
+  tableOrderingPageDataSchema,
+  type CreateOrRefreshTableSessionRequest,
+  type CreateOrRefreshTableSessionResponse,
+  type CreateTableServiceRequest,
+  type CreateTableServiceRequestResponse,
+  type AdminLoginRequest,
+  type AdminLoginResponse,
+  type AdminLogoutRequest,
+  type AdminLogoutResponse,
+  type AdminRefreshSessionRequest,
+  type AdminRefreshSessionResponse,
+  type AdminVerifySessionRequest,
+  type AdminVerifySessionResponse,
+  type AddTabPaymentResponse,
+  type AdminTabDetailData,
+  type AdminTabsData,
+  type CreateTabResponse,
+  type HealthResponse,
+  type MutationOkResponse,
+  type OutCheckReceiptResponse,
+  type PlaceTableOrderRequest,
+  type PlaceTableOrderResponse,
+  type ReadinessResponse,
+  type RestoreTableSessionRequest,
+  type RestoreTableSessionResponse,
+  type ServiceErrorCode,
+  type ServiceErrorResponse,
+  type TableOrderingPageData
+} from '@cafepos/backend-contract'
+import { z } from 'zod'
+
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+
+type HttpClientOptions = {
+  baseUrl: string
+  timeoutMs?: number
+}
+
+type RequestOptions<TSchema extends z.ZodTypeAny> = {
+  accessToken?: string
+  method?: HttpMethod
+  body?: unknown
+  schema: TSchema
+}
+
+export class BackendHttpError extends Error {
+  readonly code: ServiceErrorCode
+  readonly requestId: string | null
+  readonly status: number
+
+  constructor(status: number, error: ServiceErrorResponse['error']) {
+    super(error.message)
+    this.name = 'BackendHttpError'
+    this.code = error.code
+    this.requestId = error.requestId
+    this.status = status
+  }
+}
+
+export class BackendHttpClient {
+  private readonly baseUrl: URL
+  private readonly timeoutMs: number
+
+  constructor(options: HttpClientOptions) {
+    this.baseUrl = new URL(options.baseUrl)
+    this.timeoutMs = options.timeoutMs ?? 10_000
+  }
+
+  async getHealth(): Promise<HealthResponse> {
+    const { healthResponseSchema } = await import('@cafepos/backend-contract')
+
+    return this.request('/health', {
+      schema: healthResponseSchema
+    })
+  }
+
+  async getReadiness(): Promise<ReadinessResponse> {
+    const { readinessResponseSchema } = await import('@cafepos/backend-contract')
+
+    return this.request('/ready', {
+      schema: readinessResponseSchema
+    })
+  }
+
+  async loginAdmin(input: AdminLoginRequest): Promise<AdminLoginResponse> {
+    return this.request('/auth/admin/login', {
+      method: 'POST',
+      body: input,
+      schema: adminLoginResponseSchema
+    })
+  }
+
+  async verifyAdminSession(
+    input: AdminVerifySessionRequest
+  ): Promise<AdminVerifySessionResponse> {
+    return this.request('/auth/admin/verify-session', {
+      method: 'POST',
+      body: input,
+      schema: adminVerifySessionResponseSchema
+    })
+  }
+
+  async refreshAdminSession(
+    input: AdminRefreshSessionRequest
+  ): Promise<AdminRefreshSessionResponse> {
+    return this.request('/auth/admin/refresh', {
+      method: 'POST',
+      body: input,
+      schema: adminRefreshSessionResponseSchema
+    })
+  }
+
+  async logoutAdmin(input: AdminLogoutRequest): Promise<AdminLogoutResponse> {
+    return this.request('/auth/admin/logout', {
+      method: 'POST',
+      body: input,
+      schema: adminLogoutResponseSchema
+    })
+  }
+
+  async getTableOrderingPageData(input: {
+    currentSessionId?: string
+    isAdminPreview: boolean
+    tableId: string
+  }): Promise<TableOrderingPageData> {
+    const params = new URLSearchParams()
+
+    if (input.currentSessionId) {
+      params.set('currentSessionId', input.currentSessionId)
+    }
+
+    params.set('isAdminPreview', String(input.isAdminPreview))
+
+    return this.request(`/tables/${encodeURIComponent(input.tableId)}/ordering-page?${params}`, {
+      schema: tableOrderingPageDataSchema
+    })
+  }
+
+  async createOrRefreshTableSession(
+    tableId: string,
+    input: CreateOrRefreshTableSessionRequest
+  ): Promise<CreateOrRefreshTableSessionResponse> {
+    return this.request(`/tables/${encodeURIComponent(tableId)}/sessions`, {
+      method: 'POST',
+      body: input,
+      schema: createOrRefreshTableSessionResponseSchema
+    })
+  }
+
+  async restoreTableSession(
+    tableId: string,
+    input: RestoreTableSessionRequest
+  ): Promise<RestoreTableSessionResponse> {
+    return this.request(`/tables/${encodeURIComponent(tableId)}/sessions/restore`, {
+      method: 'POST',
+      body: input,
+      schema: restoreTableSessionResponseSchema
+    })
+  }
+
+  async createTableServiceRequest(
+    tableId: string,
+    input: CreateTableServiceRequest
+  ): Promise<CreateTableServiceRequestResponse> {
+    return this.request(`/tables/${encodeURIComponent(tableId)}/service-requests`, {
+      method: 'POST',
+      body: input,
+      schema: createTableServiceRequestResponseSchema
+    })
+  }
+
+  async placeTableOrder(input: PlaceTableOrderRequest): Promise<PlaceTableOrderResponse> {
+    return this.request('/orders/table', {
+      method: 'POST',
+      body: input,
+      schema: placeTableOrderResponseSchema
+    })
+  }
+
+  async getAdminOverview(accessToken: string): Promise<unknown> {
+    return this.request('/admin/overview', {
+      accessToken,
+      schema: z.unknown()
+    })
+  }
+
+  async getAdminDashboard(
+    accessToken: string,
+    input?: {
+      fromTimestamp?: number | string | null
+      timezone?: string
+      toTimestamp?: number | string | null
+    }
+  ): Promise<unknown> {
+    const params = new URLSearchParams()
+
+    if (input?.fromTimestamp !== undefined && input.fromTimestamp !== null) {
+      params.set('from', String(input.fromTimestamp))
+    }
+
+    if (input?.toTimestamp !== undefined && input.toTimestamp !== null) {
+      params.set('to', String(input.toTimestamp))
+    }
+
+    if (input?.timezone) {
+      params.set('timezone', input.timezone)
+    }
+
+    return this.request(`/admin/dashboard${params.size > 0 ? `?${params}` : ''}`, {
+      accessToken,
+      schema: z.unknown()
+    })
+  }
+
+  async getSchemaReadinessReport(accessToken: string): Promise<unknown> {
+    return this.request('/admin/schema-readiness', {
+      accessToken,
+      schema: z.unknown()
+    })
+  }
+
+  async createAdminOrder(accessToken: string, input: unknown): Promise<unknown> {
+    return this.request('/admin/orders', {
+      accessToken,
+      method: 'POST',
+      body: input,
+      schema: z.unknown()
+    })
+  }
+
+  async updateAdminOrderStatus(
+    accessToken: string,
+    input: { nextStatus: string; orderId: string; tableId: string }
+  ): Promise<unknown> {
+    return this.request(
+      `/admin/tables/${encodeURIComponent(input.tableId)}/orders/${encodeURIComponent(input.orderId)}`,
+      {
+        accessToken,
+        method: 'PATCH',
+        body: {
+          status: input.nextStatus
+        },
+        schema: z.unknown()
+      }
+    )
+  }
+
+  async updateAdminOrderItem(
+    accessToken: string,
+    input: { action: string; itemId: string; orderId: string }
+  ): Promise<unknown> {
+    return this.request(
+      `/admin/orders/${encodeURIComponent(input.orderId)}/items/${encodeURIComponent(input.itemId)}`,
+      {
+        accessToken,
+        method: 'PATCH',
+        body: {
+          action: input.action
+        },
+        schema: z.unknown()
+      }
+    )
+  }
+
+  async clearTableSession(
+    accessToken: string,
+    input: { sessionId: string; tableId: string }
+  ): Promise<unknown> {
+    return this.request(`/admin/tables/${encodeURIComponent(input.tableId)}/session`, {
+      accessToken,
+      method: 'DELETE',
+      body: {
+        sessionId: input.sessionId
+      },
+      schema: z.unknown()
+    })
+  }
+
+  async getMenuCategories(): Promise<unknown> {
+    return this.request('/menu/categories', {
+      schema: z.unknown()
+    })
+  }
+
+  async getMenuItems(): Promise<unknown> {
+    return this.request('/menu/items', {
+      schema: z.unknown()
+    })
+  }
+
+  async getTables(): Promise<unknown> {
+    return this.request('/menu/tables', {
+      schema: z.unknown()
+    })
+  }
+
+  async getTabs(accessToken: string): Promise<AdminTabsData> {
+    return this.request('/admin/tabs', {
+      accessToken,
+      schema: adminTabsDataSchema
+    })
+  }
+
+  async getTabDetail(
+    accessToken: string,
+    input: { tabId: string }
+  ): Promise<AdminTabDetailData> {
+    return this.request(`/admin/tabs/${encodeURIComponent(input.tabId)}`, {
+      accessToken,
+      schema: adminTabDetailDataSchema
+    })
+  }
+
+  async createTab(
+    accessToken: string,
+    input: { name: string; phone: string }
+  ): Promise<CreateTabResponse> {
+    return this.request('/admin/tabs', {
+      accessToken,
+      method: 'POST',
+      body: input,
+      schema: createTabResponseSchema
+    })
+  }
+
+  async addTabPayment(
+    accessToken: string,
+    input: { amountCents: number; tabId: string }
+  ): Promise<AddTabPaymentResponse> {
+    return this.request(`/admin/tabs/${encodeURIComponent(input.tabId)}/payments`, {
+      accessToken,
+      method: 'POST',
+      body: {
+        amountCents: input.amountCents
+      },
+      schema: addTabPaymentResponseSchema
+    })
+  }
+
+  async transferTableSessionToTab(
+    accessToken: string,
+    input: { sessionId: string; tabAccountId: string; tableId: string }
+  ): Promise<MutationOkResponse> {
+    return this.request(
+      `/admin/tables/${encodeURIComponent(input.tableId)}/session/${encodeURIComponent(input.sessionId)}/transfer-to-tab`,
+      {
+        accessToken,
+        method: 'POST',
+        body: {
+          tabAccountId: input.tabAccountId
+        },
+        schema: mutationOkResponseSchema
+      }
+    )
+  }
+
+  async getOutCheckReceipt(
+    accessToken: string,
+    input: { outCheckId: string }
+  ): Promise<OutCheckReceiptResponse> {
+    return this.request(`/admin/out-checks/${encodeURIComponent(input.outCheckId)}/receipt`, {
+      accessToken,
+      schema: outCheckReceiptResponseSchema
+    })
+  }
+
+  async closeOutCheck(
+    accessToken: string,
+    input: { outCheckId: string }
+  ): Promise<MutationOkResponse> {
+    return this.request(`/admin/out-checks/${encodeURIComponent(input.outCheckId)}/close`, {
+      accessToken,
+      method: 'POST',
+      schema: mutationOkResponseSchema
+    })
+  }
+
+  async transferOutCheckToTab(
+    accessToken: string,
+    input: { outCheckId: string; tabAccountId: string }
+  ): Promise<MutationOkResponse> {
+    return this.request(`/admin/out-checks/${encodeURIComponent(input.outCheckId)}/transfer-to-tab`, {
+      accessToken,
+      method: 'POST',
+      body: {
+        tabAccountId: input.tabAccountId
+      },
+      schema: mutationOkResponseSchema
+    })
+  }
+
+  async getVendors(accessToken: string): Promise<unknown> {
+    return this.request('/admin/vendors', {
+      accessToken,
+      schema: z.unknown()
+    })
+  }
+
+  async getPurchaseItems(accessToken: string): Promise<unknown> {
+    return this.request('/admin/purchase-items', {
+      accessToken,
+      schema: z.unknown()
+    })
+  }
+
+  async getPurchases(accessToken: string, limit?: number): Promise<unknown> {
+    const params = new URLSearchParams()
+
+    if (limit !== undefined) {
+      params.set('limit', String(limit))
+    }
+
+    return this.request(`/admin/purchases${params.size > 0 ? `?${params}` : ''}`, {
+      accessToken,
+      schema: z.unknown()
+    })
+  }
+
+  async getPurchasesData(accessToken: string): Promise<unknown> {
+    return this.request('/admin/purchases-data', {
+      accessToken,
+      schema: z.unknown()
+    })
+  }
+
+  async createVendor(accessToken: string, input: unknown): Promise<unknown> {
+    return this.request('/admin/vendors', {
+      accessToken,
+      method: 'POST',
+      body: input,
+      schema: z.unknown()
+    })
+  }
+
+  async updateVendorStatus(
+    accessToken: string,
+    input: { isActive: boolean; vendorId: string }
+  ): Promise<unknown> {
+    return this.request(`/admin/vendors/${encodeURIComponent(input.vendorId)}`, {
+      accessToken,
+      method: 'PATCH',
+      body: {
+        isActive: input.isActive
+      },
+      schema: z.unknown()
+    })
+  }
+
+  async createPurchaseItem(accessToken: string, input: unknown): Promise<unknown> {
+    return this.request('/admin/purchase-items', {
+      accessToken,
+      method: 'POST',
+      body: input,
+      schema: z.unknown()
+    })
+  }
+
+  async updatePurchaseItemStatus(
+    accessToken: string,
+    input: { isActive: boolean; itemId: string }
+  ): Promise<unknown> {
+    return this.request(`/admin/purchase-items/${encodeURIComponent(input.itemId)}`, {
+      accessToken,
+      method: 'PATCH',
+      body: {
+        isActive: input.isActive
+      },
+      schema: z.unknown()
+    })
+  }
+
+  async createPurchase(accessToken: string, input: unknown): Promise<unknown> {
+    return this.request('/admin/purchases', {
+      accessToken,
+      method: 'POST',
+      body: input,
+      schema: z.unknown()
+    })
+  }
+
+  async updatePurchase(
+    accessToken: string,
+    input: { payload: unknown; purchaseId: string }
+  ): Promise<unknown> {
+    return this.request(`/admin/purchases/${encodeURIComponent(input.purchaseId)}`, {
+      accessToken,
+      method: 'PATCH',
+      body: {
+        payload: input.payload
+      },
+      schema: z.unknown()
+    })
+  }
+
+  async deletePurchase(accessToken: string, input: { purchaseId: string }): Promise<unknown> {
+    return this.request(`/admin/purchases/${encodeURIComponent(input.purchaseId)}`, {
+      accessToken,
+      method: 'DELETE',
+      schema: z.unknown()
+    })
+  }
+
+  async request<TSchema extends z.ZodTypeAny>(
+    path: string,
+    options: RequestOptions<TSchema>
+  ): Promise<z.infer<TSchema>> {
+    const url = new URL(path, this.baseUrl)
+    const headers =
+      options.body === undefined ? new Headers() : new Headers({ 'content-type': 'application/json' })
+
+    if (options.accessToken) {
+      headers.set('authorization', `Bearer ${options.accessToken}`)
+    }
+
+    const response = await fetch(url, {
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      headers,
+      method: options.method ?? 'GET',
+      signal: AbortSignal.timeout(this.timeoutMs)
+    })
+
+    const payload: unknown = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      const parsedError = serviceErrorResponseSchema.safeParse(payload)
+
+      if (parsedError.success) {
+        throw new BackendHttpError(response.status, parsedError.data.error)
+      }
+
+      throw new BackendHttpError(response.status, {
+        code: 'request_error',
+        message: `Backend service request failed with status ${response.status}`,
+        requestId: response.headers.get('x-request-id') ?? 'unknown'
+      })
+    }
+
+    return options.schema.parse(payload)
+  }
+}
+
+export function createBackendHttpClient(): BackendHttpClient {
+  const baseUrl = process.env.BACKEND_SERVICE_URL
+
+  if (!baseUrl) {
+    throw new Error('Missing environment variable: BACKEND_SERVICE_URL')
+  }
+
+  return new BackendHttpClient({ baseUrl })
+}

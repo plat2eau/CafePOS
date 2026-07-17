@@ -12,7 +12,7 @@ const figtree = Figtree({
 
 export const metadata: Metadata = {
   title: 'CafePOS',
-  description: 'Fresh Next.js + Supabase rebuild for CafePOS'
+  description: 'Fastify and Postgres rebuild for CafePOS'
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

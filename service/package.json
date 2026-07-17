@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "prebuild": "npm --prefix ../packages/backend-contract run build",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "lint": "eslint .",
@@ -14,11 +15,16 @@
     "db:seed": "tsx src/db/cli.ts seed",
     "db:status": "tsx src/db/cli.ts status",
     "db:tables": "tsx src/db/cli.ts tables",
-    "db:reset": "tsx src/db/cli.ts reset"
+    "db:create-admin": "tsx src/db/cli.ts create-admin",
+    "db:reset": "tsx src/db/cli.ts reset",
+    "config:validate": "tsx src/db/cli.ts config:validate",
+    "config:sync": "tsx src/db/cli.ts config:sync"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
     "@fastify/helmet": "^12.0.1",
+    "@fastify/rate-limit": "^10.2.2",
+    "@cafepos/backend-contract": "file:../packages/backend-contract",
     "dotenv": "^16.4.7",
     "fastify": "^5.2.1",
     "pg": "^8.13.1",

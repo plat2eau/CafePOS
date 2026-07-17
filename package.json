@@ -4,20 +4,18 @@
   "version": "0.1.0",
   "workspaces": [
     "app",
+    "packages/*",
     "service"
   ],
   "scripts": {
     "dev": "npm run dev -w app",
     "dev:app": "npm run dev -w app",
     "dev:service": "npm run dev -w service",
-    "build": "npm run build -w app && npm run build -w service",
+    "build": "npm run build -w @cafepos/backend-contract && npm run build -w app && npm run build -w service",
     "start": "npm run start -w app",
     "start:service": "npm run start -w service",
-    "lint": "npm run lint -w app && npm run lint -w service",
-    "typecheck": "npm run typecheck -w app && npm run typecheck -w service",
-    "clean": "npm run clean -w app && npm run clean -w service"
-  },
-  "devDependencies": {
-    "supabase": "^2.84.4"
+    "lint": "npm run lint -w @cafepos/backend-contract && npm run lint -w app && npm run lint -w service",
+    "typecheck": "npm run typecheck -w @cafepos/backend-contract && npm run typecheck -w app && npm run typecheck -w service",
+    "clean": "npm run clean -w @cafepos/backend-contract && npm run clean -w app && npm run clean -w service"
   }
 }

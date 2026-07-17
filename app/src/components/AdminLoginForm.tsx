@@ -6,11 +6,7 @@ import { Button, ButtonSpinner } from '@/components/ui/button'
 import { FlashMessage } from '@/components/ui/flash-message'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  signInAdminClient,
-  signOutAdminClient
-} from '@/lib/backend/supabase/admin-auth-client'
-import { apiFetch } from '@/lib/api-client'
+import { signInAdminServiceClient } from '@/lib/backend/http/admin-auth-client'
 
 type AdminLoginFormProps = {
   initialError?: string
@@ -38,31 +34,9 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
     setMessage('')
     setIsSubmitting(true)
 
-    const signInResult = await signInAdminClient(email, password)
-
-    if (!signInResult.ok) {
-      setMessage(signInResult.message)
-      setIsSubmitting(false)
-      return
-    }
-
-    const result = await apiFetch<{ ok: boolean }>(
-      '/api/admin/session',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          accessToken: signInResult.accessToken,
-          refreshToken: signInResult.refreshToken
-        })
-      },
-      'This account is not allowed into the admin area.'
-    )
+    const result = await signInAdminServiceClient(email, password)
 
     if (!result.ok) {
-      await signOutAdminClient()
       setMessage(result.message)
       setIsSubmitting(false)
       return
@@ -122,7 +96,7 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
           )}
         </Button>
         <p className="formSupportText">
-          Use a Supabase Auth user that also has a matching row in `staff_profiles`.
+          Use a staff account that has access to the admin area.
         </p>
       </div>
 

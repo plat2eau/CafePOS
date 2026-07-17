@@ -1,0 +1,98 @@
+{
+  "categories": [
+    {
+      "id": "coffee",
+      "name": "Coffee",
+      "sort_order": 10
+    },
+    {
+      "id": "tea",
+      "name": "Tea",
+      "sort_order": 20
+    },
+    {
+      "id": "food",
+      "name": "Food",
+      "sort_order": 30
+    }
+  ],
+  "items": [
+    {
+      "id": "c1",
+      "category_id": "coffee",
+      "name": "Espresso",
+      "description": "Single shot",
+      "price_cents": 15000,
+      "half_price_cents": null,
+      "full_price_cents": null,
+      "is_available": true,
+      "sort_order": 10
+    },
+    {
+      "id": "c2",
+      "category_id": "coffee",
+      "name": "Cappuccino",
+      "description": "With foam",
+      "price_cents": 22000,
+      "half_price_cents": null,
+      "full_price_cents": null,
+      "is_available": true,
+      "sort_order": 20
+    },
+    {
+      "id": "c3",
+      "category_id": "coffee",
+      "name": "Americano",
+      "description": null,
+      "price_cents": 20000,
+      "half_price_cents": null,
+      "full_price_cents": null,
+      "is_available": true,
+      "sort_order": 30
+    },
+    {
+      "id": "t1",
+      "category_id": "tea",
+      "name": "Masala Chai",
+      "description": null,
+      "price_cents": 18000,
+      "half_price_cents": null,
+      "full_price_cents": null,
+      "is_available": true,
+      "sort_order": 10
+    },
+    {
+      "id": "t2",
+      "category_id": "tea",
+      "name": "Green Tea",
+      "description": null,
+      "price_cents": 16000,
+      "half_price_cents": null,
+      "full_price_cents": null,
+      "is_available": true,
+      "sort_order": 20
+    },
+    {
+      "id": "f1",
+      "category_id": "food",
+      "name": "Veg Sandwich",
+      "description": null,
+      "price_cents": 25000,
+      "half_price_cents": null,
+      "full_price_cents": null,
+      "is_available": true,
+      "sort_order": 10
+    },
+    {
+      "id": "f2",
+      "category_id": "food",
+      "name": "Croissant",
+      "description": null,
+      "price_cents": 20000,
+      "half_price_cents": null,
+      "full_price_cents": null,
+      "is_available": true,
+      "sort_order": 20
+    }
+  ]
+}

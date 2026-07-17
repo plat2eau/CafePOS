@@ -22,7 +22,4 @@ coverage
 !.vscode/tasks.json
 .idea
 
-# supabase local state
-.supabase
-
 *.tsbuildinfo

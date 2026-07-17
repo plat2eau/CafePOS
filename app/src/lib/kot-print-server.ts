@@ -9,10 +9,10 @@ type KotTokenEnvelope = {
 const kotTokenLifetimeMs = 1000 * 60 * 10
 
 function getKotSigningSecret() {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const secret = process.env.PRINT_TOKEN_SECRET
 
   if (!secret) {
-    throw new Error('Missing environment variable: SUPABASE_SERVICE_ROLE_KEY')
+    throw new Error('Missing environment variable: PRINT_TOKEN_SECRET')
   }
 
   return secret

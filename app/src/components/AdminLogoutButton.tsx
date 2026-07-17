@@ -3,7 +3,6 @@
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button, ButtonSpinner } from '@/components/ui/button'
-import { signOutAdminClient } from '@/lib/backend/supabase/admin-auth-client'
 import { apiFetch } from '@/lib/api-client'
 
 export default function AdminLogoutButton() {
@@ -11,7 +10,6 @@ export default function AdminLogoutButton() {
   const [isPending, startTransition] = useTransition()
 
   async function handleLogout() {
-    await signOutAdminClient()
     await apiFetch<{ ok: boolean }>(
       '/api/admin/session',
       {

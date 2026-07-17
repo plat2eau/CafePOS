@@ -53,6 +53,20 @@ Seed development data:
 npm run db:seed -w service
 ```
 
+Validate menu/table JSON config:
+
+```powershell
+npm run config:validate -w service
+```
+
+Sync menu/table JSON config into Postgres:
+
+```powershell
+npm run config:sync -w service
+```
+
+Config lives in `service/config/tables.json` and `service/config/menu.json`. Sync is explicit and idempotent; missing tables are deactivated, missing menu items are marked unavailable, and categories are upserted but not deleted so historical orders remain valid.
+
 Check migration status:
 
 ```powershell
@@ -63,6 +77,16 @@ List tables in the connected database:
 
 ```powershell
 npm run db:tables -w service
+```
+
+Create or update a local admin user:
+
+```powershell
+$env:ADMIN_EMAIL="admin@cafepos.local"
+$env:ADMIN_PASSWORD="ChangeMe123!"
+$env:ADMIN_ROLE="admin"
+$env:ADMIN_DISPLAY_NAME="CafePOS Admin"
+npm run db:create-admin -w service
 ```
 
 Reset is destructive and requires an explicit confirmation variable:

@@ -1,10 +1,10 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { loadAdminContextFromTokens } from '@/lib/backend/supabase/auth'
+import { loadAdminContextFromServiceTokens } from '@/lib/backend/http/admin-auth'
 import type { Database } from '@/lib/database.types'
 
-const accessTokenCookieName = 'cafepos-admin-access-token'
-const refreshTokenCookieName = 'cafepos-admin-refresh-token'
+export const accessTokenCookieName = 'cafepos-admin-access-token'
+export const refreshTokenCookieName = 'cafepos-admin-refresh-token'
 
 type StaffProfile = Database['public']['Tables']['staff_profiles']['Row']
 
@@ -14,11 +14,15 @@ export type AdminAuthContext = {
   profile: StaffProfile
 }
 
-function getCookieOptions() {
+export function getAdminCookieOptions() {
+  const serviceUrl = process.env.BACKEND_SERVICE_URL ?? ''
+  const isLocalService =
+    serviceUrl.includes('localhost') || serviceUrl.includes('127.0.0.1')
+
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production' && !isLocalService,
     path: '/',
     maxAge: 60 * 60 * 8
   }
@@ -26,7 +30,7 @@ function getCookieOptions() {
 
 export async function setAdminAuthCookies(accessToken: string, refreshToken: string) {
   const cookieStore = await cookies()
-  const options = getCookieOptions()
+  const options = getAdminCookieOptions()
 
   cookieStore.set(accessTokenCookieName, accessToken, options)
   cookieStore.set(refreshTokenCookieName, refreshToken, options)
@@ -55,7 +59,7 @@ export async function getAdminAuthContext(
     return null
   }
 
-  const { auth, refreshedSession } = await loadAdminContextFromTokens({
+  const { auth, refreshedSession } = await loadAdminContextFromServiceTokens({
     accessToken,
     refreshToken
   })

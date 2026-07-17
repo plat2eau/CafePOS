@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import SupabaseStatus from '@/components/SupabaseStatus'
+import DatabaseStatus from '@/components/DatabaseStatus'
 
 const links = [
   {
@@ -17,7 +17,7 @@ const links = [
   {
     href: '/admin/login',
     title: 'Admin Login',
-    description: 'Staff login backed by Supabase Auth.'
+    description: 'Staff login backed by the CafePOS service.'
   },
   {
     href: '/admin/sessions',
@@ -40,7 +40,7 @@ export default function HomePage() {
           <div className="metaPillRow">
             <span className="metaPill">Responsive-first layout</span>
             <span className="metaPill">Next.js app router</span>
-            <span className="metaPill">Hosted Supabase backend</span>
+            <span className="metaPill">Fastify + Postgres backend</span>
           </div>
         </div>
 
@@ -54,7 +54,7 @@ export default function HomePage() {
         </div>
 
         <div className="grid">
-          <SupabaseStatus />
+          <DatabaseStatus />
           {links.map((link) => (
             <Card
               asChild

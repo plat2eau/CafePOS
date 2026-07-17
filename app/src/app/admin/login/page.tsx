@@ -30,8 +30,7 @@ export default async function AdminLoginPage({ searchParams }: AdminLoginPagePro
           <p className="eyebrow">Admin Auth</p>
           <h1>Staff login</h1>
           <p className="lead">
-            Sign in with a Supabase Auth account that is also registered in `staff_profiles` so the
-            admin routes stay restricted to cafe staff.
+            Sign in with a service admin account so the admin routes stay restricted to cafe staff.
           </p>
         </div>
 
@@ -47,8 +46,8 @@ export default async function AdminLoginPage({ searchParams }: AdminLoginPagePro
         <div className="compactGrid">
           <EmptyStateCard
             eyebrow="Required"
-            title="Supabase Auth user"
-            description="The email and password must belong to a valid user in your Supabase project."
+            title="Service admin user"
+            description="The email and password must belong to an active admin user in the backend service."
             density="default"
           />
           <EmptyStateCard

@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { createSupabaseBackend } from '@/lib/backend/supabase'
+import { createHttpBackend } from '@/lib/backend/http'
 
 export type {
   AdminBackend,
@@ -16,4 +16,4 @@ export type {
   TabsBackend
 } from '@/lib/backend/types'
 
-export const backend = createSupabaseBackend()
+export const backend = createHttpBackend()

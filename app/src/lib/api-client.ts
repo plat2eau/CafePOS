@@ -17,6 +17,8 @@ type ApiErrorPayload = {
   code?: string
 }
 
+let isRedirectingToAdminLogin = false
+
 async function readJsonPayload(response: Response) {
   const contentType = response.headers.get('content-type') ?? ''
 
@@ -25,6 +27,64 @@ async function readJsonPayload(response: Response) {
   }
 
   return (await response.json().catch(() => null)) as unknown
+}
+
+function getRequestPath(input: RequestInfo | URL) {
+  if (input instanceof URL) {
+    return input.pathname
+  }
+
+  if (typeof Request !== 'undefined' && input instanceof Request) {
+    return new URL(input.url).pathname
+  }
+
+  if (typeof input !== 'string') {
+    return ''
+  }
+
+  if (typeof window === 'undefined') {
+    return input.split('?')[0] ?? ''
+  }
+
+  try {
+    return new URL(input, window.location.origin).pathname
+  } catch {
+    return input.split('?')[0] ?? ''
+  }
+}
+
+function shouldRedirectToAdminLogin(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  response: Response,
+  errorPayload: ApiErrorPayload | null
+) {
+  if (typeof window === 'undefined' || response.status !== 401) {
+    return false
+  }
+
+  if (window.location.pathname.startsWith('/admin/login')) {
+    return false
+  }
+
+  if (errorPayload?.code === 'invalid_admin_credentials') {
+    return false
+  }
+
+  const requestPath = getRequestPath(input)
+  const method = (init.method ?? 'GET').toUpperCase()
+  const isLoginRequest = requestPath === '/api/admin/session' && method === 'POST'
+
+  return requestPath.startsWith('/api/admin') && !isLoginRequest
+}
+
+function redirectToAdminLogin() {
+  if (isRedirectingToAdminLogin) {
+    return
+  }
+
+  isRedirectingToAdminLogin = true
+  window.location.replace('/admin/login?error=unauthorized')
 }
 
 export async function apiFetch<T>(
@@ -48,11 +108,16 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     const errorPayload = payload as ApiErrorPayload | null
+    const message = errorPayload?.message ?? fallbackMessage
+
+    if (shouldRedirectToAdminLogin(input, init, response, errorPayload)) {
+      redirectToAdminLogin()
+    }
 
     return {
       ok: false,
       status: response.status,
-      message: errorPayload?.message ?? fallbackMessage,
+      message,
       code: errorPayload?.code,
       response
     }
