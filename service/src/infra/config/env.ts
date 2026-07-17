@@ -8,7 +8,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:3000'),
   SERVICE_HOST: z.string().min(1).default('0.0.0.0'),
-  SERVICE_PORT: z.coerce.number().int().positive().default(4000)
+  PORT: z.coerce.number().int().positive().default(4000)
 })
 
 export type ServiceConfig = z.infer<typeof envSchema>

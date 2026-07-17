@@ -9,7 +9,7 @@ npm install
 npm run dev:service
 ```
 
-The service listens on `SERVICE_HOST` and `SERVICE_PORT`, defaulting to `0.0.0.0:4000`.
+The service listens on `SERVICE_HOST` and `PORT`, defaulting to `0.0.0.0:4000`.
 
 ## Health Checks
 
@@ -30,7 +30,7 @@ Required:
 Optional:
 - `DATABASE_SSL`
 - `SERVICE_HOST`
-- `SERVICE_PORT`
+- `PORT`
 - `FRONTEND_ORIGIN`
 
 ## Database

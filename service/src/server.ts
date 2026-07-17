@@ -10,7 +10,7 @@ const app = await buildApp(config)
 try {
   await app.listen({
     host: config.SERVICE_HOST,
-    port: config.SERVICE_PORT
+    port: config.PORT
   })
 } catch (error) {
   app.log.error({ error }, 'Failed to start CafePOS service')
