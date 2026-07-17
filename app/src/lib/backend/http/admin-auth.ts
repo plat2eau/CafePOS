@@ -25,7 +25,8 @@ export async function loadAdminContextFromServiceTokens({
 
   try {
     const result = await client.verifyAdminSession({
-      accessToken
+      accessToken,
+      refreshToken
     })
 
     return {

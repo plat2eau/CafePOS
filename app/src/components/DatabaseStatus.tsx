@@ -4,34 +4,50 @@ import { createBackendHttpClient } from '@/lib/backend/http/client'
 
 export default async function DatabaseStatus() {
   const client = createBackendHttpClient()
-  const readiness = await client.getReadiness().catch(() => null)
-  const isReady = readiness?.ok === true
+  const [health, readiness] = await Promise.all([
+    client.getHealth().catch(() => null),
+    client.getReadiness().catch(() => null)
+  ])
+  const isBackendReachable = health?.ok === true
+  const isDatabaseReachable = readiness?.ok === true
+  const isReady = isBackendReachable && isDatabaseReachable
 
   return (
     <SectionCard tone={isReady ? 'support' : 'warning'}>
       <p className="eyebrow">Environment</p>
-      <h2>Database Readiness</h2>
+      <h2>Service Status</h2>
       <p>
-        Schema status:{' '}
-        <strong>{isReady ? 'service and database reachable' : 'service check unavailable'}</strong>
+        Runtime status:{' '}
+        <strong>
+          {isReady
+            ? 'backend and database reachable'
+            : isBackendReachable
+              ? 'backend reachable, database unavailable'
+              : 'backend unavailable'}
+        </strong>
       </p>
       <div className="stack">
         <SummaryRow>
           <span>Backend service</span>
-          <span className={isReady ? 'readinessBadge ready' : 'readinessBadge blocked'}>
-            {readiness ? readiness.service : 'Unavailable'}
+          <span
+            className={isBackendReachable ? 'readinessBadge ready' : 'readinessBadge blocked'}
+          >
+            {health ? 'reachable' : 'unavailable'}
           </span>
         </SummaryRow>
         <SummaryRow>
           <span>Postgres database</span>
-          <span className={isReady ? 'readinessBadge ready' : 'readinessBadge blocked'}>
+          <span
+            className={isDatabaseReachable ? 'readinessBadge ready' : 'readinessBadge blocked'}
+          >
             {readiness?.database ?? 'Unknown'}
           </span>
         </SummaryRow>
       </div>
       {!isReady ? (
         <p className="finePrint">
-          Start the backend service and apply the latest database migrations before running live trials.
+          Confirm the backend URL, Render service status, and Supabase database connection before
+          running live trials.
         </p>
       ) : null}
     </SectionCard>
