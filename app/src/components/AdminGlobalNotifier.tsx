@@ -7,9 +7,9 @@ import { ActionGroup } from '@/components/ui/action-group'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
-import { apiFetch } from '@/lib/api-client'
-import { useLiveSocket } from '@/lib/live-client'
-import type { AdminOrder, AdminOverviewData, AdminServiceRequest } from '@/lib/admin-data'
+import { fetchAdminOverviewData } from '@/lib/admin-api-client'
+import { getAdminLiveTicketPath, useLiveSocket } from '@/lib/live-client'
+import type { AdminOrder, AdminServiceRequest } from '@/lib/admin-data'
 
 type AdminGlobalNotifierProps = {
   intervalMs?: number
@@ -210,29 +210,16 @@ export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
   }, [createAudioElement, ensureAudioReady, playFallbackNotificationSound])
 
   const refreshNotifications = useCallback(async () => {
-      const result = await apiFetch<AdminOverviewData>(
-        '/api/admin/overview',
-        {
-          method: 'GET',
-          cache: 'no-store'
-        },
-        'Could not load admin overview data.'
-      )
+      const nextData = await fetchAdminOverviewData()
 
       if (!mountedRef.current) {
         return
       }
 
-      if (!result.ok) {
-        if (result.status === 401) {
-          router.replace('/admin/login?error=unauthorized')
-        }
-
-        setSoundStatusMessage(result.message)
+      if (!nextData) {
+        setSoundStatusMessage('Could not load admin overview data.')
         return
       }
-
-      const nextData = result.data
 
       if (!mountedRef.current) {
         return
@@ -275,7 +262,7 @@ export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
       persistSeenNoticeIds(persistedNoticeIds)
       setNotices((current) => [...nextNotices, ...current].slice(0, 4))
       void playNotificationSound()
-  }, [playNotificationSound, router])
+  }, [playNotificationSound])
 
   useEffect(() => {
     void refreshNotifications()
@@ -305,7 +292,7 @@ export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
   }, [refreshNotifications, router])
 
   useLiveSocket({
-    ticketPath: '/api/live/admin-ticket',
+    ticketPath: getAdminLiveTicketPath(),
     onEvent: handleAdminLiveEvent,
     onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
   })

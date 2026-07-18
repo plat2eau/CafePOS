@@ -30,7 +30,8 @@ import { searchMenuItems } from '@/lib/menu-search'
 import { buildKotPayloadForOrders } from '@/lib/kot-print'
 import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
 import { apiFetch } from '@/lib/api-client'
-import { useLiveSocket } from '@/lib/live-client'
+import { fetchAdminOverviewData, fetchAdminTabsData } from '@/lib/admin-api-client'
+import { getAdminLiveTicketPath, useLiveSocket } from '@/lib/live-client'
 import type {
   AdminMenuCategory,
   AdminMenuItem,
@@ -146,40 +147,6 @@ function formatOrderIdentity(name: string, phone: string | null) {
   return phone?.trim() ? `${name} (${phone})` : name
 }
 
-async function fetchOverviewData() {
-  const result = await apiFetch<AdminOverviewData>(
-    '/api/admin/overview',
-    {
-      method: 'GET',
-      cache: 'no-store'
-    },
-    'Could not refresh admin overview data.'
-  )
-
-  if (!result.ok) {
-    return null
-  }
-
-  return result.data
-}
-
-async function fetchTabsData() {
-  const result = await apiFetch<AdminTabsData>(
-    '/api/admin/tabs',
-    {
-      method: 'GET',
-      cache: 'no-store'
-    },
-    'Could not load tab accounts.'
-  )
-
-  if (!result.ok) {
-    return null
-  }
-
-  return result.data
-}
-
 export default function AdminConsole({
   initialData,
   menuCategories,
@@ -259,7 +226,7 @@ export default function AdminConsole({
   }
 
   useLiveSocket({
-    ticketPath: '/api/live/admin-ticket',
+    ticketPath: getAdminLiveTicketPath(),
     onEvent: handleAdminLiveEvent,
     onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
   })
@@ -334,7 +301,7 @@ export default function AdminConsole({
     setIsLoadingTabs(true)
 
     async function loadTabs() {
-      const nextTabsData = await fetchTabsData()
+      const nextTabsData = await fetchAdminTabsData()
 
       if (cancelled) {
         return
@@ -880,7 +847,7 @@ export default function AdminConsole({
   }
 
   async function refreshAdminOverviewState() {
-    const nextData = await fetchOverviewData()
+    const nextData = await fetchAdminOverviewData()
 
     if (nextData) {
       setData(nextData)
@@ -1359,7 +1326,7 @@ export default function AdminConsole({
       return
     }
 
-    const nextData = await fetchOverviewData()
+    const nextData = await fetchAdminOverviewData()
 
     if (nextData) {
       setData(nextData)
@@ -1434,7 +1401,7 @@ export default function AdminConsole({
       return
     }
 
-    const nextData = await fetchOverviewData()
+    const nextData = await fetchAdminOverviewData()
 
     if (nextData) {
       setData(nextData)

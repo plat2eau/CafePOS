@@ -8,20 +8,7 @@ import {
 import { apiError } from '@/lib/api-errors'
 import { loadAdminContextFromServiceTokens } from '@/lib/backend/http/admin-auth'
 import { BackendHttpError, createBackendHttpClient } from '@/lib/backend/http/client'
-
-function buildWebSocketUrl(path: string, ticket: string) {
-  const serviceUrl = process.env.BACKEND_SERVICE_URL
-
-  if (!serviceUrl) {
-    throw new Error('Missing environment variable: BACKEND_SERVICE_URL')
-  }
-
-  const url = new URL(path, serviceUrl)
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.searchParams.set('ticket', ticket)
-
-  return url.toString()
-}
+import { buildBackendWebSocketUrl } from '@/lib/backend/live-url'
 
 export async function POST() {
   const cookieStore = await import('next/headers').then(({ cookies }) => cookies())
@@ -49,7 +36,7 @@ export async function POST() {
     const response = NextResponse.json({
       ok: true,
       expiresAt: ticket.expiresAt,
-      url: buildWebSocketUrl('/live/admin', ticket.ticket)
+      url: buildBackendWebSocketUrl('/live/admin', ticket.ticket)
     })
 
     if (refreshedSession) {
@@ -67,4 +54,3 @@ export async function POST() {
     throw error
   }
 }
-

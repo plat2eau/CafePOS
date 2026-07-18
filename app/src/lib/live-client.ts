@@ -10,6 +10,20 @@ type LiveTicketResponse = {
   url: string
 }
 
+type LiveSubscriber = {
+  onEvent: (event: LiveEvent) => void
+  onUnauthorized?: () => void
+}
+
+type LiveConnection = {
+  reconnectAttempt: number
+  reconnectTimeoutId: number | null
+  socket: WebSocket | null
+  subscribers: Set<LiveSubscriber>
+  ticketPath: string
+  ticketRequest: Promise<string | null> | null
+}
+
 type UseLiveSocketOptions = {
   active?: boolean
   onEvent: (event: LiveEvent) => void
@@ -18,6 +32,180 @@ type UseLiveSocketOptions = {
 }
 
 const reconnectDelaysMs = [500, 1000, 2000, 5000, 10000]
+const liveConnections = new Map<string, LiveConnection>()
+
+export function getAdminLiveTicketPath() {
+  return '/api/live/admin-ticket'
+}
+
+export function getTableLiveTicketPath(tableId: string) {
+  return `/api/live/tables/${encodeURIComponent(tableId)}/ticket`
+}
+
+function getConnection(ticketPath: string) {
+  const existing = liveConnections.get(ticketPath)
+
+  if (existing) {
+    return existing
+  }
+
+  const connection: LiveConnection = {
+    reconnectAttempt: 0,
+    reconnectTimeoutId: null,
+    socket: null,
+    subscribers: new Set(),
+    ticketPath,
+    ticketRequest: null
+  }
+  liveConnections.set(ticketPath, connection)
+  return connection
+}
+
+function clearReconnectTimeout(connection: LiveConnection) {
+  if (connection.reconnectTimeoutId !== null) {
+    window.clearTimeout(connection.reconnectTimeoutId)
+    connection.reconnectTimeoutId = null
+  }
+}
+
+function notifyUnauthorized(connection: LiveConnection) {
+  for (const subscriber of connection.subscribers) {
+    subscriber.onUnauthorized?.()
+  }
+}
+
+function notifyEvent(connection: LiveConnection, event: LiveEvent) {
+  for (const subscriber of connection.subscribers) {
+    subscriber.onEvent(event)
+  }
+}
+
+async function getLiveUrl(connection: LiveConnection) {
+  if (!connection.ticketRequest) {
+    connection.ticketRequest = apiFetch<LiveTicketResponse>(
+      connection.ticketPath,
+      {
+        method: 'POST',
+        cache: 'no-store'
+      },
+      'Could not start live updates.'
+    )
+      .then((result) => {
+        if (!result.ok) {
+          if (result.status === 401) {
+            notifyUnauthorized(connection)
+          }
+
+          return null
+        }
+
+        return result.data.url
+      })
+      .finally(() => {
+        connection.ticketRequest = null
+      })
+  }
+
+  return connection.ticketRequest
+}
+
+function scheduleReconnect(connection: LiveConnection) {
+  if (connection.subscribers.size === 0 || document.visibilityState !== 'visible') {
+    return
+  }
+
+  clearReconnectTimeout(connection)
+  const delay = reconnectDelaysMs[Math.min(connection.reconnectAttempt, reconnectDelaysMs.length - 1)]
+  connection.reconnectAttempt += 1
+  connection.reconnectTimeoutId = window.setTimeout(() => {
+    void connect(connection)
+  }, delay)
+}
+
+async function connect(connection: LiveConnection) {
+  if (
+    connection.subscribers.size === 0 ||
+    document.visibilityState !== 'visible' ||
+    connection.socket?.readyState === WebSocket.OPEN ||
+    connection.socket?.readyState === WebSocket.CONNECTING
+  ) {
+    return
+  }
+
+  clearReconnectTimeout(connection)
+  const liveUrl = await getLiveUrl(connection)
+
+  if (!liveUrl || connection.subscribers.size === 0 || document.visibilityState !== 'visible') {
+    if (connection.subscribers.size > 0 && document.visibilityState === 'visible') {
+      scheduleReconnect(connection)
+    }
+    return
+  }
+
+  const socket = new WebSocket(liveUrl)
+  connection.socket = socket
+
+  socket.addEventListener('open', () => {
+    if (connection.socket !== socket) return
+    connection.reconnectAttempt = 0
+  })
+
+  socket.addEventListener('message', (event) => {
+    if (connection.socket !== socket || typeof event.data !== 'string') {
+      return
+    }
+
+    try {
+      notifyEvent(connection, JSON.parse(event.data) as LiveEvent)
+    } catch {
+      // Keep the socket open if a malformed message arrives.
+    }
+  })
+
+  socket.addEventListener('close', (event) => {
+    if (connection.socket !== socket) return
+    connection.socket = null
+
+    if (event.code === 1008) {
+      notifyUnauthorized(connection)
+      return
+    }
+
+    scheduleReconnect(connection)
+  })
+
+  socket.addEventListener('error', () => {
+    if (connection.socket === socket) {
+      socket.close()
+    }
+  })
+}
+
+function closeConnectionIfIdle(connection: LiveConnection) {
+  if (connection.subscribers.size > 0) {
+    return
+  }
+
+  clearReconnectTimeout(connection)
+  connection.socket?.close()
+  connection.socket = null
+  liveConnections.delete(connection.ticketPath)
+}
+
+function handleVisibilityChange() {
+  for (const connection of liveConnections.values()) {
+    if (document.visibilityState === 'visible') {
+      void connect(connection)
+    } else {
+      clearReconnectTimeout(connection)
+      connection.socket?.close()
+    }
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+}
 
 export function useLiveSocket({
   active = true,
@@ -25,15 +213,17 @@ export function useLiveSocket({
   onUnauthorized,
   ticketPath
 }: UseLiveSocketOptions) {
-  const onEventRef = useRef(onEvent)
-  const onUnauthorizedRef = useRef(onUnauthorized)
+  const subscriberRef = useRef<LiveSubscriber>({
+    onEvent,
+    onUnauthorized
+  })
 
   useEffect(() => {
-    onEventRef.current = onEvent
+    subscriberRef.current.onEvent = onEvent
   }, [onEvent])
 
   useEffect(() => {
-    onUnauthorizedRef.current = onUnauthorized
+    subscriberRef.current.onUnauthorized = onUnauthorized
   }, [onUnauthorized])
 
   useEffect(() => {
@@ -41,117 +231,14 @@ export function useLiveSocket({
       return
     }
 
-    let cancelled = false
-    let reconnectAttempt = 0
-    let reconnectTimeoutId: number | null = null
-    let socket: WebSocket | null = null
-
-    function clearReconnectTimeout() {
-      if (reconnectTimeoutId !== null) {
-        window.clearTimeout(reconnectTimeoutId)
-        reconnectTimeoutId = null
-      }
-    }
-
-    function scheduleReconnect() {
-      if (cancelled || document.visibilityState !== 'visible') {
-        return
-      }
-
-      clearReconnectTimeout()
-      const delay = reconnectDelaysMs[Math.min(reconnectAttempt, reconnectDelaysMs.length - 1)]
-      reconnectAttempt += 1
-      reconnectTimeoutId = window.setTimeout(() => {
-        void connect()
-      }, delay)
-    }
-
-    async function connect() {
-      if (cancelled || document.visibilityState !== 'visible') {
-        return
-      }
-
-      clearReconnectTimeout()
-      socket?.close()
-
-      const ticket = await apiFetch<LiveTicketResponse>(
-        ticketPath,
-        {
-          method: 'POST',
-          cache: 'no-store'
-        },
-        'Could not start live updates.'
-      )
-
-      if (cancelled) {
-        return
-      }
-
-      if (!ticket.ok) {
-        if (ticket.status === 401) {
-          onUnauthorizedRef.current?.()
-          return
-        }
-
-        scheduleReconnect()
-        return
-      }
-
-      socket = new WebSocket(ticket.data.url)
-
-      socket.addEventListener('open', () => {
-        reconnectAttempt = 0
-      })
-
-      socket.addEventListener('message', (event) => {
-        if (typeof event.data !== 'string') {
-          return
-        }
-
-        try {
-          onEventRef.current(JSON.parse(event.data) as LiveEvent)
-        } catch {
-          // Ignore malformed live messages and keep the connection open.
-        }
-      })
-
-      socket.addEventListener('close', (event) => {
-        if (cancelled) {
-          return
-        }
-
-        if (event.code === 1008) {
-          onUnauthorizedRef.current?.()
-          return
-        }
-
-        scheduleReconnect()
-      })
-
-      socket.addEventListener('error', () => {
-        socket?.close()
-      })
-    }
-
-    function handleVisibilityChange() {
-      if (document.visibilityState === 'visible') {
-        if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
-          void connect()
-        }
-      } else {
-        clearReconnectTimeout()
-        socket?.close()
-      }
-    }
-
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    void connect()
+    const connection = getConnection(ticketPath)
+    const subscriber = subscriberRef.current
+    connection.subscribers.add(subscriber)
+    void connect(connection)
 
     return () => {
-      cancelled = true
-      clearReconnectTimeout()
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      socket?.close()
+      connection.subscribers.delete(subscriber)
+      closeConnectionIfIdle(connection)
     }
   }, [active, ticketPath])
 }

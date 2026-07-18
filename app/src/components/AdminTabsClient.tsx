@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { apiFetch } from '@/lib/api-client'
+import { fetchAdminTabDetailData, fetchAdminTabsData } from '@/lib/admin-api-client'
 import type { AdminTabDetailData, AdminTabsData } from '@/lib/admin-data'
 import { Button } from '@/components/ui/button'
 import {
@@ -83,33 +84,19 @@ export default function AdminTabsClient({ initialData, initialDetail }: AdminTab
   )
 
   async function refreshTabs() {
-    const result = await apiFetch<AdminTabsData>(
-      '/api/admin/tabs',
-      {
-        method: 'GET',
-        cache: 'no-store'
-      },
-      'Could not refresh tabs.'
-    )
+    const nextData = await fetchAdminTabsData()
 
-    if (result.ok) {
-      setData(result.data)
+    if (nextData) {
+      setData(nextData)
     }
   }
 
   async function refreshDetail(tabId: string) {
-    const result = await apiFetch<AdminTabDetailData>(
-      `/api/admin/tabs/${tabId}`,
-      {
-        method: 'GET',
-        cache: 'no-store'
-      },
-      'Could not refresh tab.'
-    )
+    const nextDetail = await fetchAdminTabDetailData(tabId)
 
-    if (result.ok) {
-      setDetail(result.data)
-      setPaymentAmount(centsToInput(result.data.tab.due_cents))
+    if (nextDetail) {
+      setDetail(nextDetail)
+      setPaymentAmount(centsToInput(nextDetail.tab.due_cents))
     }
   }
 

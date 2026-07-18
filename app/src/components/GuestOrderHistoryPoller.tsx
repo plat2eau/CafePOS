@@ -3,7 +3,7 @@
 import { useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import type { LiveEvent } from '@cafepos/backend-contract'
-import { useLiveSocket } from '@/lib/live-client'
+import { getTableLiveTicketPath, useLiveSocket } from '@/lib/live-client'
 
 type GuestOrderHistoryPollerProps = {
   active?: boolean
@@ -25,7 +25,7 @@ export default function GuestOrderHistoryPoller({
 
   useLiveSocket({
     active,
-    ticketPath: `/api/live/tables/${encodeURIComponent(tableId)}/ticket`,
+    ticketPath: getTableLiveTicketPath(tableId),
     onEvent: handleTableLiveEvent
   })
 
