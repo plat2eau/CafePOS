@@ -2,6 +2,9 @@
   "name": "cafepos",
   "private": true,
   "version": "0.1.0",
+  "engines": {
+    "node": "20.x"
+  },
   "workspaces": [
     "app",
     "packages/*",
@@ -25,6 +28,7 @@
     "build:start:service": "npm run build:start -w service",
     "lint": "npm run lint -w @cafepos/backend-contract && npm run lint -w app && npm run lint -w service",
     "typecheck": "npm run typecheck -w @cafepos/backend-contract && npm run typecheck -w app && npm run typecheck -w service",
-    "clean": "npm run clean -w @cafepos/backend-contract && npm run clean -w app && npm run clean -w service"
+    "clean": "npm run clean -w @cafepos/backend-contract && npm run clean -w app && npm run clean -w service",
+    "heroku-postbuild": "npm run build -w service"
   }
 }
