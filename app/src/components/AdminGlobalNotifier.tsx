@@ -1,80 +1,29 @@
 'use client'
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { LiveEvent } from '@cafepos/backend-contract'
+import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
 import { ActionGroup } from '@/components/ui/action-group'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
-import { fetchAdminOverviewData } from '@/lib/admin-api-client'
-import { useAdminLiveEvent } from '@/lib/live-client'
-import type { AdminOrder, AdminServiceRequest } from '@/lib/admin-data'
-
-type AdminGlobalNotifierProps = {
-  intervalMs?: number
-}
 
 const defaultNotificationSoundSrc = '/soundreality-telephone-ring-129620.mp3'
 const notificationSoundSrc =
   process.env.NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH?.trim() || defaultNotificationSoundSrc
-const seenNoticeStorageKey = 'cafepos-admin-seen-notices'
 const soundPromptDismissedStorageKey = 'cafepos-admin-sound-prompt-dismissed'
 const soundReadyStorageKey = 'cafepos-admin-sound-ready'
 
-type Notice = {
-  id: string
-  kind: 'order' | 'service'
-  tableId: string | null
-  title: string
-  message: string
-}
-
-function toPrice(priceCents: number) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR'
-  }).format(priceCents / 100)
-}
-
-function buildOrderNotice(order: AdminOrder): Notice {
-  return {
-    id: `order:${order.id}`,
-    kind: 'order',
-    tableId: order.table_id,
-    title: `${order.ordered_by_name || order.guest_name || 'Guest'} placed an order`,
-    message: order.table_id
-      ? `Table ${order.table_id} just placed a new order for ${toPrice(order.total_cents)}.`
-      : `A new order was added to an out check for ${toPrice(order.total_cents)}.`
-  }
-}
-
-function buildServiceNotice(request: AdminServiceRequest): Notice {
-  return {
-    id: `service:${request.id}`,
-    kind: 'service',
-    tableId: request.table_id,
-    title: `${request.guest_name ?? 'Guest'} needs the staff`,
-    message: `Table ${request.table_id} requested ${
-      request.request_type === 'payment' ? 'payment' : 'assistance'
-    }.`
-  }
-}
-
-export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
+export default function AdminGlobalNotifier() {
   const router = useRouter()
-  const [notices, setNotices] = useState<Notice[]>([])
+  const { dismissNotice, notices } = useAdminLiveSync()
   const [isSoundReady, setIsSoundReady] = useState(false)
   const [isTestingSound, setIsTestingSound] = useState(false)
   const [soundStatusMessage, setSoundStatusMessage] = useState<string | null>(null)
   const [isSoundPromptDismissed, setIsSoundPromptDismissed] = useState(false)
-  const initializedRef = useRef(false)
-  const seenOrderIdsRef = useRef<Set<string>>(new Set())
-  const seenServiceRequestIdsRef = useRef<Set<string>>(new Set())
-  const seenNoticeIdsRef = useRef<Set<string>>(new Set())
   const audioContextRef = useRef<AudioContext | null>(null)
   const audioElementRef = useRef<HTMLAudioElement | null>(null)
-  const mountedRef = useRef(true)
+  const lastNoticeIdsRef = useRef<Set<string>>(new Set())
 
   const createAudioElement = useCallback((src: string) => {
     const audio = new Audio(src)
@@ -97,25 +46,6 @@ export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
   }, [createAudioElement])
 
   useEffect(() => {
-    mountedRef.current = true
-
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
-  useEffect(() => {
-    const storedSeenNotices = window.sessionStorage.getItem(seenNoticeStorageKey)
-
-    if (storedSeenNotices) {
-      try {
-        const parsed = JSON.parse(storedSeenNotices) as string[]
-        seenNoticeIdsRef.current = new Set(parsed)
-      } catch {
-        window.sessionStorage.removeItem(seenNoticeStorageKey)
-      }
-    }
-
     if (window.sessionStorage.getItem(soundReadyStorageKey) === 'true') {
       setIsSoundReady(true)
     }
@@ -124,11 +54,6 @@ export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
       setIsSoundPromptDismissed(true)
     }
   }, [])
-
-  function persistSeenNoticeIds(nextIds: Set<string>) {
-    seenNoticeIdsRef.current = nextIds
-    window.sessionStorage.setItem(seenNoticeStorageKey, JSON.stringify(Array.from(nextIds)))
-  }
 
   useEffect(() => {
     function warmUpAudio() {
@@ -148,154 +73,77 @@ export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
   }, [ensureAudioReady])
 
   const playFallbackNotificationSound = useCallback(async () => {
-      const context = audioContextRef.current
+    const context = audioContextRef.current
 
-      if (!context) {
-        return
-      }
-
-      if (context.state === 'suspended') {
-        await context.resume().catch(() => undefined)
-      }
-
-      if (context.state !== 'running') {
-        return
-      }
-
-      const gain = context.createGain()
-      gain.gain.setValueAtTime(0.0001, context.currentTime)
-      gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.01)
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.42)
-      gain.connect(context.destination)
-
-      const firstTone = context.createOscillator()
-      firstTone.type = 'triangle'
-      firstTone.frequency.setValueAtTime(880, context.currentTime)
-      firstTone.connect(gain)
-      firstTone.start(context.currentTime)
-      firstTone.stop(context.currentTime + 0.14)
-
-      const secondTone = context.createOscillator()
-      secondTone.type = 'triangle'
-      secondTone.frequency.setValueAtTime(1175, context.currentTime + 0.16)
-      secondTone.connect(gain)
-      secondTone.start(context.currentTime + 0.16)
-      secondTone.stop(context.currentTime + 0.3)
-  }, [])
-
-  const playNotificationSound = useCallback(async () => {
-      await ensureAudioReady()
-
-      if (!audioElementRef.current) {
-        audioElementRef.current = createAudioElement(notificationSoundSrc)
-      }
-
-      try {
-        audioElementRef.current.pause()
-        audioElementRef.current.currentTime = 0
-        await audioElementRef.current.play()
-      } catch {
-        if (notificationSoundSrc !== defaultNotificationSoundSrc) {
-          try {
-            audioElementRef.current = createAudioElement(defaultNotificationSoundSrc)
-            await audioElementRef.current.play()
-            return
-          } catch {
-            // Fall through to the generated beep.
-          }
-        }
-
-        await playFallbackNotificationSound()
-      }
-  }, [createAudioElement, ensureAudioReady, playFallbackNotificationSound])
-
-  const refreshNotifications = useCallback(async () => {
-      const nextData = await fetchAdminOverviewData()
-
-      if (!mountedRef.current) {
-        return
-      }
-
-      if (!nextData) {
-        setSoundStatusMessage('Could not load admin overview data.')
-        return
-      }
-
-      if (!mountedRef.current) {
-        return
-      }
-
-      const nextOrderIds = new Set(nextData.orders.map((order) => order.id))
-      const nextServiceIds = new Set(nextData.serviceRequests.map((request) => request.id))
-
-      if (!initializedRef.current) {
-        seenOrderIdsRef.current = nextOrderIds
-        seenServiceRequestIdsRef.current = nextServiceIds
-        initializedRef.current = true
-        return
-      }
-
-      const newOrderNotices = nextData.orders
-        .filter((order) => !seenOrderIdsRef.current.has(order.id))
-        .map(buildOrderNotice)
-        .filter((notice) => !seenNoticeIdsRef.current.has(notice.id))
-      const newServiceNotices = nextData.serviceRequests
-        .filter((request) => !seenServiceRequestIdsRef.current.has(request.id))
-        .map(buildServiceNotice)
-        .filter((notice) => !seenNoticeIdsRef.current.has(notice.id))
-
-      seenOrderIdsRef.current = nextOrderIds
-      seenServiceRequestIdsRef.current = nextServiceIds
-
-      const nextNotices = [...newServiceNotices, ...newOrderNotices]
-
-      if (nextNotices.length === 0) {
-        return
-      }
-
-      const persistedNoticeIds = new Set(seenNoticeIdsRef.current)
-
-      for (const notice of nextNotices) {
-        persistedNoticeIds.add(notice.id)
-      }
-
-      persistSeenNoticeIds(persistedNoticeIds)
-      setNotices((current) => [...nextNotices, ...current].slice(0, 4))
-      void playNotificationSound()
-  }, [playNotificationSound])
-
-  useEffect(() => {
-    void refreshNotifications()
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void refreshNotifications()
-      }
-    }
-
-    document.addEventListener('visibilitychange', onVisibilityChange)
-
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
-  }, [refreshNotifications])
-
-  const handleAdminLiveEvent = useCallback((event: LiveEvent) => {
-    if (event.type === 'admin.auth.invalid') {
-      router.replace('/admin/login?error=unauthorized')
+    if (!context) {
       return
     }
 
-    if (event.type === 'admin.overview.changed') {
-      void refreshNotifications()
+    if (context.state === 'suspended') {
+      await context.resume().catch(() => undefined)
     }
-  }, [refreshNotifications, router])
 
-  useAdminLiveEvent(handleAdminLiveEvent)
+    if (context.state !== 'running') {
+      return
+    }
 
-  function dismissNotice(id: string) {
-    setNotices((current) => current.filter((notice) => notice.id !== id))
-  }
+    const gain = context.createGain()
+    gain.gain.setValueAtTime(0.0001, context.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.42)
+    gain.connect(context.destination)
+
+    const firstTone = context.createOscillator()
+    firstTone.type = 'triangle'
+    firstTone.frequency.setValueAtTime(880, context.currentTime)
+    firstTone.connect(gain)
+    firstTone.start(context.currentTime)
+    firstTone.stop(context.currentTime + 0.14)
+
+    const secondTone = context.createOscillator()
+    secondTone.type = 'triangle'
+    secondTone.frequency.setValueAtTime(1175, context.currentTime + 0.16)
+    secondTone.connect(gain)
+    secondTone.start(context.currentTime + 0.16)
+    secondTone.stop(context.currentTime + 0.3)
+  }, [])
+
+  const playNotificationSound = useCallback(async () => {
+    await ensureAudioReady()
+
+    if (!audioElementRef.current) {
+      audioElementRef.current = createAudioElement(notificationSoundSrc)
+    }
+
+    try {
+      audioElementRef.current.pause()
+      audioElementRef.current.currentTime = 0
+      await audioElementRef.current.play()
+    } catch {
+      if (notificationSoundSrc !== defaultNotificationSoundSrc) {
+        try {
+          audioElementRef.current = createAudioElement(defaultNotificationSoundSrc)
+          await audioElementRef.current.play()
+          return
+        } catch {
+          // Fall through to the generated beep.
+        }
+      }
+
+      await playFallbackNotificationSound()
+    }
+  }, [createAudioElement, ensureAudioReady, playFallbackNotificationSound])
+
+  useEffect(() => {
+    const currentNoticeIds = new Set(notices.map((notice) => notice.id))
+    const hasNewNotice = notices.some((notice) => !lastNoticeIdsRef.current.has(notice.id))
+
+    lastNoticeIdsRef.current = currentNoticeIds
+
+    if (hasNewNotice) {
+      void playNotificationSound()
+    }
+  }, [notices, playNotificationSound])
 
   function dismissSoundPrompt() {
     stopTestingSound()

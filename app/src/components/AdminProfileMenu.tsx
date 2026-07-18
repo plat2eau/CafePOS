@@ -1,10 +1,10 @@
 'use client'
 
 import Image from 'next/image'
-import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { usePathname } from 'next/navigation'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ButtonSpinner } from '@/components/ui/button'
-import { apiFetch } from '@/lib/api-client'
+import { signOutAdmin } from '@/lib/admin-session-client'
 
 export type AdminProfileMenuAuth = {
   displayName: string | null
@@ -18,10 +18,9 @@ type AdminProfileMenuProps = {
 export default function AdminProfileMenu({ auth }: AdminProfileMenuProps) {
   const menuId = useId()
   const pathname = usePathname()
-  const router = useRouter()
   const containerRef = useRef<HTMLDivElement>(null)
   const [isOpen, setIsOpen] = useState(false)
-  const [isPending, startTransition] = useTransition()
+  const [isPending, setIsPending] = useState(false)
   const userName = auth?.displayName?.trim() || auth?.email?.trim() || 'Staff'
 
   useEffect(() => {
@@ -56,18 +55,8 @@ export default function AdminProfileMenu({ auth }: AdminProfileMenuProps) {
 
   async function handleLogout() {
     setIsOpen(false)
-    await apiFetch<{ ok: boolean }>(
-      '/api/admin/session',
-      {
-        method: 'DELETE'
-      },
-      'Could not clear the admin session.'
-    )
-
-    startTransition(() => {
-      router.replace('/admin/login')
-      router.refresh()
-    })
+    setIsPending(true)
+    await signOutAdmin()
   }
 
   if (!auth) {

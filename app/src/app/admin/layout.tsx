@@ -1,17 +1,17 @@
 import AdminGlobalNotifier from '@/components/AdminGlobalNotifier'
-import AdminLiveConnection from '@/components/AdminLiveConnection'
+import { AdminLiveSyncProvider } from '@/components/AdminLiveSyncProvider'
 import AdminTopNavigator from '@/components/AdminTopNavigator'
 import { getAdminAuthContext } from '@/lib/admin-auth'
+import { backend } from '@/lib/backend'
 
 export default async function AdminLayout({
   children
 }: Readonly<{ children: React.ReactNode }>) {
   const auth = await getAdminAuthContext()
-
-  return (
+  const initialOverview = auth ? await backend.admin.getOverview() : null
+  const content = (
     <>
-      <AdminLiveConnection />
-      <AdminGlobalNotifier />
+      {auth ? <AdminGlobalNotifier /> : null}
       <AdminTopNavigator
         auth={
           auth
@@ -25,4 +25,10 @@ export default async function AdminLayout({
       {children}
     </>
   )
+
+  return initialOverview ? (
+    <AdminLiveSyncProvider initialOverview={initialOverview}>
+      {content}
+    </AdminLiveSyncProvider>
+  ) : content
 }

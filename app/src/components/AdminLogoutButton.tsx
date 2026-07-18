@@ -1,27 +1,15 @@
 'use client'
 
-import { useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import { Button, ButtonSpinner } from '@/components/ui/button'
-import { apiFetch } from '@/lib/api-client'
+import { signOutAdmin } from '@/lib/admin-session-client'
 
 export default function AdminLogoutButton() {
-  const router = useRouter()
-  const [isPending, startTransition] = useTransition()
+  const [isPending, setIsPending] = useState(false)
 
   async function handleLogout() {
-    await apiFetch<{ ok: boolean }>(
-      '/api/admin/session',
-      {
-        method: 'DELETE'
-      },
-      'Could not clear the admin session.'
-    )
-
-    startTransition(() => {
-      router.replace('/admin/login')
-      router.refresh()
-    })
+    setIsPending(true)
+    await signOutAdmin()
   }
 
   return (

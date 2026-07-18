@@ -5,8 +5,8 @@ import { Fragment } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { LiveEvent } from '@cafepos/backend-contract'
 import { EmptyStateCard, OrderCard, ServiceRequestCard } from '@/components/AppCards'
+import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
 import SearchBar from '@/components/SearchBar'
 import { ActionGroup } from '@/components/ui/action-group'
 import { Button } from '@/components/ui/button'
@@ -30,8 +30,7 @@ import { searchMenuItems } from '@/lib/menu-search'
 import { buildKotPayloadForOrders } from '@/lib/kot-print'
 import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
 import { apiFetch } from '@/lib/api-client'
-import { fetchAdminOverviewData, fetchAdminTabsData } from '@/lib/admin-api-client'
-import { useAdminLiveEvent } from '@/lib/live-client'
+import { fetchAdminTabsData } from '@/lib/admin-api-client'
 import type {
   AdminMenuCategory,
   AdminMenuItem,
@@ -44,7 +43,6 @@ import type {
 import type { Database } from '@/lib/database.types'
 
 type AdminConsoleProps = {
-  initialData: AdminOverviewData
   menuCategories: AdminMenuCategory[]
   menuItems: AdminMenuItem[]
   tables: AdminTableOption[]
@@ -148,13 +146,12 @@ function formatOrderIdentity(name: string, phone: string | null) {
 }
 
 export default function AdminConsole({
-  initialData,
   menuCategories,
   menuItems,
   tables
 }: AdminConsoleProps) {
   const router = useRouter()
-  const [data, setData] = useState(initialData)
+  const { overview: data, refreshOverview, setOverview: setData } = useAdminLiveSync()
   const [flash, setFlash] = useState<FlashState | null>(null)
   const [expandedTableId, setExpandedTableId] = useState<string | null>(null)
   const [expandedOutCheckId, setExpandedOutCheckId] = useState<string | null>(null)
@@ -213,19 +210,6 @@ export default function AdminConsole({
     () => new Map(menuCategories.map((category) => [category.id, category.name])),
     [menuCategories]
   )
-
-  function handleAdminLiveEvent(event: LiveEvent) {
-    if (event.type === 'admin.auth.invalid') {
-      router.replace('/admin/login?error=unauthorized')
-      return
-    }
-
-    if (event.type === 'admin.overview.changed') {
-      refreshAdminOverviewStateInBackground()
-    }
-  }
-
-  useAdminLiveEvent(handleAdminLiveEvent)
 
   useEffect(() => {
     if (!isCreateMenuOpen) {
@@ -843,14 +827,7 @@ export default function AdminConsole({
   }
 
   async function refreshAdminOverviewState() {
-    const nextData = await fetchAdminOverviewData()
-
-    if (nextData) {
-      setData(nextData)
-      return
-    }
-
-    router.refresh()
+    await refreshOverview()
   }
 
   function refreshAdminOverviewStateInBackground() {
@@ -1322,7 +1299,7 @@ export default function AdminConsole({
       return
     }
 
-    const nextData = await fetchAdminOverviewData()
+    const nextData = await refreshOverview()
 
     if (nextData) {
       setData(nextData)
@@ -1397,7 +1374,7 @@ export default function AdminConsole({
       return
     }
 
-    const nextData = await fetchAdminOverviewData()
+    const nextData = await refreshOverview()
 
     if (nextData) {
       setData(nextData)

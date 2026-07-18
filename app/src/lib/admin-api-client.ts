@@ -13,21 +13,24 @@ function dedupe<T>(current: Promise<T> | null, createRequest: () => Promise<T>) 
 
 export function fetchAdminOverviewData() {
   overviewRequest = dedupe(overviewRequest, async () => {
-    const result = await apiFetch<AdminOverviewData>(
-      '/api/admin/overview',
-      {
-        method: 'GET',
-        cache: 'no-store'
-      },
-      'Could not refresh admin overview data.'
-    )
-
+    const result = await fetchAdminOverviewResult()
     return result.ok ? result.data : null
   }).finally(() => {
     overviewRequest = null
   })
 
   return overviewRequest
+}
+
+export function fetchAdminOverviewResult() {
+  return apiFetch<AdminOverviewData>(
+    '/api/admin/overview',
+    {
+      method: 'GET',
+      cache: 'no-store'
+    },
+    'Could not refresh admin overview data.'
+  )
 }
 
 export function fetchAdminTabsData() {
@@ -72,4 +75,3 @@ export function fetchAdminTabDetailData(tabId: string) {
   tabDetailRequests.set(tabId, request)
   return request
 }
-
