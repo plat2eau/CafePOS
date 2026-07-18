@@ -109,6 +109,10 @@ function toPrice(priceCents: number) {
   }).format(priceCents / 100)
 }
 
+function isBillableOrder(order: Pick<AdminOrder, 'status'>) {
+  return order.status !== 'cancelled'
+}
+
 function parsePriceToCents(value: string) {
   const normalized = value.trim().replace(/,/g, '')
   if (!normalized) return null
@@ -598,7 +602,9 @@ export default function AdminConsole({
   const clearTargetTableLabel = clearTargetTableId
     ? activeClearTarget?.tableLabel ?? tableLabelById.get(clearTargetTableId) ?? `Table ${clearTargetTableId}`
     : ''
-  const clearTargetSubtotalCents = clearTargetOrders.reduce((sum, order) => sum + order.total_cents, 0)
+  const clearTargetSubtotalCents = clearTargetOrders
+    .filter(isBillableOrder)
+    .reduce((sum, order) => sum + order.total_cents, 0)
   const clearTargetDiscountPercentage =
     discountMode === 'percentage' && discountPercentage.trim() !== ''
       ? Number.parseFloat(discountPercentage)
@@ -626,13 +632,16 @@ export default function AdminConsole({
         orders: closeTargetOutCheck.orders
       }
       : null
-  const settlementSubtotalCents =
-    activeSettlementTarget?.orders.reduce((sum, order) => sum + order.total_cents, 0) ?? 0
+  const billableSettlementOrders = activeSettlementTarget?.orders.filter(isBillableOrder) ?? []
+  const settlementSubtotalCents = billableSettlementOrders.reduce(
+    (sum, order) => sum + order.total_cents,
+    0
+  )
   const settlementReceiptPayload =
-    activeSettlementTarget && activeSettlementTarget.orders.length > 0
+    activeSettlementTarget && billableSettlementOrders.length > 0
       ? buildReceiptPayloadForOrders({
         guestName: activeSettlementTarget.guestName,
-        orders: activeSettlementTarget.orders,
+        orders: billableSettlementOrders,
         discountPercentage: clearTargetDiscountPercentage,
         discountAmountCents: clearTargetDiscountAmountCents
       })
@@ -2104,7 +2113,9 @@ export default function AdminConsole({
                 )
               })}
               {data.outChecks.map((outCheck) => {
-                const outCheckTotal = outCheck.orders.reduce((sum, order) => sum + order.total_cents, 0)
+                const outCheckTotal = outCheck.orders
+                  .filter(isBillableOrder)
+                  .reduce((sum, order) => sum + order.total_cents, 0)
                 const isExpanded = expandedOutCheckId === outCheck.id
 
                 return (
@@ -2470,7 +2481,7 @@ export default function AdminConsole({
                   </SummaryRow>
                   <SummaryRow>
                     <span>Orders</span>
-                    <strong>{activeSettlementTarget.orders.length}</strong>
+                    <strong>{billableSettlementOrders.length}</strong>
                   </SummaryRow>
                   <SummaryRow variant="total">
                     <span>Order total</span>
@@ -2654,8 +2665,8 @@ export default function AdminConsole({
                   <div>
                     <strong>{activeSettlementTarget.guestName}</strong>
                     <p className="finePrint">
-                      Move {toPrice(tabTransferAmountCents)} from {activeSettlementTarget.orders.length} order
-                      {activeSettlementTarget.orders.length === 1 ? '' : 's'}.
+                      Move {toPrice(tabTransferAmountCents)} from {billableSettlementOrders.length} order
+                      {billableSettlementOrders.length === 1 ? '' : 's'}.
                     </p>
                   </div>
                 </div>

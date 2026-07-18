@@ -275,7 +275,7 @@ export async function updateOrderItem(
             and archived_at is null
         ),
         target_item as (
-          select id, quantity
+          select id, quantity, unit_price_cents, line_total_cents
           from public.order_items
           where id = $2
             and order_id = $1
@@ -302,18 +302,29 @@ export async function updateOrderItem(
           )
           returning id
         ),
-        totals as (
-          select coalesce(sum(line_total_cents), 0)::integer as total_cents
-          from public.order_items
-          where order_id = $1
+        next_total as (
+          select coalesce(
+            sum(
+              case
+                when order_items.id = target_item.id and $3 = 'decrement' and target_item.quantity > 1
+                  then target_item.line_total_cents - target_item.unit_price_cents
+                when order_items.id = target_item.id then 0
+                else order_items.line_total_cents
+              end
+            ),
+            0
+          )::integer as total_cents
+          from target_order
+          join public.order_items on order_items.order_id = target_order.id
+          left join target_item on target_item.id = order_items.id
         ),
         updated_order as (
           update public.orders
           set status = case
-                when (select total_cents from totals) = 0 then 'cancelled'
+                when (select total_cents from next_total) = 0 then 'cancelled'
                 else orders.status
               end,
-              total_cents = (select total_cents from totals),
+              total_cents = (select total_cents from next_total),
               updated_at = now()
           where id in (select id from target_order)
             and exists (select 1 from target_item)

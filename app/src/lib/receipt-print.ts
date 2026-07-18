@@ -119,9 +119,9 @@ export function buildReceiptPayloadForOrders({
 }: BuildReceiptPayloadForOrdersOptions): ReceiptPayload {
   const normalizedGuestName = guestName.trim() || 'Guest'
 
-  const orderedOrders = [...orders].sort(
-    (left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime()
-  )
+  const orderedOrders = orders
+    .filter((order) => order.status !== 'cancelled')
+    .sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime())
 
   const subtotalCents = orderedOrders.reduce((sum, order) => sum + order.total_cents, 0)
   const normalizedDiscountPercentage =
