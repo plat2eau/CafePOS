@@ -16,6 +16,7 @@ type LiveSubscriber = {
 }
 
 type LiveConnection = {
+  connectRequest: Promise<void> | null
   reconnectAttempt: number
   reconnectTimeoutId: number | null
   socket: WebSocket | null
@@ -31,9 +32,24 @@ type UseLiveSocketOptions = {
   ticketPath: string
 }
 
+type LiveClientState = {
+  connections: Map<string, LiveConnection>
+  visibilityListenerRegistered: boolean
+}
+
 const adminLiveEventName = 'cafepos:admin-live-event'
 const reconnectDelaysMs = [500, 1000, 2000, 5000, 10000]
-const liveConnections = new Map<string, LiveConnection>()
+const liveClientGlobal = globalThis as typeof globalThis & {
+  __cafeposLiveClient?: LiveClientState
+}
+const liveClientState =
+  liveClientGlobal.__cafeposLiveClient ??
+  {
+    connections: new Map<string, LiveConnection>(),
+    visibilityListenerRegistered: false
+  }
+liveClientGlobal.__cafeposLiveClient = liveClientState
+const liveConnections = liveClientState.connections
 
 export function getAdminLiveTicketPath() {
   return '/api/live/admin-ticket'
@@ -79,6 +95,7 @@ function getConnection(ticketPath: string) {
   }
 
   const connection: LiveConnection = {
+    connectRequest: null,
     reconnectAttempt: 0,
     reconnectTimeoutId: null,
     socket: null,
@@ -155,19 +172,43 @@ async function connect(connection: LiveConnection) {
   if (
     connection.subscribers.size === 0 ||
     document.visibilityState !== 'visible' ||
+    connection.connectRequest ||
     connection.socket?.readyState === WebSocket.OPEN ||
     connection.socket?.readyState === WebSocket.CONNECTING
   ) {
     return
   }
 
+  connection.connectRequest = openConnection(connection)
+    .catch(() => {
+      scheduleReconnect(connection)
+    })
+    .finally(() => {
+      connection.connectRequest = null
+    })
+
+  await connection.connectRequest
+}
+
+async function openConnection(connection: LiveConnection) {
   clearReconnectTimeout(connection)
   const liveUrl = await getLiveUrl(connection)
 
-  if (!liveUrl || connection.subscribers.size === 0 || document.visibilityState !== 'visible') {
+  if (!liveUrl) {
     if (connection.subscribers.size > 0 && document.visibilityState === 'visible') {
       scheduleReconnect(connection)
     }
+    return
+  }
+
+  if (connection.subscribers.size === 0 || document.visibilityState !== 'visible') {
+    return
+  }
+
+  if (
+    connection.socket?.readyState === WebSocket.OPEN ||
+    connection.socket?.readyState === WebSocket.CONNECTING
+  ) {
     return
   }
 
@@ -232,8 +273,9 @@ function handleVisibilityChange() {
   }
 }
 
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && !liveClientState.visibilityListenerRegistered) {
   document.addEventListener('visibilitychange', handleVisibilityChange)
+  liveClientState.visibilityListenerRegistered = true
 }
 
 export function useLiveSocket({
