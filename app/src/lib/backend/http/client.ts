@@ -2,8 +2,8 @@ import {
   adminLoginResponseSchema,
   adminLogoutResponseSchema,
   adminRefreshSessionResponseSchema,
-  adminVerifySessionResponseSchema,
   addTabPaymentResponseSchema,
+  adminVerifySessionResponseSchema,
   adminTabDetailDataSchema,
   adminTabsDataSchema,
   createTabResponseSchema,
@@ -26,7 +26,6 @@ import {
   type AdminLogoutResponse,
   type AdminRefreshSessionRequest,
   type AdminRefreshSessionResponse,
-  type AdminVerifySessionRequest,
   type AdminVerifySessionResponse,
   type AddTabPaymentResponse,
   type AdminTabDetailData,
@@ -108,12 +107,9 @@ export class BackendHttpClient {
     })
   }
 
-  async verifyAdminSession(
-    input: AdminVerifySessionRequest
-  ): Promise<AdminVerifySessionResponse> {
-    return this.request('/auth/admin/verify-session', {
-      method: 'POST',
-      body: input,
+  async getAdminContext(accessToken: string): Promise<AdminVerifySessionResponse> {
+    return this.request('/auth/admin/me', {
+      accessToken,
       schema: adminVerifySessionResponseSchema
     })
   }

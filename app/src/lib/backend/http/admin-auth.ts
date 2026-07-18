@@ -28,10 +28,7 @@ export async function loadAdminContextFromServiceTokens({
   const client = createBackendHttpClient()
 
   try {
-    const result = await client.verifyAdminSession({
-      accessToken,
-      refreshToken
-    })
+    const result = await client.getAdminContext(accessToken)
 
     return {
       auth: result.auth,

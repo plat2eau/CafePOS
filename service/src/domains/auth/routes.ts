@@ -6,6 +6,7 @@ import {
 } from '@cafepos/backend-contract'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 
+import { createRequireAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
 import {
@@ -42,6 +43,13 @@ export async function registerAuthRoutes(
   app: FastifyInstance,
   options: AuthRoutesOptions
 ): Promise<void> {
+  const requireAdmin = createRequireAdmin(options.database)
+
+  app.get('/auth/admin/me', { preHandler: requireAdmin }, async (request) => ({
+    ok: true,
+    auth: request.admin
+  }))
+
   app.post(
     '/auth/admin/login',
     {

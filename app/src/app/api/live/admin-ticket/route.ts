@@ -6,7 +6,6 @@ import {
   refreshTokenCookieName
 } from '@/lib/admin-auth'
 import { apiError } from '@/lib/api-errors'
-import { loadAdminContextFromServiceTokens } from '@/lib/backend/http/admin-auth'
 import { BackendHttpError, createBackendHttpClient } from '@/lib/backend/http/client'
 import { buildBackendWebSocketUrl } from '@/lib/backend/live-url'
 
@@ -19,34 +18,47 @@ export async function POST() {
     return apiError('Admin session is required.', 401, { code: 'unauthorized' })
   }
 
-  const { auth, refreshedSession } = await loadAdminContextFromServiceTokens({
-    accessToken,
-    refreshToken
-  })
-
-  if (!auth) {
-    await clearAdminAuthCookies()
-    return apiError('Admin session is invalid or expired.', 401, { code: 'unauthorized' })
-  }
-
-  const sessionAccessToken = refreshedSession?.accessToken ?? accessToken
+  const client = createBackendHttpClient()
 
   try {
-    const ticket = await createBackendHttpClient().createAdminLiveTicket(sessionAccessToken)
+    const ticket = await client.createAdminLiveTicket(accessToken)
     const response = NextResponse.json({
       ok: true,
       expiresAt: ticket.expiresAt,
       url: buildBackendWebSocketUrl('/live/admin', ticket.ticket)
     })
 
-    if (refreshedSession) {
-      const cookieOptions = getAdminCookieOptions()
-      response.cookies.set(accessTokenCookieName, refreshedSession.accessToken, cookieOptions)
-      response.cookies.set(refreshTokenCookieName, refreshedSession.refreshToken, cookieOptions)
+    return response
+  } catch (error) {
+    if (!(error instanceof BackendHttpError) || error.status !== 401) {
+      if (error instanceof BackendHttpError) {
+        return apiError(error.message, error.status, { code: error.code })
+      }
+
+      throw error
     }
+  }
+
+  try {
+    const refreshed = await client.refreshAdminSession({ refreshToken })
+    const ticket = await client.createAdminLiveTicket(refreshed.session.accessToken)
+    const response = NextResponse.json({
+      ok: true,
+      expiresAt: ticket.expiresAt,
+      url: buildBackendWebSocketUrl('/live/admin', ticket.ticket)
+    })
+    const cookieOptions = getAdminCookieOptions()
+
+    response.cookies.set(accessTokenCookieName, refreshed.session.accessToken, cookieOptions)
+    response.cookies.set(refreshTokenCookieName, refreshed.session.refreshToken, cookieOptions)
 
     return response
   } catch (error) {
+    if (error instanceof BackendHttpError && [400, 401].includes(error.status)) {
+      await clearAdminAuthCookies()
+      return apiError('Admin session is invalid or expired.', 401, { code: 'unauthorized' })
+    }
+
     if (error instanceof BackendHttpError) {
       return apiError(error.message, error.status, { code: error.code })
     }

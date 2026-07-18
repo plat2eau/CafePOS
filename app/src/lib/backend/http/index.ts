@@ -17,8 +17,7 @@ import type {
   UpdatePurchaseInput,
   UpdatePurchaseItemStatusInput,
   UpdateVendorStatusInput,
-  VendorMutationResult,
-  VerifyAdminSessionInput
+  VendorMutationResult
 } from '@/lib/backend/types'
 
 import { BackendHttpError, createBackendHttpClient } from './client'
@@ -67,26 +66,7 @@ export function createHttpBackend(): Backend {
     auth: {
       getAdminContext: notMigrated('auth.getAdminContext'),
       requireAdmin: notMigrated('auth.requireAdmin'),
-      verifySession: async (input: VerifyAdminSessionInput) => {
-        try {
-          await client.verifyAdminSession(input)
-
-          return {
-            ok: true
-          }
-        } catch (error) {
-          if (error instanceof BackendHttpError) {
-            return {
-              ok: false,
-              status: error.status,
-              code: error.code,
-              message: error.message
-            }
-          }
-
-          throw error
-        }
-      }
+      verifySession: notMigrated('auth.verifySession')
     },
     orders: {
       createAdminOrder: async (input): Promise<CreateAdminOrderResult> => {

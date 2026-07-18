@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { Database } from '../infra/postgres/pool.js'
+import { createRequireAdmin } from '../infra/http/admin-auth.js'
 import { verifyAdminAccessToken } from '../domains/auth/repository.js'
 import type { LiveHub } from './hub.js'
 import type { LiveTicketStore } from './tickets.js'
@@ -9,41 +10,6 @@ type LiveRoutesOptions = {
   database: Database
   hub: LiveHub
   tickets: LiveTicketStore
-}
-
-async function requireAdmin(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  database: Database
-): Promise<boolean> {
-  const authorization = request.headers.authorization ?? ''
-  const [scheme, token] = authorization.split(' ')
-
-  if (scheme !== 'Bearer' || !token) {
-    reply.status(401).send({
-      error: {
-        code: 'unauthorized',
-        message: 'Admin session is required.',
-        requestId: request.id
-      }
-    })
-    return false
-  }
-
-  const auth = await verifyAdminAccessToken(database.pool, token)
-
-  if (!auth) {
-    reply.status(401).send({
-      error: {
-        code: 'unauthorized',
-        message: 'Admin session is invalid or expired.',
-        requestId: request.id
-      }
-    })
-    return false
-  }
-
-  return true
 }
 
 async function canAccessTableLive(
@@ -92,9 +58,9 @@ export async function registerLiveRoutes(
   app: FastifyInstance,
   options: LiveRoutesOptions
 ): Promise<void> {
-  app.post('/live/admin-ticket', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  const requireAdmin = createRequireAdmin(options.database)
 
+  app.post('/live/admin-ticket', { preHandler: requireAdmin }, async () => {
     return {
       ok: true,
       ...options.tickets.createAdminTicket()
@@ -157,4 +123,3 @@ export async function registerLiveRoutes(
     options.hub.addTableClient(socket, tableId)
   })
 }
-
