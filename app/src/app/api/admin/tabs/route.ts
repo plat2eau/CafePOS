@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminAuthContext } from '@/lib/admin-auth'
-import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { apiError, backendApiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
 
 function normalizePhone(value: string) {
@@ -9,30 +8,18 @@ function normalizePhone(value: string) {
 }
 
 export async function GET() {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   try {
     return NextResponse.json(await backend.tabs.getTabs())
   } catch (error) {
-    return apiError('Could not load tabs.', 500, {
+    return backendApiError(error, {
+      message: 'Could not load tabs.',
       code: 'tabs_load_failed',
-      context: 'admin.tabs.get',
-      cause: error
+      context: 'admin.tabs.get'
     })
   }
 }
 
 export async function POST(request: Request) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   const body = (await request.json().catch(() => null)) as
     | {
         name?: string

@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminAuthContext } from '@/lib/admin-auth'
-import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { apiError, backendApiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
 import {
   normalizeAdminPurchasePayload,
@@ -15,18 +14,24 @@ type PurchaseRouteContext = {
 }
 
 export async function PATCH(request: Request, context: PurchaseRouteContext) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   const { purchaseId } = await context.params
   const body = (await request.json().catch(() => null)) as RequestedPurchasePayload | null
-  const [vendors, purchaseItems] = await Promise.all([
-    backend.purchases.getVendors(),
-    backend.purchases.getPurchaseItems()
-  ])
+  let vendors
+  let purchaseItems
+
+  try {
+    ;[vendors, purchaseItems] = await Promise.all([
+      backend.purchases.getVendors(),
+      backend.purchases.getPurchaseItems()
+    ])
+  } catch (error) {
+    return backendApiError(error, {
+      message: 'Could not load purchase reference data.',
+      code: 'purchase_reference_data_load_failed',
+      context: 'admin.purchases.reference-data'
+    })
+  }
+
   const normalized = await normalizeAdminPurchasePayload(body, {
     vendors,
     purchaseItems
@@ -59,12 +64,6 @@ export async function PATCH(request: Request, context: PurchaseRouteContext) {
 }
 
 export async function DELETE(_request: Request, context: PurchaseRouteContext) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   const { purchaseId } = await context.params
   const result = await backend.purchases.deletePurchase({ purchaseId })
 

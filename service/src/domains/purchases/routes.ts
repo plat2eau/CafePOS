@@ -1,8 +1,8 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 
+import { createRequireAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
-import { verifyAdminAccessToken } from '../auth/repository.js'
 import {
   createPurchase,
   createPurchaseItem,
@@ -62,48 +62,12 @@ const purchasePayloadSchema = z.object({
 })
 
 const createPurchaseRequestSchema = z.object({
-  createdBy: z.string().uuid(),
   payload: purchasePayloadSchema
 })
 
 const updatePurchaseRequestSchema = z.object({
   payload: purchasePayloadSchema
 })
-
-async function requireAdmin(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  database: Database
-): Promise<boolean> {
-  const authorization = request.headers.authorization ?? ''
-  const [scheme, token] = authorization.split(' ')
-
-  if (scheme !== 'Bearer' || !token) {
-    reply.status(401).send({
-      error: {
-        code: 'unauthorized',
-        message: 'Admin session is required.',
-        requestId: request.id
-      }
-    })
-    return false
-  }
-
-  const auth = await verifyAdminAccessToken(database.pool, token)
-
-  if (!auth) {
-    reply.status(401).send({
-      error: {
-        code: 'unauthorized',
-        message: 'Admin session is invalid or expired.',
-        requestId: request.id
-      }
-    })
-    return false
-  }
-
-  return true
-}
 
 function sendMutation(reply: FastifyReply, result: any) {
   if (!result.ok) {
@@ -133,13 +97,13 @@ export async function registerPurchasesRoutes(
   app: FastifyInstance,
   options: PurchasesRoutesOptions
 ): Promise<void> {
-  app.get('/admin/vendors', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  const requireAdmin = createRequireAdmin(options.database)
+
+  app.get('/admin/vendors', { preHandler: requireAdmin }, async () => {
     return getVendors(options.database.pool)
   })
 
-  app.post('/admin/vendors', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.post('/admin/vendors', { preHandler: requireAdmin }, async (request, reply) => {
     const parsed = vendorRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid vendor payload.')
@@ -147,8 +111,7 @@ export async function registerPurchasesRoutes(
     return sendMutation(reply, await createVendor(options.database.pool, parsed.data))
   })
 
-  app.patch('/admin/vendors/:vendorId', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.patch('/admin/vendors/:vendorId', { preHandler: requireAdmin }, async (request, reply) => {
     const params = request.params as { vendorId: string }
     const parsed = statusRequestSchema.safeParse(request.body)
 
@@ -163,13 +126,11 @@ export async function registerPurchasesRoutes(
     )
   })
 
-  app.get('/admin/purchase-items', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.get('/admin/purchase-items', { preHandler: requireAdmin }, async () => {
     return getPurchaseItems(options.database.pool)
   })
 
-  app.post('/admin/purchase-items', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.post('/admin/purchase-items', { preHandler: requireAdmin }, async (request, reply) => {
     const parsed = purchaseItemRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid purchase item payload.')
@@ -177,8 +138,7 @@ export async function registerPurchasesRoutes(
     return sendMutation(reply, await createPurchaseItem(options.database.pool, parsed.data))
   })
 
-  app.patch('/admin/purchase-items/:itemId', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.patch('/admin/purchase-items/:itemId', { preHandler: requireAdmin }, async (request, reply) => {
     const params = request.params as { itemId: string }
     const parsed = statusRequestSchema.safeParse(request.body)
 
@@ -193,30 +153,32 @@ export async function registerPurchasesRoutes(
     )
   })
 
-  app.get('/admin/purchases', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.get('/admin/purchases', { preHandler: requireAdmin }, async (request) => {
     const query = request.query as { limit?: string }
     const limit = query.limit ? Number(query.limit) : undefined
 
     return getPurchases(options.database.pool, Number.isInteger(limit) ? limit : undefined)
   })
 
-  app.get('/admin/purchases-data', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.get('/admin/purchases-data', { preHandler: requireAdmin }, async () => {
     return getPurchasesData(options.database.pool)
   })
 
-  app.post('/admin/purchases', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.post('/admin/purchases', { preHandler: requireAdmin }, async (request, reply) => {
     const parsed = createPurchaseRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid purchase payload.')
 
-    return sendMutation(reply, await createPurchase(options.database.pool, parsed.data))
+    return sendMutation(
+      reply,
+      await createPurchase(options.database.pool, {
+        ...parsed.data,
+        createdBy: request.admin?.userId ?? ''
+      })
+    )
   })
 
-  app.patch('/admin/purchases/:purchaseId', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.patch('/admin/purchases/:purchaseId', { preHandler: requireAdmin }, async (request, reply) => {
     const params = request.params as { purchaseId: string }
     const parsed = updatePurchaseRequestSchema.safeParse(request.body)
 
@@ -231,8 +193,7 @@ export async function registerPurchasesRoutes(
     )
   })
 
-  app.delete('/admin/purchases/:purchaseId', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.delete('/admin/purchases/:purchaseId', { preHandler: requireAdmin }, async (request, reply) => {
     const params = request.params as { purchaseId: string }
     return sendMutation(reply, await deletePurchase(options.database.pool, params))
   })

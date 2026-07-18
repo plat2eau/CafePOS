@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getAdminAuthContext } from '@/lib/admin-auth'
-import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { apiError, backendApiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
 
 type RouteContext = {
@@ -10,12 +9,6 @@ type RouteContext = {
 }
 
 export async function GET(_request: Request, context: RouteContext) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   const { tabId } = await context.params
 
   try {
@@ -27,10 +20,10 @@ export async function GET(_request: Request, context: RouteContext) {
 
     return NextResponse.json(data)
   } catch (error) {
-    return apiError('Could not load tab account.', 500, {
+    return backendApiError(error, {
+      message: 'Could not load tab account.',
       code: 'tab_detail_load_failed',
-      context: 'admin.tabs.detail.get',
-      cause: error
+      context: 'admin.tabs.detail.get'
     })
   }
 }

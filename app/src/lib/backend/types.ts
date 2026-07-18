@@ -423,7 +423,6 @@ export type NormalizedPurchaseInput = {
 
 export type CreatePurchaseInput = {
   payload: NormalizedPurchaseInput
-  createdBy: string
 }
 
 export type UpdatePurchaseInput = {

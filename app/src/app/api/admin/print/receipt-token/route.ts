@@ -1,13 +1,11 @@
 import { NextResponse } from 'next/server'
-import { getAdminAuthContext } from '@/lib/admin-auth'
+import { hasAdminAccessTokenCookie } from '@/lib/admin-auth'
 import { apiError, unauthorizedApiError } from '@/lib/api-errors'
 import { createReceiptToken } from '@/lib/receipt-print-server'
 import { isReceiptPayload } from '@/lib/receipt-print'
 
 export async function POST(request: Request) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
+  if (!(await hasAdminAccessTokenCookie())) {
     return unauthorizedApiError()
   }
 

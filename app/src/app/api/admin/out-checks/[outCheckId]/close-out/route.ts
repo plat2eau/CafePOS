@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminAuthContext } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 
 type RouteContext = {
@@ -10,12 +9,6 @@ type RouteContext = {
 }
 
 export async function POST(_request: Request, context: RouteContext) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return NextResponse.json({ message: 'Unauthorized.' }, { status: 401 })
-  }
-
   const { outCheckId } = await context.params
   const result = await backend.outChecks.closeOutCheck({ outCheckId })
 

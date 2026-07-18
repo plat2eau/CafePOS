@@ -34,7 +34,11 @@ async function getAdminAccessToken(): Promise<string> {
   const accessToken = cookieStore.get(accessTokenCookieName)?.value
 
   if (!accessToken) {
-    throw new Error('Missing admin access token for backend service request.')
+    throw new BackendHttpError(401, {
+      code: 'unauthorized',
+      message: 'Admin session is required.',
+      requestId: 'next'
+    })
   }
 
   return accessToken

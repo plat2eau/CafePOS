@@ -49,6 +49,12 @@ export async function clearAdminAuthCookies() {
   }
 }
 
+export async function hasAdminAccessTokenCookie() {
+  const cookieStore = await cookies()
+
+  return Boolean(cookieStore.get(accessTokenCookieName)?.value)
+}
+
 type GetAdminAuthContextOptions = {
   persistRefreshedSession?: boolean
   clearInvalidSession?: boolean

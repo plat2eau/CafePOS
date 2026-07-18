@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { BackendHttpError } from '@/lib/backend/http/client'
 
 type ErrorCause = {
   message?: string
@@ -57,4 +58,33 @@ export function apiError(
 
 export function unauthorizedApiError() {
   return apiError('Unauthorized.', 401, { code: 'unauthorized' })
+}
+
+export function backendApiError(
+  error: unknown,
+  fallback: {
+    message: string
+    code: string
+    context: string
+  }
+) {
+  if (error instanceof BackendHttpError) {
+    if (error.status < 500) {
+      return apiError(error.message, error.status, {
+        code: error.code
+      })
+    }
+
+    return apiError(error.message, error.status, {
+      code: error.code,
+      context: fallback.context,
+      cause: error
+    })
+  }
+
+  return apiError(fallback.message, 500, {
+    code: fallback.code,
+    context: fallback.context,
+    cause: error
+  })
 }

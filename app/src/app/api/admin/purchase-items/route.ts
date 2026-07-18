@@ -1,16 +1,9 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminAuthContext } from '@/lib/admin-auth'
-import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { apiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
 
 export async function POST(request: Request) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   const body = (await request.json().catch(() => null)) as
     | {
         name?: string

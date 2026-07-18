@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { getAdminAuthContext } from '@/lib/admin-auth'
 import { createReceiptToken } from '@/lib/receipt-print-server'
 import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
 import { backend } from '@/lib/backend'
@@ -11,12 +10,6 @@ type RouteContext = {
 }
 
 export async function POST(request: Request, context: RouteContext) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return NextResponse.json({ message: 'Unauthorized.' }, { status: 401 })
-  }
-
   const { outCheckId } = await context.params
   const receiptResult = await backend.outChecks.getReceipt({ outCheckId })
 

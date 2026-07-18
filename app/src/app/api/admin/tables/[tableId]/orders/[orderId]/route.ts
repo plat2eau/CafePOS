@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminAuthContext } from '@/lib/admin-auth'
-import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { apiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
 import type { Database } from '@/lib/database.types'
 
@@ -17,12 +16,6 @@ type RouteContext = {
 const allowedOrderStatuses: OrderStatus[] = ['placed', 'preparing', 'served', 'cancelled']
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   const { tableId, orderId } = await context.params
   const body = (await request.json().catch(() => null)) as { status?: OrderStatus } | null
   const nextStatus = body?.status

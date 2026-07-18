@@ -1,54 +1,20 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyInstance } from 'fastify'
 
+import { createRequireAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
-import { verifyAdminAccessToken } from '../auth/repository.js'
 import { getAdminDashboard, getSchemaReadinessReport } from './repository.js'
 
 type AdminReportingRoutesOptions = {
   database: Database
 }
 
-async function requireAdmin(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  database: Database
-): Promise<boolean> {
-  const authorization = request.headers.authorization ?? ''
-  const [scheme, token] = authorization.split(' ')
-
-  if (scheme !== 'Bearer' || !token) {
-    reply.status(401).send({
-      error: {
-        code: 'unauthorized',
-        message: 'Admin session is required.',
-        requestId: request.id
-      }
-    })
-    return false
-  }
-
-  const auth = await verifyAdminAccessToken(database.pool, token)
-
-  if (!auth) {
-    reply.status(401).send({
-      error: {
-        code: 'unauthorized',
-        message: 'Admin session is invalid or expired.',
-        requestId: request.id
-      }
-    })
-    return false
-  }
-
-  return true
-}
-
 export async function registerAdminReportingRoutes(
   app: FastifyInstance,
   options: AdminReportingRoutesOptions
 ): Promise<void> {
-  app.get('/admin/dashboard', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  const requireAdmin = createRequireAdmin(options.database)
+
+  app.get('/admin/dashboard', { preHandler: requireAdmin }, async (request) => {
     const query = request.query as {
       from?: string
       timezone?: string
@@ -62,8 +28,7 @@ export async function registerAdminReportingRoutes(
     })
   })
 
-  app.get('/admin/schema-readiness', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.get('/admin/schema-readiness', { preHandler: requireAdmin }, async () => {
     return getSchemaReadinessReport(options.database.pool)
   })
 }

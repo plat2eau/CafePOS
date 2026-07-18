@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminAuthContext } from '@/lib/admin-auth'
-import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { apiError, backendApiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
 import {
   normalizeAdminPurchasePayload,
@@ -9,35 +8,35 @@ import {
 } from '@/lib/admin-purchase-write'
 
 export async function GET() {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   try {
     return NextResponse.json(await backend.purchases.getPurchasesData())
   } catch (error) {
-    return apiError('Could not load purchases.', 500, {
+    return backendApiError(error, {
+      message: 'Could not load purchases.',
       code: 'purchases_load_failed',
-      context: 'admin.purchases.get',
-      cause: error
+      context: 'admin.purchases.get'
     })
   }
 }
 
 export async function POST(request: Request) {
-  const auth = await getAdminAuthContext()
+  const body = (await request.json().catch(() => null)) as RequestedPurchasePayload | null
+  let vendors
+  let purchaseItems
 
-  if (!auth) {
-    return unauthorizedApiError()
+  try {
+    ;[vendors, purchaseItems] = await Promise.all([
+      backend.purchases.getVendors(),
+      backend.purchases.getPurchaseItems()
+    ])
+  } catch (error) {
+    return backendApiError(error, {
+      message: 'Could not load purchase reference data.',
+      code: 'purchase_reference_data_load_failed',
+      context: 'admin.purchases.reference-data'
+    })
   }
 
-  const body = (await request.json().catch(() => null)) as RequestedPurchasePayload | null
-  const [vendors, purchaseItems] = await Promise.all([
-    backend.purchases.getVendors(),
-    backend.purchases.getPurchaseItems()
-  ])
   const normalized = await normalizeAdminPurchasePayload(body, {
     vendors,
     purchaseItems
@@ -48,8 +47,7 @@ export async function POST(request: Request) {
   }
 
   const result = await backend.purchases.createPurchase({
-    payload: normalized.payload,
-    createdBy: auth.userId
+    payload: normalized.payload
   })
 
   if (!result.ok) {

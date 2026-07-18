@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminAuthContext } from '@/lib/admin-auth'
-import { apiError, unauthorizedApiError } from '@/lib/api-errors'
+import { apiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
 
 type VendorRouteContext = {
@@ -11,12 +10,6 @@ type VendorRouteContext = {
 }
 
 export async function PATCH(request: Request, context: VendorRouteContext) {
-  const auth = await getAdminAuthContext()
-
-  if (!auth) {
-    return unauthorizedApiError()
-  }
-
   const { vendorId } = await context.params
   const body = (await request.json().catch(() => null)) as
     | {

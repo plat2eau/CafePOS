@@ -1,8 +1,8 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyReply } from 'fastify'
 
 import type { Database } from '../../infra/postgres/pool.js'
+import { createRequireAdmin } from '../../infra/http/admin-auth.js'
 import type { LiveHub } from '../../live/hub.js'
-import { verifyAdminAccessToken } from '../auth/repository.js'
 import {
   clearTableSession,
   createAdminOrder,
@@ -14,41 +14,6 @@ import {
 type AdminLiveRoutesOptions = {
   database: Database
   liveHub: LiveHub
-}
-
-async function requireAdmin(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  database: Database
-): Promise<boolean> {
-  const authorization = request.headers.authorization ?? ''
-  const [scheme, token] = authorization.split(' ')
-
-  if (scheme !== 'Bearer' || !token) {
-    reply.status(401).send({
-      error: {
-        code: 'unauthorized',
-        message: 'Admin session is required.',
-        requestId: request.id
-      }
-    })
-    return false
-  }
-
-  const auth = await verifyAdminAccessToken(database.pool, token)
-
-  if (!auth) {
-    reply.status(401).send({
-      error: {
-        code: 'unauthorized',
-        message: 'Admin session is invalid or expired.',
-        requestId: request.id
-      }
-    })
-    return false
-  }
-
-  return true
 }
 
 function sendMutation(reply: FastifyReply, result: any) {
@@ -69,13 +34,13 @@ export async function registerAdminLiveRoutes(
   app: FastifyInstance,
   options: AdminLiveRoutesOptions
 ): Promise<void> {
-  app.get('/admin/overview', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  const requireAdmin = createRequireAdmin(options.database)
+
+  app.get('/admin/overview', { preHandler: requireAdmin }, async () => {
     return getAdminOverview(options.database.pool)
   })
 
-  app.post('/admin/orders', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.post('/admin/orders', { preHandler: requireAdmin }, async (request, reply) => {
     const result = sendMutation(reply, await createAdminOrder(options.database.pool, request.body))
 
     if (result?.ok) {
@@ -92,8 +57,7 @@ export async function registerAdminLiveRoutes(
     return result
   })
 
-  app.patch('/admin/tables/:tableId/orders/:orderId', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.patch('/admin/tables/:tableId/orders/:orderId', { preHandler: requireAdmin }, async (request, reply) => {
     const params = request.params as { orderId: string; tableId: string }
     const body = request.body as { status?: string }
     const status = body.status
@@ -128,8 +92,7 @@ export async function registerAdminLiveRoutes(
     return result
   })
 
-  app.patch('/admin/orders/:orderId/items/:itemId', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.patch('/admin/orders/:orderId/items/:itemId', { preHandler: requireAdmin }, async (request, reply) => {
     const params = request.params as { itemId: string; orderId: string }
     const body = request.body as { action?: 'decrement' | 'remove' }
 
@@ -166,8 +129,7 @@ export async function registerAdminLiveRoutes(
     return result
   })
 
-  app.delete('/admin/tables/:tableId/session', async (request, reply) => {
-    if (!(await requireAdmin(request, reply, options.database))) return
+  app.delete('/admin/tables/:tableId/session', { preHandler: requireAdmin }, async (request, reply) => {
     const params = request.params as { tableId: string }
     const body = request.body as { sessionId?: string }
 
