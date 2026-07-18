@@ -7,6 +7,7 @@ import {
 import type { FastifyInstance, FastifyReply } from 'fastify'
 
 import type { Database } from '../../infra/postgres/pool.js'
+import type { LiveHub } from '../../live/hub.js'
 import {
   loginAdmin,
   refreshAdminSession,
@@ -16,6 +17,7 @@ import {
 
 type AuthRoutesOptions = {
   database: Database
+  liveHub: LiveHub
 }
 
 const invalidCredentialsMessage = 'Invalid email or password.'
@@ -131,6 +133,7 @@ export async function registerAuthRoutes(
     }
 
     await revokeAdminSession(options.database.pool, parsed.data)
+    options.liveHub.broadcastAdminAuthInvalid()
 
     return {
       ok: true

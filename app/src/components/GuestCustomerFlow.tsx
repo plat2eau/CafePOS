@@ -133,7 +133,7 @@ export default function GuestCustomerFlow({
 
   return (
     <div className="guestCustomerFlow">
-      <GuestOrderHistoryPoller active={activeTab === 'orders'} />
+      <GuestOrderHistoryPoller active={activeTab === 'orders'} tableId={tableId} />
 
       <div className={`guestCustomerTabPanel ${activeTab === 'menu' ? 'isActive' : ''}`}>
         <div className="sectionStack">

@@ -5,6 +5,7 @@ import { Fragment } from 'react'
 import type { SyntheticEvent } from 'react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import type { LiveEvent } from '@cafepos/backend-contract'
 import { EmptyStateCard, OrderCard, ServiceRequestCard } from '@/components/AppCards'
 import SearchBar from '@/components/SearchBar'
 import { ActionGroup } from '@/components/ui/action-group'
@@ -29,6 +30,7 @@ import { searchMenuItems } from '@/lib/menu-search'
 import { buildKotPayloadForOrders } from '@/lib/kot-print'
 import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
 import { apiFetch } from '@/lib/api-client'
+import { useLiveSocket } from '@/lib/live-client'
 import type {
   AdminMenuCategory,
   AdminMenuItem,
@@ -79,6 +81,15 @@ type ClearTargetSnapshot = {
   tableId: string
   tableLabel: string
   sessionId: string
+  guestName: string
+  guestPhone: string | null
+  orders: AdminOrder[]
+}
+
+type SettlementTarget = {
+  kind: 'table' | 'outCheck'
+  id: string
+  label: string
   guestName: string
   guestPhone: string | null
   orders: AdminOrder[]
@@ -236,26 +247,22 @@ export default function AdminConsole({
     [menuCategories]
   )
 
-  useEffect(() => {
-    let cancelled = false
-
-    async function refreshOverview() {
-      const nextData = await fetchOverviewData()
-
-      if (!nextData || cancelled) {
-        return
-      }
-
-      setData(nextData)
+  function handleAdminLiveEvent(event: LiveEvent) {
+    if (event.type === 'admin.auth.invalid') {
+      router.replace('/admin/login?error=unauthorized')
+      return
     }
 
-    const interval = window.setInterval(refreshOverview, 5000)
-
-    return () => {
-      cancelled = true
-      window.clearInterval(interval)
+    if (event.type === 'admin.overview.changed') {
+      refreshAdminOverviewStateInBackground()
     }
-  }, [])
+  }
+
+  useLiveSocket({
+    ticketPath: '/api/live/admin-ticket',
+    onEvent: handleAdminLiveEvent,
+    onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
+  })
 
   useEffect(() => {
     if (!isCreateMenuOpen) {
@@ -320,7 +327,10 @@ export default function AdminConsole({
     const activeClearSession = clearTargetTableId
       ? data.sessions.find((session) => session.table_id === clearTargetTableId)
       : null
-    const activeClearPhone = normalizePhone(activeClearSession?.guest_phone ?? '')
+    const activeOutCheck = closeTargetOutCheckId
+      ? data.outChecks.find((outCheck) => outCheck.id === closeTargetOutCheckId)
+      : null
+    const activeClearPhone = normalizePhone(activeClearSession?.guest_phone ?? activeOutCheck?.customer_phone ?? '')
     setIsLoadingTabs(true)
 
     async function loadTabs() {
@@ -353,20 +363,23 @@ export default function AdminConsole({
     return () => {
       cancelled = true
     }
-  }, [clearTargetTableId, closeTargetOutCheckId, data.sessions, tabsData])
+  }, [clearTargetTableId, closeTargetOutCheckId, data.outChecks, data.sessions, tabsData])
 
   useEffect(() => {
-    if (!clearTargetTableId) {
+    if (!clearTargetTableId && !closeTargetOutCheckId) {
       return
     }
 
+    const activeOutCheck = closeTargetOutCheckId
+      ? data.outChecks.find((outCheck) => outCheck.id === closeTargetOutCheckId)
+      : null
     setReceiptLaunchMessage(null)
     setReceiptPrintFrameUrl(null)
     setIsTableTransferDialogOpen(false)
     setTabSearchQuery('')
-    setInlineTabName(clearTargetSnapshot?.guestName ?? '')
-    setInlineTabPhone(normalizePhone(clearTargetSnapshot?.guestPhone ?? ''))
-  }, [clearTargetTableId, clearTargetSnapshot])
+    setInlineTabName(clearTargetSnapshot?.guestName ?? activeOutCheck?.customer_name ?? '')
+    setInlineTabPhone(normalizePhone(clearTargetSnapshot?.guestPhone ?? activeOutCheck?.customer_phone ?? ''))
+  }, [clearTargetTableId, closeTargetOutCheckId, clearTargetSnapshot, data.outChecks])
 
   useEffect(() => {
     setOrderType((current) => (current === 'table' && tables.length === 0 ? 'out' : current))
@@ -582,6 +595,8 @@ export default function AdminConsole({
   const selectedTable = tables.find((table) => table.id === selectedTableId) ?? null
   const selectedOutCheck =
     data.outChecks.find((outCheck) => outCheck.id === selectedOutCheckId) ?? null
+  const closeTargetOutCheck =
+    data.outChecks.find((outCheck) => outCheck.id === closeTargetOutCheckId) ?? null
   const clearTargetSession =
     data.sessions.find((session) => session.table_id === clearTargetTableId) ?? null
   const clearTargetSnapshotForTable =
@@ -612,18 +627,39 @@ export default function AdminConsole({
     discountMode === 'amount' && discountPercentage.trim() !== ''
       ? parsePriceToCents(discountPercentage)
       : null
-  const clearTargetReceiptPayload =
-    activeClearTarget && clearTargetOrders.length > 0
+  const activeSettlementTarget: SettlementTarget | null = activeClearTarget
+    ? {
+      kind: 'table',
+      id: activeClearTarget.tableId,
+      label: clearTargetTableLabel,
+      guestName: activeClearTarget.guestName,
+      guestPhone: activeClearTarget.guestPhone,
+      orders: clearTargetOrders
+    }
+    : closeTargetOutCheck
+      ? {
+        kind: 'outCheck',
+        id: closeTargetOutCheck.id,
+        label: `Check ${closeTargetOutCheck.id.slice(0, 8)}`,
+        guestName: closeTargetOutCheck.customer_name,
+        guestPhone: closeTargetOutCheck.customer_phone,
+        orders: closeTargetOutCheck.orders
+      }
+      : null
+  const settlementSubtotalCents =
+    activeSettlementTarget?.orders.reduce((sum, order) => sum + order.total_cents, 0) ?? 0
+  const settlementReceiptPayload =
+    activeSettlementTarget && activeSettlementTarget.orders.length > 0
       ? buildReceiptPayloadForOrders({
-        guestName: activeClearTarget.guestName,
-        orders: clearTargetOrders,
+        guestName: activeSettlementTarget.guestName,
+        orders: activeSettlementTarget.orders,
         discountPercentage: clearTargetDiscountPercentage,
         discountAmountCents: clearTargetDiscountAmountCents
       })
       : null
   const normalizedTabSearchQuery = tabSearchQuery.trim().toLowerCase()
-  const normalizedClearTargetPhone = normalizePhone(activeClearTarget?.guestPhone ?? '')
-  const tabTransferAmountCents = clearTargetSubtotalCents
+  const normalizedClearTargetPhone = normalizePhone(activeSettlementTarget?.guestPhone ?? '')
+  const tabTransferAmountCents = settlementSubtotalCents
   const sortedTabs = useMemo(() => {
     const tabs = tabsData?.tabs ?? []
 
@@ -653,22 +689,20 @@ export default function AdminConsole({
   }, [normalizedTabSearchQuery, sortedTabs])
   const selectedTabAccount = (tabsData?.tabs ?? []).find((tab) => tab.id === selectedTabAccountId) ?? null
   useEffect(() => {
-    if (!clearTargetTableId || sortedTabs.length === 0) {
+    if ((!clearTargetTableId && !closeTargetOutCheckId) || sortedTabs.length === 0) {
       return
     }
 
     setSelectedTabAccountId((current) =>
       sortedTabs.some((tab) => tab.id === current) ? current : sortedTabs[0]?.id ?? ''
     )
-  }, [clearTargetTableId, sortedTabs])
+  }, [clearTargetTableId, closeTargetOutCheckId, sortedTabs])
   const kotTargetSession =
     data.sessions.find((session) => session.table_id === kotDialogTableId) ?? null
   const kotTargetOrders = kotDialogTableId ? ordersByTable.get(kotDialogTableId) ?? [] : []
   const kotTargetTableLabel = kotDialogTableId
     ? tableLabelById.get(kotDialogTableId) ?? `Table ${kotDialogTableId}`
     : ''
-  const closeTargetOutCheck =
-    data.outChecks.find((outCheck) => outCheck.id === closeTargetOutCheckId) ?? null
   const searchSummary = normalizedSearchQuery
     ? `${filteredMenuItems.length} matching item${filteredMenuItems.length === 1 ? '' : 's'}`
     : `${menuItems.length} item${menuItems.length === 1 ? '' : 's'} available`
@@ -856,6 +890,10 @@ export default function AdminConsole({
     router.refresh()
   }
 
+  function refreshAdminOverviewStateInBackground() {
+    void refreshAdminOverviewState()
+  }
+
   function setOrderItemPending(itemId: string, isPending: boolean) {
     setPendingOrderItemIds((current) => {
       if (isPending) {
@@ -940,15 +978,14 @@ export default function AdminConsole({
 
     const payload = result.data
 
-    await refreshAdminOverviewState()
     resetOrderComposer()
-
     setIsAddOrderDialogOpen(false)
     setFlash({
       tone: 'success',
       message: payload?.message ?? 'Admin order created.'
     })
     setIsSubmittingOrder(false)
+    refreshAdminOverviewStateInBackground()
 
   }
 
@@ -1044,21 +1081,31 @@ export default function AdminConsole({
       return
     }
 
-    const nextData = await fetchOverviewData()
-    if (nextData) {
-      setData(nextData)
-    }
-
+    const closedOutCheckId = closeTargetOutCheckId
+    setData((current) => ({
+      ...current,
+      outChecks: current.outChecks.filter((outCheck) => outCheck.id !== closedOutCheckId),
+      orders: current.orders.filter((order) => order.out_check_id !== closedOutCheckId)
+    }))
     setCloseTargetOutCheckId(null)
+    setDiscountPercentage('')
+    setDiscountMode('percentage')
+    setReceiptLaunchMessage(null)
+    setReceiptPrintFrameUrl(null)
+    setIsTableTransferDialogOpen(false)
+    setTabSearchQuery('')
+    setInlineTabName('')
+    setInlineTabPhone('')
     setFlash({
       tone: 'success',
       message: result.data?.message ?? 'Out check closed.'
     })
     setIsClosingOutCheck(false)
+    refreshAdminOverviewStateInBackground()
   }
 
-  async function handleTransferOutCheckToTab() {
-    if (!closeTargetOutCheckId || !selectedTabAccountId) {
+  async function handleTransferOutCheckToTab(tabAccountId = selectedTabAccountId) {
+    if (!closeTargetOutCheckId || !tabAccountId) {
       setFlash({ tone: 'error', message: 'Choose a tab account first.' })
       return
     }
@@ -1074,7 +1121,7 @@ export default function AdminConsole({
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          tabAccountId: selectedTabAccountId
+          tabAccountId
         })
       },
       'Could not transfer the out check to tab.'
@@ -1094,18 +1141,28 @@ export default function AdminConsole({
       return
     }
 
-    const nextData = await fetchOverviewData()
-    if (nextData) {
-      setData(nextData)
-    }
-
+    const transferredOutCheckId = closeTargetOutCheckId
+    setData((current) => ({
+      ...current,
+      outChecks: current.outChecks.filter((outCheck) => outCheck.id !== transferredOutCheckId),
+      orders: current.orders.filter((order) => order.out_check_id !== transferredOutCheckId)
+    }))
     setTabsData(null)
     setCloseTargetOutCheckId(null)
+    setDiscountPercentage('')
+    setDiscountMode('percentage')
+    setReceiptLaunchMessage(null)
+    setReceiptPrintFrameUrl(null)
+    setIsTableTransferDialogOpen(false)
+    setTabSearchQuery('')
+    setInlineTabName('')
+    setInlineTabPhone('')
     setFlash({
       tone: 'success',
       message: result.data?.message ?? 'Out check transferred to tab.'
     })
     setIsTransferringToTab(false)
+    refreshAdminOverviewStateInBackground()
   }
 
   async function handleOrderStatusChange(
@@ -1414,9 +1471,9 @@ export default function AdminConsole({
     setIsTransferringToTab(false)
   }
 
-  async function createTableReceiptToken() {
-    if (!clearTargetReceiptPayload) {
-      setFlash({ tone: 'error', message: 'No receipt is available for this table.' })
+  async function createSettlementReceiptToken() {
+    if (!settlementReceiptPayload || !activeSettlementTarget) {
+      setFlash({ tone: 'error', message: 'No receipt is available for this service.' })
       return null
     }
 
@@ -1428,7 +1485,7 @@ export default function AdminConsole({
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          payload: clearTargetReceiptPayload
+          payload: settlementReceiptPayload
         })
       },
       'Could not open the receipt right now.'
@@ -1477,7 +1534,7 @@ export default function AdminConsole({
         : 'If nothing opens, enable Browser Print in the iOS Bluetooth Print app settings first.'
     )
 
-    const result = await createTableReceiptToken()
+    const result = await createSettlementReceiptToken()
 
     if (!result?.token) {
       setIsOpeningReceipt(false)
@@ -1500,7 +1557,7 @@ export default function AdminConsole({
     setIsOpeningReceipt(true)
     setReceiptLaunchMessage('Opening Windows print dialog...')
 
-    const result = await createTableReceiptToken()
+    const result = await createSettlementReceiptToken()
 
     if (!result?.receiptUrl) {
       setIsOpeningReceipt(false)
@@ -1568,6 +1625,12 @@ export default function AdminConsole({
 
     setSelectedTabAccountId(result.data.tab.id)
     setIsCreatingInlineTab(false)
+
+    if (activeSettlementTarget?.kind === 'outCheck') {
+      await handleTransferOutCheckToTab(result.data.tab.id)
+      return
+    }
+
     await handleTransferTableToTab(result.data.tab.id)
   }
 
@@ -2236,113 +2299,6 @@ export default function AdminConsole({
       </Dialog>
 
       <Dialog
-        open={Boolean(closeTargetOutCheck)}
-        onOpenChange={(open) => {
-          if (!open && !isClosingOutCheck && !isTransferringToTab && pendingReceiptOutCheckId === null) {
-            setCloseTargetOutCheckId(null)
-          }
-        }}
-      >
-        <DialogContent
-          onEscapeKeyDown={(event) => {
-            if (isClosingOutCheck || isTransferringToTab || pendingReceiptOutCheckId !== null) {
-              event.preventDefault()
-            }
-          }}
-          onInteractOutside={(event) => {
-            if (isClosingOutCheck || isTransferringToTab || pendingReceiptOutCheckId !== null) {
-              event.preventDefault()
-            }
-          }}
-        >
-          {closeTargetOutCheck ? (
-            <>
-              <DialogHeader>
-                <p className="eyebrow">Close out check</p>
-                <DialogTitle>Open receipt before closing the out check?</DialogTitle>
-                <DialogDescription>
-                  Open the combined receipt first, then close the check after printing or sharing it.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="dialogSummary">
-                <SummaryRow>
-                  <span>Customer</span>
-                  <strong>{closeTargetOutCheck.customer_name}</strong>
-                </SummaryRow>
-                <SummaryRow>
-                  <span>Orders</span>
-                  <strong>{closeTargetOutCheck.orders.length}</strong>
-                </SummaryRow>
-                <SummaryRow variant="total">
-                  <span>Total</span>
-                  <strong>
-                    {toPrice(closeTargetOutCheck.orders.reduce((sum, order) => sum + order.total_cents, 0))}
-                  </strong>
-                </SummaryRow>
-              </div>
-              <div className="formField">
-                <label htmlFor="out-check-transfer-tab">Transfer to tab</label>
-                <select
-                  id="out-check-transfer-tab"
-                  value={selectedTabAccountId}
-                  disabled={isLoadingTabs || isClosingOutCheck || isTransferringToTab}
-                  onChange={(event) => setSelectedTabAccountId(event.target.value)}
-                >
-                  <option value="">
-                    {isLoadingTabs ? 'Loading tabs...' : 'Choose tab account'}
-                  </option>
-                  {(tabsData?.tabs ?? []).map((tab) => (
-                    <option key={tab.id} value={tab.id}>
-                      {tab.name} - {tab.phone} - {toPrice(tab.due_cents)} due
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <DialogFooter>
-                <LoadingButton
-                  size="form"
-                  type="button"
-                  loading={pendingReceiptOutCheckId === closeTargetOutCheck.id}
-                  loadingLabel="Opening receipt..."
-                  disabled={isClosingOutCheck || isTransferringToTab || pendingReceiptOutCheckId !== null}
-                  onClick={() => void handleOpenOutCheckReceipt(closeTargetOutCheck.id)}
-                >
-                  Open receipt
-                </LoadingButton>
-                <LoadingButton
-                  variant="secondary"
-                  size="form"
-                  type="button"
-                  loading={isClosingOutCheck}
-                  loadingLabel="Closing out check..."
-                  disabled={isClosingOutCheck || isTransferringToTab}
-                  onClick={() => void handleCloseOutCheck()}
-                >
-                  Close out check
-                </LoadingButton>
-                <LoadingButton
-                  variant="secondary"
-                  size="form"
-                  type="button"
-                  loading={isTransferringToTab}
-                  loadingLabel="Transferring..."
-                  disabled={
-                    isClosingOutCheck ||
-                    isTransferringToTab ||
-                    pendingReceiptOutCheckId !== null ||
-                    !selectedTabAccountId
-                  }
-                  onClick={() => void handleTransferOutCheckToTab()}
-                >
-                  Transfer to tab
-                </LoadingButton>
-              </DialogFooter>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
         open={Boolean(kotTargetSession)}
         onOpenChange={(open) => {
           if (!open && !pendingKotTableId) {
@@ -2467,15 +2423,24 @@ export default function AdminConsole({
       ) : null}
 
       <Dialog
-        open={Boolean(activeClearTarget)}
+        open={Boolean(activeSettlementTarget)}
         onOpenChange={(open) => {
-          if (!open && !isClearingTable && !isOpeningReceipt && !isTransferringToTab && !isCreatingInlineTab) {
+          if (
+            !open &&
+            !isClearingTable &&
+            !isClosingOutCheck &&
+            !isOpeningReceipt &&
+            !isTransferringToTab &&
+            !isCreatingInlineTab
+          ) {
             setClearTargetTableId(null)
             setClearTargetSnapshot(null)
+            setCloseTargetOutCheckId(null)
             setDiscountPercentage('')
             setDiscountMode('percentage')
             setReceiptLaunchMessage(null)
             setReceiptPrintFrameUrl(null)
+            setIsTableTransferDialogOpen(false)
             setTabSearchQuery('')
             setInlineTabName('')
             setInlineTabPhone('')
@@ -2485,54 +2450,56 @@ export default function AdminConsole({
         <DialogContent
           className="settlementDialog"
           onEscapeKeyDown={(event) => {
-            if (isClearingTable || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab) {
+            if (isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab) {
               event.preventDefault()
             }
           }}
           onInteractOutside={(event) => {
-            if (isClearingTable || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab) {
+            if (isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab) {
               event.preventDefault()
             }
           }}
         >
-          {activeClearTarget ? (
+          {activeSettlementTarget ? (
             <>
               <DialogHeader>
-                <p className="eyebrow">Settle table</p>
-                <DialogTitle id="clear-table-dialog-title">Settle {clearTargetTableLabel}</DialogTitle>
+                <p className="eyebrow">
+                  {activeSettlementTarget.kind === 'table' ? 'Settle table' : 'Settle out check'}
+                </p>
+                <DialogTitle id="clear-table-dialog-title">Settle {activeSettlementTarget.label}</DialogTitle>
                 <DialogDescription>
-                  Print the receipt, then record cash payment or move this session to a customer tab.
+                  Print the receipt, then record cash payment or move this service to a customer tab.
                 </DialogDescription>
               </DialogHeader>
 
               <div className="settlementSummary">
                 <div className="dialogSummary">
                   <SummaryRow>
-                    <span>Table</span>
-                    <strong>{clearTargetTableLabel}</strong>
+                    <span>{activeSettlementTarget.kind === 'table' ? 'Table' : 'Check'}</span>
+                    <strong>{activeSettlementTarget.label}</strong>
                   </SummaryRow>
                   <SummaryRow>
-                    <span>Guest</span>
-                    <strong>{activeClearTarget.guestName}</strong>
+                    <span>{activeSettlementTarget.kind === 'table' ? 'Guest' : 'Customer'}</span>
+                    <strong>{activeSettlementTarget.guestName}</strong>
                   </SummaryRow>
                   <SummaryRow>
                     <span>Orders</span>
-                    <strong>{clearTargetOrders.length}</strong>
+                    <strong>{activeSettlementTarget.orders.length}</strong>
                   </SummaryRow>
                   <SummaryRow variant="total">
                     <span>Order total</span>
-                    <strong>{toPrice(clearTargetSubtotalCents)}</strong>
+                    <strong>{toPrice(settlementSubtotalCents)}</strong>
                   </SummaryRow>
-                  {clearTargetReceiptPayload?.discountAmountCents ? (
+                  {settlementReceiptPayload?.discountAmountCents ? (
                     <SummaryRow>
                       <span>Receipt discount</span>
-                      <strong>-{toPrice(clearTargetReceiptPayload.discountAmountCents)}</strong>
+                      <strong>-{toPrice(settlementReceiptPayload.discountAmountCents)}</strong>
                     </SummaryRow>
                   ) : null}
-                  {clearTargetReceiptPayload ? (
+                  {settlementReceiptPayload ? (
                     <SummaryRow variant="total">
                       <span>Receipt total</span>
-                      <strong>{toPrice(clearTargetReceiptPayload.grandTotalCents)}</strong>
+                      <strong>{toPrice(settlementReceiptPayload.grandTotalCents)}</strong>
                     </SummaryRow>
                   ) : null}
                 </div>
@@ -2545,7 +2512,7 @@ export default function AdminConsole({
                         name="receipt-discount-mode"
                         value="percentage"
                         checked={discountMode === 'percentage'}
-                        disabled={isClearingTable || isOpeningReceipt || isTransferringToTab}
+                        disabled={isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab}
                         onChange={() => setDiscountMode('percentage')}
                       />
                       <span>Percent</span>
@@ -2556,7 +2523,7 @@ export default function AdminConsole({
                         name="receipt-discount-mode"
                         value="amount"
                         checked={discountMode === 'amount'}
-                        disabled={isClearingTable || isOpeningReceipt || isTransferringToTab}
+                        disabled={isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab}
                         onChange={() => setDiscountMode('amount')}
                       />
                       <span>Amount</span>
@@ -2572,7 +2539,7 @@ export default function AdminConsole({
                     step="0.01"
                     placeholder={discountMode === 'percentage' ? 'Optional %' : 'Optional amount'}
                     value={discountPercentage}
-                    disabled={isClearingTable || isOpeningReceipt || isTransferringToTab}
+                    disabled={isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab}
                     onChange={(event) => setDiscountPercentage(event.target.value)}
                   />
                   <p className="finePrint">Discount affects printed receipt only. Tab transfer uses the order total.</p>
@@ -2585,7 +2552,7 @@ export default function AdminConsole({
                   <button
                     type="button"
                     className="kotPrintIconButton"
-                    disabled={isOpeningReceipt || isClearingTable || isTransferringToTab}
+                    disabled={isOpeningReceipt || isClearingTable || isClosingOutCheck || isTransferringToTab}
                     onClick={() => void handlePrintTableReceiptOnWindows()}
                     aria-label="Print receipt on Windows"
                   >
@@ -2595,7 +2562,7 @@ export default function AdminConsole({
                   <button
                     type="button"
                     className="kotPrintIconButton"
-                    disabled={isOpeningReceipt || isClearingTable || isTransferringToTab}
+                    disabled={isOpeningReceipt || isClearingTable || isClosingOutCheck || isTransferringToTab}
                     onClick={() => void handleLaunchTableReceiptPrint('android')}
                     aria-label="Print receipt on Android"
                   >
@@ -2605,7 +2572,7 @@ export default function AdminConsole({
                   <button
                     type="button"
                     className="kotPrintIconButton"
-                    disabled={isOpeningReceipt || isClearingTable || isTransferringToTab}
+                    disabled={isOpeningReceipt || isClearingTable || isClosingOutCheck || isTransferringToTab}
                     onClick={() => void handleLaunchTableReceiptPrint('ios')}
                     aria-label="Print receipt on iOS"
                   >
@@ -2622,10 +2589,23 @@ export default function AdminConsole({
                   <LoadingButton
                     size="form"
                     type="button"
-                    loading={isClearingTable}
+                    loading={isClearingTable || isClosingOutCheck}
                     loadingLabel="Recording cash..."
-                    disabled={isClearingTable || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab}
-                    onClick={() => void handleClearTable()}
+                    disabled={
+                      isClearingTable ||
+                      isClosingOutCheck ||
+                      isOpeningReceipt ||
+                      isTransferringToTab ||
+                      isCreatingInlineTab
+                    }
+                    onClick={() => {
+                      if (activeSettlementTarget.kind === 'outCheck') {
+                        void handleCloseOutCheck()
+                        return
+                      }
+
+                      void handleClearTable()
+                    }}
                   >
                     Record cash payment
                   </LoadingButton>
@@ -2633,7 +2613,13 @@ export default function AdminConsole({
                     variant="secondary"
                     size="form"
                     type="button"
-                    disabled={isClearingTable || isOpeningReceipt || isTransferringToTab || isCreatingInlineTab}
+                    disabled={
+                      isClearingTable ||
+                      isClosingOutCheck ||
+                      isOpeningReceipt ||
+                      isTransferringToTab ||
+                      isCreatingInlineTab
+                    }
                     onClick={() => setIsTableTransferDialogOpen(true)}
                   >
                     Transfer to tab
@@ -2647,7 +2633,7 @@ export default function AdminConsole({
       </Dialog>
 
       <Dialog
-        open={isTableTransferDialogOpen && Boolean(activeClearTarget)}
+        open={isTableTransferDialogOpen && Boolean(activeSettlementTarget)}
         onOpenChange={(open) => {
           if (!open && !isTransferringToTab && !isCreatingInlineTab) {
             setIsTableTransferDialogOpen(false)
@@ -2667,11 +2653,11 @@ export default function AdminConsole({
             }
           }}
         >
-          {activeClearTarget ? (
+          {activeSettlementTarget ? (
             <>
               <DialogHeader>
                 <p className="eyebrow">Transfer to tab</p>
-                <DialogTitle>Move {clearTargetTableLabel} to a tab</DialogTitle>
+                <DialogTitle>Move {activeSettlementTarget.label} to a tab</DialogTitle>
                 <DialogDescription>
                   Choose an existing tab or create a new one, then confirm the transfer.
                 </DialogDescription>
@@ -2680,10 +2666,10 @@ export default function AdminConsole({
               <div className="settlementTransferPanel">
                 <div className="settlementTransferHeader">
                   <div>
-                    <strong>{activeClearTarget.guestName}</strong>
+                    <strong>{activeSettlementTarget.guestName}</strong>
                     <p className="finePrint">
-                      Move {toPrice(tabTransferAmountCents)} from {clearTargetOrders.length} order
-                      {clearTargetOrders.length === 1 ? '' : 's'}.
+                      Move {toPrice(tabTransferAmountCents)} from {activeSettlementTarget.orders.length} order
+                      {activeSettlementTarget.orders.length === 1 ? '' : 's'}.
                     </p>
                   </div>
                 </div>
@@ -2751,12 +2737,20 @@ export default function AdminConsole({
                   loadingLabel="Transferring..."
                   disabled={
                     isClearingTable ||
+                    isClosingOutCheck ||
                     isOpeningReceipt ||
                     isTransferringToTab ||
                     isCreatingInlineTab ||
                     !selectedTabAccountId
                   }
-                  onClick={() => void handleTransferTableToTab()}
+                  onClick={() => {
+                    if (activeSettlementTarget.kind === 'outCheck') {
+                      void handleTransferOutCheckToTab()
+                      return
+                    }
+
+                    void handleTransferTableToTab()
+                  }}
                 >
                   Transfer to tab
                 </LoadingButton>

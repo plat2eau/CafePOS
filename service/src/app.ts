@@ -1,6 +1,7 @@
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
+import websocket from '@fastify/websocket'
 import Fastify from 'fastify'
 
 import { registerAdminLiveRoutes } from './domains/admin-live/routes.js'
@@ -13,10 +14,15 @@ import { registerTabsOutChecksRoutes } from './domains/tabs-out-checks/routes.js
 import type { ServiceConfig } from './infra/config/env.js'
 import { registerErrorHandler } from './infra/http/errors.js'
 import { createDatabase } from './infra/postgres/pool.js'
+import { LiveHub } from './live/hub.js'
+import { registerLiveRoutes } from './live/routes.js'
+import { LiveTicketStore } from './live/tickets.js'
 import { registerHealthRoutes } from './routes/health.js'
 
 export async function buildApp(config: ServiceConfig) {
   const database = createDatabase(config)
+  const liveHub = new LiveHub()
+  const liveTickets = new LiveTicketStore()
   const app = Fastify({
     bodyLimit: 1024 * 32,
     logger: true,
@@ -28,6 +34,7 @@ export async function buildApp(config: ServiceConfig) {
   })
 
   await app.register(helmet)
+  await app.register(websocket)
   await app.register(cors, {
     origin: config.FRONTEND_ORIGIN,
     credentials: true
@@ -37,12 +44,17 @@ export async function buildApp(config: ServiceConfig) {
   })
 
   registerErrorHandler(app)
+  await app.register(registerLiveRoutes, {
+    database,
+    hub: liveHub,
+    tickets: liveTickets
+  })
   await app.register(registerHealthRoutes, { database })
-  await app.register(registerAuthRoutes, { database })
+  await app.register(registerAuthRoutes, { database, liveHub })
   await app.register(registerMenuRoutes, { database })
-  await app.register(registerLiveOrderingRoutes, { database })
-  await app.register(registerAdminLiveRoutes, { database })
-  await app.register(registerTabsOutChecksRoutes, { database })
+  await app.register(registerLiveOrderingRoutes, { database, liveHub })
+  await app.register(registerAdminLiveRoutes, { database, liveHub })
+  await app.register(registerTabsOutChecksRoutes, { database, liveHub })
   await app.register(registerPurchasesRoutes, { database })
   await app.register(registerAdminReportingRoutes, { database })
 

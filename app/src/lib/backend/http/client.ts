@@ -9,6 +9,7 @@ import {
   createTabResponseSchema,
   createOrRefreshTableSessionResponseSchema,
   createTableServiceRequestResponseSchema,
+  liveTicketResponseSchema,
   mutationOkResponseSchema,
   outCheckReceiptResponseSchema,
   placeTableOrderResponseSchema,
@@ -32,6 +33,7 @@ import {
   type AdminTabsData,
   type CreateTabResponse,
   type HealthResponse,
+  type LiveTicketResponse,
   type MutationOkResponse,
   type OutCheckReceiptResponse,
   type PlaceTableOrderRequest,
@@ -131,6 +133,29 @@ export class BackendHttpClient {
       method: 'POST',
       body: input,
       schema: adminLogoutResponseSchema
+    })
+  }
+
+  async createAdminLiveTicket(accessToken: string): Promise<LiveTicketResponse> {
+    return this.request('/live/admin-ticket', {
+      accessToken,
+      method: 'POST',
+      schema: liveTicketResponseSchema
+    })
+  }
+
+  async createTableLiveTicket(input: {
+    accessToken?: string
+    sessionId?: string
+    tableId: string
+  }): Promise<LiveTicketResponse> {
+    return this.request(`/live/tables/${encodeURIComponent(input.tableId)}/ticket`, {
+      accessToken: input.accessToken,
+      method: 'POST',
+      body: {
+        sessionId: input.sessionId
+      },
+      schema: liveTicketResponseSchema
     })
   }
 

@@ -340,6 +340,44 @@ export const outCheckReceiptResponseSchema = z.object({
   orders: z.array(adminOrderSchema)
 })
 
+export const liveTicketResponseSchema = z.object({
+  ok: z.literal(true),
+  ticket: z.string().min(24),
+  expiresAt: z.string().datetime()
+})
+
+export const liveEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('admin.overview.changed'),
+    changedAt: z.string().datetime(),
+    reason: z.string().min(1)
+  }),
+  z.object({
+    type: z.literal('admin.auth.invalid'),
+    changedAt: z.string().datetime()
+  }),
+  z.object({
+    type: z.literal('table.orders.changed'),
+    changedAt: z.string().datetime(),
+    tableId: z.string().min(1),
+    sessionId: z.string().uuid().nullable()
+  }),
+  z.object({
+    type: z.literal('table.session.changed'),
+    changedAt: z.string().datetime(),
+    tableId: z.string().min(1),
+    sessionId: z.string().uuid().nullable()
+  }),
+  z.object({
+    type: z.literal('ping'),
+    changedAt: z.string().datetime()
+  }),
+  z.object({
+    type: z.literal('pong'),
+    changedAt: z.string().datetime()
+  })
+])
+
 export type ServiceErrorCode = z.infer<typeof serviceErrorCodeSchema>
 export type ServiceErrorResponse = z.infer<typeof serviceErrorResponseSchema>
 export type HealthResponse = z.infer<typeof healthResponseSchema>
@@ -387,3 +425,5 @@ export type CreateTabResponse = z.infer<typeof createTabResponseSchema>
 export type MutationOkResponse = z.infer<typeof mutationOkResponseSchema>
 export type OutCheckReceiptResponse = z.infer<typeof outCheckReceiptResponseSchema>
 export type TransferToTabRequest = z.infer<typeof transferToTabRequestSchema>
+export type LiveEvent = z.infer<typeof liveEventSchema>
+export type LiveTicketResponse = z.infer<typeof liveTicketResponseSchema>

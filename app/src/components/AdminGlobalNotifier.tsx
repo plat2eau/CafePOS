@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import type { LiveEvent } from '@cafepos/backend-contract'
 import { ActionGroup } from '@/components/ui/action-group'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
 import { apiFetch } from '@/lib/api-client'
+import { useLiveSocket } from '@/lib/live-client'
 import type { AdminOrder, AdminOverviewData, AdminServiceRequest } from '@/lib/admin-data'
 
 type AdminGlobalNotifierProps = {
@@ -59,9 +61,7 @@ function buildServiceNotice(request: AdminServiceRequest): Notice {
   }
 }
 
-export default function AdminGlobalNotifier({
-  intervalMs = 5000
-}: AdminGlobalNotifierProps) {
+export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
   const router = useRouter()
   const [notices, setNotices] = useState<Notice[]>([])
   const [isSoundReady, setIsSoundReady] = useState(false)
@@ -74,6 +74,7 @@ export default function AdminGlobalNotifier({
   const seenNoticeIdsRef = useRef<Set<string>>(new Set())
   const audioContextRef = useRef<AudioContext | null>(null)
   const audioElementRef = useRef<HTMLAudioElement | null>(null)
+  const mountedRef = useRef(true)
 
   const createAudioElement = useCallback((src: string) => {
     const audio = new Audio(src)
@@ -94,6 +95,14 @@ export default function AdminGlobalNotifier({
       audioElementRef.current = createAudioElement(notificationSoundSrc)
     }
   }, [createAudioElement])
+
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     const storedSeenNotices = window.sessionStorage.getItem(seenNoticeStorageKey)
@@ -138,10 +147,7 @@ export default function AdminGlobalNotifier({
     }
   }, [ensureAudioReady])
 
-  useEffect(() => {
-    let cancelled = false
-
-    async function playFallbackNotificationSound() {
+  const playFallbackNotificationSound = useCallback(async () => {
       const context = audioContextRef.current
 
       if (!context) {
@@ -175,9 +181,9 @@ export default function AdminGlobalNotifier({
       secondTone.connect(gain)
       secondTone.start(context.currentTime + 0.16)
       secondTone.stop(context.currentTime + 0.3)
-    }
+  }, [])
 
-    async function playNotificationSound() {
+  const playNotificationSound = useCallback(async () => {
       await ensureAudioReady()
 
       if (!audioElementRef.current) {
@@ -201,9 +207,9 @@ export default function AdminGlobalNotifier({
 
         await playFallbackNotificationSound()
       }
-    }
+  }, [createAudioElement, ensureAudioReady, playFallbackNotificationSound])
 
-    async function refreshNotifications() {
+  const refreshNotifications = useCallback(async () => {
       const result = await apiFetch<AdminOverviewData>(
         '/api/admin/overview',
         {
@@ -213,7 +219,7 @@ export default function AdminGlobalNotifier({
         'Could not load admin overview data.'
       )
 
-      if (cancelled) {
+      if (!mountedRef.current) {
         return
       }
 
@@ -228,7 +234,7 @@ export default function AdminGlobalNotifier({
 
       const nextData = result.data
 
-      if (cancelled) {
+      if (!mountedRef.current) {
         return
       }
 
@@ -269,8 +275,9 @@ export default function AdminGlobalNotifier({
       persistSeenNoticeIds(persistedNoticeIds)
       setNotices((current) => [...nextNotices, ...current].slice(0, 4))
       void playNotificationSound()
-    }
+  }, [playNotificationSound, router])
 
+  useEffect(() => {
     void refreshNotifications()
 
     const onVisibilityChange = () => {
@@ -279,20 +286,29 @@ export default function AdminGlobalNotifier({
       }
     }
 
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void refreshNotifications()
-      }
-    }, intervalMs)
-
     document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
-      cancelled = true
-      window.clearInterval(interval)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [createAudioElement, ensureAudioReady, intervalMs, router])
+  }, [refreshNotifications])
+
+  const handleAdminLiveEvent = useCallback((event: LiveEvent) => {
+    if (event.type === 'admin.auth.invalid') {
+      router.replace('/admin/login?error=unauthorized')
+      return
+    }
+
+    if (event.type === 'admin.overview.changed') {
+      void refreshNotifications()
+    }
+  }, [refreshNotifications, router])
+
+  useLiveSocket({
+    ticketPath: '/api/live/admin-ticket',
+    onEvent: handleAdminLiveEvent,
+    onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
+  })
 
   function dismissNotice(id: string) {
     setNotices((current) => current.filter((notice) => notice.id !== id))

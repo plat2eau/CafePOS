@@ -1,61 +1,28 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { apiFetch } from '@/lib/api-client'
+import type { LiveEvent } from '@cafepos/backend-contract'
+import { useLiveSocket } from '@/lib/live-client'
 
 type AdminSessionHeartbeatProps = {
   intervalMs?: number
 }
 
-export default function AdminSessionHeartbeat({
-  intervalMs = 5 * 60 * 1000
-}: AdminSessionHeartbeatProps) {
+export default function AdminSessionHeartbeat({}: AdminSessionHeartbeatProps) {
   const router = useRouter()
 
-  useEffect(() => {
-    let cancelled = false
-
-    async function checkSession() {
-      const result = await apiFetch<{ authenticated: boolean }>(
-        '/api/admin/session',
-        {
-          method: 'GET',
-          cache: 'no-store'
-        },
-        'Could not verify the admin session.'
-      )
-
-      if (cancelled) {
-        return
-      }
-
-      if (!result.ok && result.status === 401) {
-        router.replace('/admin/login?error=unauthorized')
-        router.refresh()
-      }
+  const handleAdminLiveEvent = useCallback((event: LiveEvent) => {
+    if (event.type === 'admin.auth.invalid') {
+      router.replace('/admin/login?error=unauthorized')
     }
+  }, [router])
 
-    void checkSession()
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void checkSession()
-      }
-    }
-
-    const interval = window.setInterval(() => {
-      void checkSession()
-    }, intervalMs)
-
-    document.addEventListener('visibilitychange', onVisibilityChange)
-
-    return () => {
-      cancelled = true
-      window.clearInterval(interval)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
-  }, [intervalMs, router])
+  useLiveSocket({
+    ticketPath: '/api/live/admin-ticket',
+    onEvent: handleAdminLiveEvent,
+    onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
+  })
 
   return null
 }

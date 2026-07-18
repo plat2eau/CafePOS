@@ -7,6 +7,7 @@ import {
 import type { FastifyInstance } from 'fastify'
 
 import type { Database } from '../../infra/postgres/pool.js'
+import type { LiveHub } from '../../live/hub.js'
 import {
   createOrRefreshTableSession,
   createTableServiceRequest,
@@ -17,6 +18,7 @@ import {
 
 type LiveOrderingRoutesOptions = {
   database: Database
+  liveHub: LiveHub
 }
 
 function badRequest(requestId: string, message: string) {
@@ -61,7 +63,17 @@ export async function registerLiveOrderingRoutes(
       return reply.status(400).send(badRequest(request.id, 'Invalid table session payload.'))
     }
 
-    return createOrRefreshTableSession(options.database.pool, tableId, parsed.data)
+    const result = await createOrRefreshTableSession(options.database.pool, tableId, parsed.data)
+
+    if (result.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('table_session_changed')
+      options.liveHub.broadcastTableSessionChanged({
+        tableId,
+        sessionId: result.sessionId
+      })
+    }
+
+    return result
   })
 
   app.post('/tables/:tableId/sessions/restore', async (request, reply) => {
@@ -92,7 +104,17 @@ export async function registerLiveOrderingRoutes(
       return reply.status(400).send(badRequest(request.id, 'Invalid service request payload.'))
     }
 
-    return createTableServiceRequest(options.database.pool, tableId, parsed.data)
+    const result = await createTableServiceRequest(options.database.pool, tableId, parsed.data)
+
+    if (result.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('service_request_created')
+      options.liveHub.broadcastTableSessionChanged({
+        tableId,
+        sessionId: parsed.data.currentSessionId ?? null
+      })
+    }
+
+    return result
   })
 
   app.post('/orders/table', async (request, reply) => {
@@ -102,6 +124,16 @@ export async function registerLiveOrderingRoutes(
       return reply.status(400).send(badRequest(request.id, 'Invalid table order payload.'))
     }
 
-    return placeTableOrder(options.database.pool, parsed.data)
+    const result = await placeTableOrder(options.database.pool, parsed.data)
+
+    if (result.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('table_order_placed')
+      options.liveHub.broadcastTableOrdersChanged({
+        tableId: parsed.data.tableId,
+        sessionId: parsed.data.currentSessionId ?? null
+      })
+    }
+
+    return result
   })
 }

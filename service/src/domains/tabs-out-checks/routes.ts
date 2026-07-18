@@ -6,6 +6,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { Database } from '../../infra/postgres/pool.js'
+import type { LiveHub } from '../../live/hub.js'
 import { verifyAdminAccessToken } from '../auth/repository.js'
 import {
   addTabPayment,
@@ -20,6 +21,7 @@ import {
 
 type TabsOutChecksRoutesOptions = {
   database: Database
+  liveHub: LiveHub
 }
 
 async function requireAdmin(
@@ -96,7 +98,13 @@ export async function registerTabsOutChecksRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid tab account payload.')
 
-    return sendMutation(reply, await createTab(options.database.pool, parsed.data))
+    const result = sendMutation(reply, await createTab(options.database.pool, parsed.data))
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('tab_created')
+    }
+
+    return result
   })
 
   app.get('/admin/tabs/:tabId', async (request, reply) => {
@@ -124,13 +132,19 @@ export async function registerTabsOutChecksRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid tab payment payload.')
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await addTabPayment(options.database.pool, {
         tabId: params.tabId,
         amountCents: parsed.data.amountCents
       })
     )
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('tab_payment_added')
+    }
+
+    return result
   })
 
   app.post('/admin/tables/:tableId/session/:sessionId/transfer-to-tab', async (request, reply) => {
@@ -140,7 +154,7 @@ export async function registerTabsOutChecksRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid tab transfer payload.')
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await transferTableSessionToTab(options.database.pool, {
         tableId: params.tableId,
@@ -148,6 +162,16 @@ export async function registerTabsOutChecksRoutes(
         tabAccountId: parsed.data.tabAccountId
       })
     )
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('table_session_transferred_to_tab')
+      options.liveHub.broadcastTableSessionChanged({
+        tableId: params.tableId,
+        sessionId: params.sessionId
+      })
+    }
+
+    return result
   })
 
   app.get('/admin/out-checks/:outCheckId/receipt', async (request, reply) => {
@@ -159,7 +183,13 @@ export async function registerTabsOutChecksRoutes(
   app.post('/admin/out-checks/:outCheckId/close', async (request, reply) => {
     if (!(await requireAdmin(request, reply, options.database))) return
     const params = request.params as { outCheckId: string }
-    return sendMutation(reply, await closeOutCheck(options.database.pool, params))
+    const result = sendMutation(reply, await closeOutCheck(options.database.pool, params))
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('out_check_closed')
+    }
+
+    return result
   })
 
   app.post('/admin/out-checks/:outCheckId/transfer-to-tab', async (request, reply) => {
@@ -169,12 +199,18 @@ export async function registerTabsOutChecksRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid tab transfer payload.')
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await transferOutCheckToTab(options.database.pool, {
         outCheckId: params.outCheckId,
         tabAccountId: parsed.data.tabAccountId
       })
     )
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('out_check_transferred_to_tab')
+    }
+
+    return result
   })
 }

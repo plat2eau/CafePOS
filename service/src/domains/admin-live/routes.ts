@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { Database } from '../../infra/postgres/pool.js'
+import type { LiveHub } from '../../live/hub.js'
 import { verifyAdminAccessToken } from '../auth/repository.js'
 import {
   clearTableSession,
@@ -12,6 +13,7 @@ import {
 
 type AdminLiveRoutesOptions = {
   database: Database
+  liveHub: LiveHub
 }
 
 async function requireAdmin(
@@ -74,7 +76,20 @@ export async function registerAdminLiveRoutes(
 
   app.post('/admin/orders', async (request, reply) => {
     if (!(await requireAdmin(request, reply, options.database))) return
-    return sendMutation(reply, await createAdminOrder(options.database.pool, request.body))
+    const result = sendMutation(reply, await createAdminOrder(options.database.pool, request.body))
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('admin_order_created')
+
+      if (typeof result.revalidateTableId === 'string') {
+        options.liveHub.broadcastTableOrdersChanged({
+          tableId: result.revalidateTableId,
+          sessionId: null
+        })
+      }
+    }
+
+    return result
   })
 
   app.patch('/admin/tables/:tableId/orders/:orderId', async (request, reply) => {
@@ -93,7 +108,7 @@ export async function registerAdminLiveRoutes(
       })
     }
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await updateOrderStatus(options.database.pool, {
         tableId: params.tableId,
@@ -101,6 +116,16 @@ export async function registerAdminLiveRoutes(
         nextStatus: status
       })
     )
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('order_status_updated')
+      options.liveHub.broadcastTableOrdersChanged({
+        tableId: params.tableId,
+        sessionId: null
+      })
+    }
+
+    return result
   })
 
   app.patch('/admin/orders/:orderId/items/:itemId', async (request, reply) => {
@@ -118,7 +143,7 @@ export async function registerAdminLiveRoutes(
       })
     }
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await updateOrderItem(options.database.pool, {
         orderId: params.orderId,
@@ -126,6 +151,19 @@ export async function registerAdminLiveRoutes(
         action: body.action
       })
     )
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('order_item_updated')
+
+      if (typeof result.tableId === 'string') {
+        options.liveHub.broadcastTableOrdersChanged({
+          tableId: result.tableId,
+          sessionId: null
+        })
+      }
+    }
+
+    return result
   })
 
   app.delete('/admin/tables/:tableId/session', async (request, reply) => {
@@ -143,12 +181,22 @@ export async function registerAdminLiveRoutes(
       })
     }
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await clearTableSession(options.database.pool, {
         tableId: params.tableId,
         sessionId: body.sessionId
       })
     )
+
+    if (result?.ok) {
+      options.liveHub.broadcastAdminOverviewChanged('table_session_cleared')
+      options.liveHub.broadcastTableSessionChanged({
+        tableId: params.tableId,
+        sessionId: body.sessionId
+      })
+    }
+
+    return result
   })
 }

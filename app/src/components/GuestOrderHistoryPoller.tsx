@@ -1,50 +1,33 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import type { LiveEvent } from '@cafepos/backend-contract'
+import { useLiveSocket } from '@/lib/live-client'
 
 type GuestOrderHistoryPollerProps = {
   active?: boolean
   intervalMs?: number
+  tableId: string
 }
 
 export default function GuestOrderHistoryPoller({
   active = true,
-  intervalMs = 5000
+  tableId
 }: GuestOrderHistoryPollerProps) {
   const router = useRouter()
 
-  useEffect(() => {
-    if (!active) {
-      return
-    }
-
-    let cancelled = false
-
-    function refreshOrders() {
-      if (cancelled || document.visibilityState !== 'visible') {
-        return
-      }
-
+  const handleTableLiveEvent = useCallback((event: LiveEvent) => {
+    if (event.type === 'table.orders.changed' || event.type === 'table.session.changed') {
       router.refresh()
     }
+  }, [router])
 
-    const interval = window.setInterval(refreshOrders, intervalMs)
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        refreshOrders()
-      }
-    }
-
-    document.addEventListener('visibilitychange', onVisibilityChange)
-
-    return () => {
-      cancelled = true
-      window.clearInterval(interval)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
-  }, [active, intervalMs, router])
+  useLiveSocket({
+    active,
+    ticketPath: `/api/live/tables/${encodeURIComponent(tableId)}/ticket`,
+    onEvent: handleTableLiveEvent
+  })
 
   return null
 }
