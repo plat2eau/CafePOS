@@ -31,6 +31,7 @@ type UseLiveSocketOptions = {
   ticketPath: string
 }
 
+const adminLiveEventName = 'cafepos:admin-live-event'
 const reconnectDelaysMs = [500, 1000, 2000, 5000, 10000]
 const liveConnections = new Map<string, LiveConnection>()
 
@@ -40,6 +41,34 @@ export function getAdminLiveTicketPath() {
 
 export function getTableLiveTicketPath(tableId: string) {
   return `/api/live/tables/${encodeURIComponent(tableId)}/ticket`
+}
+
+export function dispatchAdminLiveEvent(event: LiveEvent) {
+  window.dispatchEvent(
+    new CustomEvent<LiveEvent>(adminLiveEventName, {
+      detail: event
+    })
+  )
+}
+
+export function useAdminLiveEvent(onEvent: (event: LiveEvent) => void) {
+  const onEventRef = useRef(onEvent)
+
+  useEffect(() => {
+    onEventRef.current = onEvent
+  }, [onEvent])
+
+  useEffect(() => {
+    function handleEvent(event: Event) {
+      onEventRef.current((event as CustomEvent<LiveEvent>).detail)
+    }
+
+    window.addEventListener(adminLiveEventName, handleEvent)
+
+    return () => {
+      window.removeEventListener(adminLiveEventName, handleEvent)
+    }
+  }, [])
 }
 
 function getConnection(ticketPath: string) {
@@ -242,4 +271,3 @@ export function useLiveSocket({
     }
   }, [active, ticketPath])
 }
-

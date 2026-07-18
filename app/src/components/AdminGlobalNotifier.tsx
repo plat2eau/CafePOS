@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
 import { fetchAdminOverviewData } from '@/lib/admin-api-client'
-import { getAdminLiveTicketPath, useLiveSocket } from '@/lib/live-client'
+import { useAdminLiveEvent } from '@/lib/live-client'
 import type { AdminOrder, AdminServiceRequest } from '@/lib/admin-data'
 
 type AdminGlobalNotifierProps = {
@@ -291,11 +291,7 @@ export default function AdminGlobalNotifier({}: AdminGlobalNotifierProps) {
     }
   }, [refreshNotifications, router])
 
-  useLiveSocket({
-    ticketPath: getAdminLiveTicketPath(),
-    onEvent: handleAdminLiveEvent,
-    onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
-  })
+  useAdminLiveEvent(handleAdminLiveEvent)
 
   function dismissNotice(id: string) {
     setNotices((current) => current.filter((notice) => notice.id !== id))

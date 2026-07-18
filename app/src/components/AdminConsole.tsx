@@ -31,7 +31,7 @@ import { buildKotPayloadForOrders } from '@/lib/kot-print'
 import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
 import { apiFetch } from '@/lib/api-client'
 import { fetchAdminOverviewData, fetchAdminTabsData } from '@/lib/admin-api-client'
-import { getAdminLiveTicketPath, useLiveSocket } from '@/lib/live-client'
+import { useAdminLiveEvent } from '@/lib/live-client'
 import type {
   AdminMenuCategory,
   AdminMenuItem,
@@ -225,11 +225,7 @@ export default function AdminConsole({
     }
   }
 
-  useLiveSocket({
-    ticketPath: getAdminLiveTicketPath(),
-    onEvent: handleAdminLiveEvent,
-    onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
-  })
+  useAdminLiveEvent(handleAdminLiveEvent)
 
   useEffect(() => {
     if (!isCreateMenuOpen) {

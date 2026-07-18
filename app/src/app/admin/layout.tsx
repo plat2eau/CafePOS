@@ -1,4 +1,5 @@
 import AdminGlobalNotifier from '@/components/AdminGlobalNotifier'
+import AdminLiveConnection from '@/components/AdminLiveConnection'
 import AdminTopNavigator from '@/components/AdminTopNavigator'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 
@@ -9,6 +10,7 @@ export default async function AdminLayout({
 
   return (
     <>
+      <AdminLiveConnection />
       <AdminGlobalNotifier />
       <AdminTopNavigator
         auth={
