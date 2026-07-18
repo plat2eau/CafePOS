@@ -7,6 +7,7 @@ import {
   clearTableSession,
   createAdminOrder,
   getAdminOverview,
+  invalidateAdminOverviewCache,
   updateOrderItem,
   updateOrderStatus
 } from './repository.js'
@@ -36,14 +37,32 @@ export async function registerAdminLiveRoutes(
 ): Promise<void> {
   const requireAdmin = createRequireAdmin(options.database)
 
-  app.get('/admin/overview', { preHandler: requireAdmin }, async () => {
-    return getAdminOverview(options.database.pool)
+  app.get('/admin/overview', { preHandler: requireAdmin }, async (request) => {
+    return getAdminOverview(options.database.pool, request.id)
   })
 
   app.post('/admin/orders', { preHandler: requireAdmin }, async (request, reply) => {
-    const result = sendMutation(reply, await createAdminOrder(options.database.pool, request.body))
+    const startedAt = performance.now()
+    const result = sendMutation(
+      reply,
+      await createAdminOrder(options.database.pool, request.body, request.id)
+    )
+
+    request.log.debug(
+      {
+        elapsedMs: Math.round(performance.now() - startedAt),
+        ok: Boolean(result?.ok),
+        requestId: request.id,
+        route: '/admin/orders',
+        stage: 'repository'
+      },
+      'admin mutation timing'
+    )
 
     if (result?.ok) {
+      const broadcastStartedAt = performance.now()
+
+      invalidateAdminOverviewCache()
       options.liveHub.broadcastAdminOverviewChanged('admin_order_created')
 
       if (typeof result.revalidateTableId === 'string') {
@@ -52,6 +71,16 @@ export async function registerAdminLiveRoutes(
           sessionId: null
         })
       }
+
+      request.log.debug(
+        {
+          elapsedMs: Math.round(performance.now() - broadcastStartedAt),
+          requestId: request.id,
+          route: '/admin/orders',
+          stage: 'broadcast'
+        },
+        'admin mutation timing'
+      )
     }
 
     return result
@@ -82,6 +111,7 @@ export async function registerAdminLiveRoutes(
     )
 
     if (result?.ok) {
+      invalidateAdminOverviewCache()
       options.liveHub.broadcastAdminOverviewChanged('order_status_updated')
       options.liveHub.broadcastTableOrdersChanged({
         tableId: params.tableId,
@@ -112,10 +142,11 @@ export async function registerAdminLiveRoutes(
         orderId: params.orderId,
         itemId: params.itemId,
         action: body.action
-      })
+      }, request.id)
     )
 
     if (result?.ok) {
+      invalidateAdminOverviewCache()
       options.liveHub.broadcastAdminOverviewChanged('order_item_updated')
 
       if (typeof result.tableId === 'string') {
@@ -143,20 +174,45 @@ export async function registerAdminLiveRoutes(
       })
     }
 
+    const startedAt = performance.now()
     const result = sendMutation(
       reply,
       await clearTableSession(options.database.pool, {
         tableId: params.tableId,
         sessionId: body.sessionId
-      })
+      }, request.id)
+    )
+
+    request.log.debug(
+      {
+        elapsedMs: Math.round(performance.now() - startedAt),
+        ok: Boolean(result?.ok),
+        requestId: request.id,
+        route: '/admin/tables/:tableId/session',
+        stage: 'repository'
+      },
+      'admin mutation timing'
     )
 
     if (result?.ok) {
+      const broadcastStartedAt = performance.now()
+
+      invalidateAdminOverviewCache()
       options.liveHub.broadcastAdminOverviewChanged('table_session_cleared')
       options.liveHub.broadcastTableSessionChanged({
         tableId: params.tableId,
         sessionId: body.sessionId
       })
+
+      request.log.debug(
+        {
+          elapsedMs: Math.round(performance.now() - broadcastStartedAt),
+          requestId: request.id,
+          route: '/admin/tables/:tableId/session',
+          stage: 'broadcast'
+        },
+        'admin mutation timing'
+      )
     }
 
     return result

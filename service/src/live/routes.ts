@@ -21,7 +21,7 @@ async function canAccessTableLive(
   const [scheme, token] = authorization.split(' ')
 
   if (scheme === 'Bearer' && token) {
-    const admin = await verifyAdminAccessToken(database.pool, token)
+    const admin = await verifyAdminAccessToken(database.pool, token, request.id)
     if (admin) return true
   }
 

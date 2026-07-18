@@ -11,12 +11,6 @@ import type {
 } from '@cafepos/backend-contract'
 import type pg from 'pg'
 
-type TableRow = {
-  id: string
-  is_active: boolean
-  label?: string
-}
-
 type ActiveSessionRow = {
   id: string
   guest_name: string
@@ -33,6 +27,13 @@ type MenuItemRow = {
   half_price_cents: number | null
   full_price_cents: number | null
   is_available: boolean
+}
+
+type TableSessionLookupRow = {
+  id: string
+  is_active: boolean
+  session_id: string | null
+  session_pin: string | null
 }
 
 function generateSessionPin(): string {
@@ -53,16 +54,44 @@ function getValidatedOrderIdentity(name: string, phone: string | null): TableOrd
   }
 }
 
+function logDbTiming(_traceId: string | undefined, _label: string, _startedAt: number) {
+  return undefined
+}
+
+async function timedQuery<T>(
+  traceId: string | undefined,
+  label: string,
+  query: Promise<T>
+): Promise<T> {
+  return query.finally(() => logDbTiming(traceId, label, performance.now()))
+}
+
 export async function createOrRefreshTableSession(
   pool: pg.Pool,
   tableId: string,
-  input: CreateOrRefreshTableSessionRequest
+  input: CreateOrRefreshTableSessionRequest,
+  traceId?: string
 ): Promise<CreateOrRefreshTableSessionResponse> {
-  const tableResult = await pool.query<TableRow>(
-    'select id, is_active from public.tables where id = $1 limit 1',
-    [tableId]
+  const lookupResult = await timedQuery(
+    traceId,
+    'createOrRefreshTableSession select table with active session',
+    pool.query<TableSessionLookupRow>(
+      `
+        select
+          tables.id,
+          tables.is_active,
+          table_sessions.id as session_id,
+          table_sessions.session_pin
+        from public.tables
+        left join public.table_sessions on table_sessions.table_id = tables.id
+          and table_sessions.status = 'active'
+        where tables.id = $1
+        limit 1
+      `,
+      [tableId]
+    )
   )
-  const table = tableResult.rows[0]
+  const table = lookupResult.rows[0]
 
   if (!table) {
     return {
@@ -78,17 +107,12 @@ export async function createOrRefreshTableSession(
     }
   }
 
-  const sessionResult = await pool.query<Pick<ActiveSessionRow, 'id' | 'session_pin'>>(
-    `
-      select id, session_pin
-      from public.table_sessions
-      where table_id = $1
-        and status = 'active'
-      limit 1
-    `,
-    [tableId]
-  )
-  const existingSession = sessionResult.rows[0]
+  const existingSession = table.session_id
+    ? {
+        id: table.session_id,
+        session_pin: table.session_pin
+      }
+    : null
   const isCurrentGuestSession = existingSession?.id === input.currentSessionId
 
   if (existingSession && !isCurrentGuestSession) {
@@ -109,25 +133,33 @@ export async function createOrRefreshTableSession(
 
   if (existingSession) {
     const updateResult = isCurrentGuestSession
-      ? await pool.query<{ id: string }>(
-          `
-            update public.table_sessions
-            set guest_name = $1,
-                guest_phone = $2,
-                last_active_at = now()
-            where id = $3
-            returning id
-          `,
-          [input.orderIdentity.name, input.orderIdentity.phone, existingSession.id]
+      ? await timedQuery(
+          traceId,
+          'createOrRefreshTableSession update current session',
+          pool.query<{ id: string }>(
+            `
+              update public.table_sessions
+              set guest_name = $1,
+                  guest_phone = $2,
+                  last_active_at = now()
+              where id = $3
+              returning id
+            `,
+            [input.orderIdentity.name, input.orderIdentity.phone, existingSession.id]
+          )
         )
-      : await pool.query<{ id: string }>(
-          `
-            update public.table_sessions
-            set last_active_at = now()
-            where id = $1
-            returning id
-          `,
-          [existingSession.id]
+      : await timedQuery(
+          traceId,
+          'createOrRefreshTableSession touch verified session',
+          pool.query<{ id: string }>(
+            `
+              update public.table_sessions
+              set last_active_at = now()
+              where id = $1
+              returning id
+            `,
+            [existingSession.id]
+          )
         )
 
     return {
@@ -137,19 +169,23 @@ export async function createOrRefreshTableSession(
     }
   }
 
-  const insertResult = await pool.query<{ id: string }>(
-    `
-      insert into public.table_sessions (
-        table_id,
-        guest_name,
-        guest_phone,
-        session_pin,
-        last_active_at
-      )
-      values ($1, $2, $3, $4, now())
-      returning id
-    `,
-    [tableId, input.orderIdentity.name, input.orderIdentity.phone, generateSessionPin()]
+  const insertResult = await timedQuery(
+    traceId,
+    'createOrRefreshTableSession insert session',
+    pool.query<{ id: string }>(
+      `
+        insert into public.table_sessions (
+          table_id,
+          guest_name,
+          guest_phone,
+          session_pin,
+          last_active_at
+        )
+        values ($1, $2, $3, $4, now())
+        returning id
+      `,
+      [tableId, input.orderIdentity.name, input.orderIdentity.phone, generateSessionPin()]
+    )
   )
 
   return {
@@ -201,7 +237,8 @@ export async function restoreTableSession(
 export async function createTableServiceRequest(
   pool: pg.Pool,
   tableId: string,
-  input: CreateTableServiceRequest
+  input: CreateTableServiceRequest,
+  traceId?: string
 ): Promise<CreateTableServiceRequestResponse> {
   if (!input.currentSessionId) {
     return {
@@ -210,42 +247,51 @@ export async function createTableServiceRequest(
     }
   }
 
-  const sessionResult = await pool.query<{ id: string }>(
-    `
-      select id
-      from public.table_sessions
-      where id = $1
-        and table_id = $2
-        and status = 'active'
-      limit 1
-    `,
-    [input.currentSessionId, tableId]
+  const result = await timedQuery(
+    traceId,
+    'createTableServiceRequest insert request and touch session',
+    pool.query<{ request_id: string | null; session_id: string | null }>(
+      `
+        with active_session as (
+          select id
+          from public.table_sessions
+          where id = $1
+            and table_id = $2
+            and status = 'active'
+          limit 1
+        ),
+        inserted_request as (
+          insert into public.service_requests (
+            session_id,
+            table_id,
+            request_type,
+            note
+          )
+          select id, $2, $3, $4
+          from active_session
+          returning id
+        ),
+        touched_session as (
+          update public.table_sessions
+          set last_active_at = now()
+          where id in (select id from active_session)
+          returning id
+        )
+        select
+          (select id from active_session limit 1) as session_id,
+          (select id from inserted_request limit 1) as request_id
+      `,
+      [input.currentSessionId, tableId, input.requestType, input.note || null]
+    )
   )
-  const session = sessionResult.rows[0]
+  const row = result.rows[0]
 
-  if (!session) {
+  if (!row?.session_id || !row.request_id) {
     return {
       ok: false,
       message: 'Your session is no longer active. Please refresh and try again.'
     }
   }
-
-  await pool.query(
-    `
-      insert into public.service_requests (
-        session_id,
-        table_id,
-        request_type,
-        note
-      )
-      values ($1, $2, $3, $4)
-    `,
-    [session.id, tableId, input.requestType, input.note || null]
-  )
-
-  await pool.query('update public.table_sessions set last_active_at = now() where id = $1', [
-    session.id
-  ])
 
   return {
     ok: true
@@ -254,7 +300,8 @@ export async function createTableServiceRequest(
 
 export async function placeTableOrder(
   pool: pg.Pool,
-  input: PlaceTableOrderRequest
+  input: PlaceTableOrderRequest,
+  traceId?: string
 ): Promise<PlaceTableOrderResponse> {
   if (!input.currentSessionId) {
     return {
@@ -263,30 +310,51 @@ export async function placeTableOrder(
     }
   }
 
-  const client = await pool.connect()
+  if (input.requestedItems.length === 0) {
+    return {
+      ok: false,
+      message: 'Add at least one valid item to place an order.'
+    }
+  }
 
   try {
-    await client.query('begin')
-
-    const sessionResult = await client.query<{
-      id: string
-      guest_name: string
-      guest_phone: string | null
-    }>(
-      `
-        select id, guest_name, guest_phone
-        from public.table_sessions
-        where id = $1
-          and table_id = $2
-          and status = 'active'
-        limit 1
-      `,
-      [input.currentSessionId, input.tableId]
-    )
+    const uniqueItemIds = Array.from(new Set(input.requestedItems.map((item) => item.itemId)))
+    const [sessionResult, menuResult] = await Promise.all([
+      timedQuery(
+        traceId,
+        'placeTableOrder select active session',
+        pool.query<{
+          id: string
+          guest_name: string
+          guest_phone: string | null
+        }>(
+          `
+            select id, guest_name, guest_phone
+            from public.table_sessions
+            where id = $1
+              and table_id = $2
+              and status = 'active'
+            limit 1
+          `,
+          [input.currentSessionId, input.tableId]
+        )
+      ),
+      timedQuery(
+        traceId,
+        'placeTableOrder select menu_items',
+        pool.query<MenuItemRow>(
+          `
+            select id, name, price_cents, half_price_cents, full_price_cents, is_available
+            from public.menu_items
+            where id = any($1::text[])
+          `,
+          [uniqueItemIds]
+        )
+      )
+    ])
     const session = sessionResult.rows[0]
 
     if (!session) {
-      await client.query('rollback')
       return {
         ok: false,
         message: 'Your session is no longer active. Please refresh your session and try again.'
@@ -297,22 +365,12 @@ export async function placeTableOrder(
       input.storedIdentity ?? getValidatedOrderIdentity(session.guest_name, session.guest_phone)
 
     if (!orderIdentity) {
-      await client.query('rollback')
       return {
         ok: false,
         message: 'Your order identity is missing. Reopen the table and try again.'
       }
     }
 
-    const uniqueItemIds = Array.from(new Set(input.requestedItems.map((item) => item.itemId)))
-    const menuResult = await client.query<MenuItemRow>(
-      `
-        select id, name, price_cents, half_price_cents, full_price_cents, is_available
-        from public.menu_items
-        where id = any($1::text[])
-      `,
-      [uniqueItemIds]
-    )
     const menuItemMap = new Map(menuResult.rows.map((item) => [item.id, item]))
     let totalCents = 0
     const normalizedItems = input.requestedItems.map((requestedItem) => {
@@ -361,67 +419,102 @@ export async function placeTableOrder(
     })
 
     if (normalizedItems.length === 0) {
-      await client.query('rollback')
       return {
         ok: false,
         message: 'Add at least one valid item to place an order.'
       }
     }
 
-    const orderResult = await client.query<{ id: string }>(
-      `
-        insert into public.orders (
-          session_id,
-          table_id,
-          ordered_by_name,
-          ordered_by_phone,
-          note,
-          total_cents
-        )
-        values ($1, $2, $3, $4, $5, $6)
-        returning id
-      `,
-      [
-        session.id,
-        input.tableId,
-        orderIdentity.name,
-        orderIdentity.phone,
-        input.note || null,
-        totalCents
-      ]
-    )
-    const orderId = orderResult.rows[0].id
-
-    for (const item of normalizedItems) {
-      await client.query(
+    const orderResult = await timedQuery(
+      traceId,
+      'placeTableOrder insert order with items and touch session',
+      pool.query<{ id: string }>(
         `
-          insert into public.order_items (
-            order_id,
-            menu_item_id,
-            portion,
-            item_name,
-            unit_price_cents,
-            quantity,
-            line_total_cents
+          with active_session as (
+            select id
+            from public.table_sessions
+            where id = $1
+              and table_id = $2
+              and status = 'active'
+            limit 1
+          ),
+          created_order as (
+            insert into public.orders (
+              session_id,
+              table_id,
+              ordered_by_name,
+              ordered_by_phone,
+              note,
+              total_cents
+            )
+            select id, $2, $3, $4, $5, $6
+            from active_session
+            returning id
+          ),
+          inserted_items as (
+            insert into public.order_items (
+              order_id,
+              menu_item_id,
+              portion,
+              item_name,
+              unit_price_cents,
+              quantity,
+              line_total_cents
+            )
+            select
+              created_order.id,
+              items.menu_item_id,
+              items.portion,
+              items.item_name,
+              items.unit_price_cents,
+              items.quantity,
+              items.line_total_cents
+            from created_order
+            cross join jsonb_to_recordset($7::jsonb) as items(
+              menu_item_id text,
+              portion text,
+              item_name text,
+              unit_price_cents integer,
+              quantity integer,
+              line_total_cents integer
+            )
+            returning order_id
+          ),
+          touched_session as (
+            update public.table_sessions
+            set last_active_at = now()
+            where id in (select id from active_session)
+            returning id
           )
-          values ($1, $2, $3, $4, $5, $6, $7)
+          select id from created_order
         `,
         [
-          orderId,
-          item.menuItemId,
-          item.portion,
-          item.itemName,
-          item.unitPriceCents,
-          item.quantity,
-          item.lineTotalCents
+          session.id,
+          input.tableId,
+          orderIdentity.name,
+          orderIdentity.phone,
+          input.note || null,
+          totalCents,
+          JSON.stringify(
+            normalizedItems.map((item) => ({
+              menu_item_id: item.menuItemId,
+              portion: item.portion,
+              item_name: item.itemName,
+              unit_price_cents: item.unitPriceCents,
+              quantity: item.quantity,
+              line_total_cents: item.lineTotalCents
+            }))
+          )
         ]
       )
+    )
+    if (!orderResult.rows[0]) {
+      return {
+        ok: false,
+        message: 'Your session is no longer active. Please refresh your session and try again.'
+      }
     }
-
-    await client.query('update public.table_sessions set last_active_at = now() where id = $1', [
-      session.id
-    ])
-    await client.query('commit')
+    const orderId = orderResult.rows[0].id
 
     return {
       ok: true,
@@ -429,13 +522,10 @@ export async function placeTableOrder(
       orderIdentity
     }
   } catch {
-    await client.query('rollback')
     return {
       ok: false,
       message: 'One or more selected items are unavailable.'
     }
-  } finally {
-    client.release()
   }
 }
 

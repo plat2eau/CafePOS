@@ -40,6 +40,18 @@ function mutationError(message: string, status: number, code: string): MutationR
   }
 }
 
+function logDbTiming(_traceId: string | undefined, _label: string, _startedAt: number) {
+  return undefined
+}
+
+async function timedQuery<T>(
+  traceId: string | undefined,
+  label: string,
+  query: Promise<T>
+): Promise<T> {
+  return query.finally(() => logDbTiming(traceId, label, performance.now()))
+}
+
 function toIso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : value
 }
@@ -373,294 +385,299 @@ export async function getOutCheckReceipt(
 
 export async function closeOutCheck(
   pool: pg.Pool,
-  input: { outCheckId: string }
+  input: { outCheckId: string },
+  traceId?: string
 ): Promise<MutationResult> {
-  const client = await pool.connect()
-
-  try {
-    await client.query('begin')
-    const outCheck = await client.query(
+  const result = await timedQuery(
+    traceId,
+    'closeOutCheck close cascade',
+    pool.query<{ closed_count: number; existing_status: string | null }>(
       `
-        select id
-        from public.out_checks
-        where id = $1
-          and status = 'open'
-        for update
+        with target as (
+          select id, status
+          from public.out_checks
+          where id = $1
+        ),
+        closed as (
+          update public.out_checks
+          set status = 'closed',
+              closed_at = now()
+          where id in (select id from target where status = 'open')
+          returning id
+        ),
+        archived_orders as (
+          update public.orders
+          set status = case when status = 'cancelled' then 'cancelled' else 'served' end,
+              archived_at = now(),
+              updated_at = now()
+          where out_check_id in (select id from closed)
+            and archived_at is null
+          returning id
+        )
+        select
+          (select count(*)::integer from closed) as closed_count,
+          (select status from target limit 1) as existing_status
       `,
       [input.outCheckId]
     )
+  )
+  const row = result.rows[0]
 
-    if (!outCheck.rows[0]) {
-      await client.query('rollback')
-      return mutationError(
-        'Could not close the out check. It may already be closed.',
-        400,
-        'out_check_close_failed'
-      )
-    }
-
-    await client.query(
-      `
-        update public.out_checks
-        set status = 'closed',
-            closed_at = now()
-        where id = $1
-      `,
-      [input.outCheckId]
+  if (!row?.existing_status || row.closed_count === 0) {
+    return mutationError(
+      'Could not close the out check. It may already be closed.',
+      400,
+      'out_check_close_failed'
     )
-    await client.query(
-      `
-        update public.orders
-        set status = case when status = 'cancelled' then 'cancelled' else 'served' end,
-            archived_at = now(),
-            updated_at = now()
-        where out_check_id = $1
-          and archived_at is null
-      `,
-      [input.outCheckId]
-    )
-    await client.query('commit')
-
-    return { ok: true }
-  } catch (error) {
-    await client.query('rollback')
-    throw error
-  } finally {
-    client.release()
   }
+
+  return { ok: true }
 }
 
 export async function transferTableSessionToTab(
   pool: pg.Pool,
-  input: { sessionId: string; tabAccountId: string; tableId: string }
+  input: { sessionId: string; tabAccountId: string; tableId: string },
+  traceId?: string
 ): Promise<MutationResult> {
-  const client = await pool.connect()
-
-  try {
-    await client.query('begin')
-    const duplicate = await client.query(
-      'select id from public.tab_charges where table_session_id = $1',
-      [input.sessionId]
-    )
-
-    if (duplicate.rows[0]) {
-      await client.query('commit')
-      return { ok: true }
-    }
-
-    const account = await client.query(
-      'select id from public.tab_accounts where id = $1 and is_active = true for update',
-      [input.tabAccountId]
-    )
-
-    if (!account.rows[0]) {
-      await client.query('rollback')
-      return mutationError('Tab account could not be found.', 404, 'tab_not_found')
-    }
-
-    const session = await client.query(
+  const result = await timedQuery(
+    traceId,
+    'transferTableSessionToTab transfer cascade',
+    pool.query<{
+      account_exists: boolean
+      amount_cents: number
+      duplicate_exists: boolean
+      inserted_charge: boolean
+      order_count: number
+      session_exists: boolean
+    }>(
       `
-        select id
-        from public.table_sessions
-        where id = $1
-          and table_id = $2
-          and status = 'active'
-        for update
-      `,
-      [input.sessionId, input.tableId]
-    )
-
-    if (!session.rows[0]) {
-      await client.query('rollback')
-      return mutationError(
-        'Table session could not be found or is already closed.',
-        400,
-        'table_session_tab_transfer_failed'
-      )
-    }
-
-    const charge = await client.query<{ amount_cents: number; order_count: number }>(
-      `
-        select
-          coalesce(sum(total_cents), 0)::integer as amount_cents,
-          count(*)::integer as order_count
-        from public.orders
-        where session_id = $1
-          and table_id = $2
-          and archived_at is null
-          and status <> 'cancelled'
-      `,
-      [input.sessionId, input.tableId]
-    )
-    const chargeRow = charge.rows[0]
-
-    if (chargeRow.amount_cents <= 0 || chargeRow.order_count <= 0) {
-      await client.query('rollback')
-      return mutationError(
-        'There is no positive tab balance to transfer.',
-        400,
-        'tab_transfer_empty'
-      )
-    }
-
-    await client.query(
-      `
-        insert into public.tab_charges (
-          tab_account_id, source_type, table_session_id, amount_cents, order_count
+        with duplicate_charge as (
+          select id
+          from public.tab_charges
+          where table_session_id = $1
+          limit 1
+        ),
+        active_account as (
+          select id
+          from public.tab_accounts
+          where id = $2
+            and is_active = true
+          for update
+        ),
+        active_session as (
+          select id
+          from public.table_sessions
+          where id = $1
+            and table_id = $3
+            and status = 'active'
+          for update
+        ),
+        charge_totals as (
+          select
+            coalesce(sum(total_cents), 0)::integer as amount_cents,
+            count(*)::integer as order_count
+          from public.orders
+          where session_id = $1
+            and table_id = $3
+            and archived_at is null
+            and status <> 'cancelled'
+        ),
+        inserted_charge as (
+          insert into public.tab_charges (
+            tab_account_id,
+            source_type,
+            table_session_id,
+            amount_cents,
+            order_count
+          )
+          select $2, 'table_session', $1, charge_totals.amount_cents, charge_totals.order_count
+          from charge_totals
+          where not exists (select 1 from duplicate_charge)
+            and exists (select 1 from active_account)
+            and exists (select 1 from active_session)
+            and charge_totals.amount_cents > 0
+            and charge_totals.order_count > 0
+          on conflict (table_session_id) where table_session_id is not null do nothing
+          returning id
+        ),
+        closed_session as (
+          update public.table_sessions
+          set status = 'closed',
+              closed_at = now(),
+              closed_reason = 'Transferred to tab'
+          where id = $1
+            and exists (select 1 from inserted_charge)
+          returning id
+        ),
+        archived_orders as (
+          update public.orders
+          set archived_at = now(),
+              updated_at = now()
+          where session_id = $1
+            and table_id = $3
+            and archived_at is null
+            and exists (select 1 from inserted_charge)
+          returning id
+        ),
+        resolved_requests as (
+          update public.service_requests
+          set status = 'resolved',
+              resolved_at = now()
+          where session_id = $1
+            and status = 'open'
+            and exists (select 1 from inserted_charge)
+          returning id
         )
-        values ($1, 'table_session', $2, $3, $4)
+        select
+          exists(select 1 from duplicate_charge) as duplicate_exists,
+          exists(select 1 from active_account) as account_exists,
+          exists(select 1 from active_session) as session_exists,
+          (select amount_cents from charge_totals) as amount_cents,
+          (select order_count from charge_totals) as order_count,
+          exists(select 1 from inserted_charge) as inserted_charge
       `,
-      [input.tabAccountId, input.sessionId, chargeRow.amount_cents, chargeRow.order_count]
+      [input.sessionId, input.tabAccountId, input.tableId]
     )
-    await client.query(
-      `
-        update public.table_sessions
-        set status = 'closed',
-            closed_at = now(),
-            closed_reason = 'Transferred to tab'
-        where id = $1
-      `,
-      [input.sessionId]
-    )
-    await client.query(
-      `
-        update public.orders
-        set archived_at = now(),
-            updated_at = now()
-        where session_id = $1
-          and table_id = $2
-          and archived_at is null
-      `,
-      [input.sessionId, input.tableId]
-    )
-    await client.query(
-      `
-        update public.service_requests
-        set status = 'resolved',
-            resolved_at = now()
-        where session_id = $1
-          and status = 'open'
-      `,
-      [input.sessionId]
-    )
-    await client.query('commit')
+  )
+  const row = result.rows[0]
 
+  if (row?.duplicate_exists) {
     return { ok: true }
-  } catch (error) {
-    await client.query('rollback')
-    throw error
-  } finally {
-    client.release()
   }
+
+  if (!row?.account_exists) {
+    return mutationError('Tab account could not be found.', 404, 'tab_not_found')
+  }
+
+  if (!row.session_exists) {
+    return mutationError(
+      'Table session could not be found or is already closed.',
+      400,
+      'table_session_tab_transfer_failed'
+    )
+  }
+
+  if (row.amount_cents <= 0 || row.order_count <= 0) {
+    return mutationError('There is no positive tab balance to transfer.', 400, 'tab_transfer_empty')
+  }
+
+  return { ok: true }
 }
 
 export async function transferOutCheckToTab(
   pool: pg.Pool,
-  input: { outCheckId: string; tabAccountId: string }
+  input: { outCheckId: string; tabAccountId: string },
+  traceId?: string
 ): Promise<MutationResult> {
-  const client = await pool.connect()
-
-  try {
-    await client.query('begin')
-    const duplicate = await client.query(
-      'select id from public.tab_charges where out_check_id = $1',
-      [input.outCheckId]
-    )
-
-    if (duplicate.rows[0]) {
-      await client.query('commit')
-      return { ok: true }
-    }
-
-    const account = await client.query(
-      'select id from public.tab_accounts where id = $1 and is_active = true for update',
-      [input.tabAccountId]
-    )
-
-    if (!account.rows[0]) {
-      await client.query('rollback')
-      return mutationError('Tab account could not be found.', 404, 'tab_not_found')
-    }
-
-    const outCheck = await client.query(
+  const result = await timedQuery(
+    traceId,
+    'transferOutCheckToTab transfer cascade',
+    pool.query<{
+      account_exists: boolean
+      amount_cents: number
+      duplicate_exists: boolean
+      inserted_charge: boolean
+      order_count: number
+      out_check_exists: boolean
+    }>(
       `
-        select id
-        from public.out_checks
-        where id = $1
-          and status = 'open'
-        for update
-      `,
-      [input.outCheckId]
-    )
-
-    if (!outCheck.rows[0]) {
-      await client.query('rollback')
-      return mutationError(
-        'Out check could not be found or is already closed.',
-        400,
-        'out_check_tab_transfer_failed'
-      )
-    }
-
-    const charge = await client.query<{ amount_cents: number; order_count: number }>(
-      `
-        select
-          coalesce(sum(total_cents), 0)::integer as amount_cents,
-          count(*)::integer as order_count
-        from public.orders
-        where out_check_id = $1
-          and archived_at is null
-          and status <> 'cancelled'
-      `,
-      [input.outCheckId]
-    )
-    const chargeRow = charge.rows[0]
-
-    if (chargeRow.amount_cents <= 0 || chargeRow.order_count <= 0) {
-      await client.query('rollback')
-      return mutationError(
-        'There is no positive tab balance to transfer.',
-        400,
-        'tab_transfer_empty'
-      )
-    }
-
-    await client.query(
-      `
-        insert into public.tab_charges (
-          tab_account_id, source_type, out_check_id, amount_cents, order_count
+        with duplicate_charge as (
+          select id
+          from public.tab_charges
+          where out_check_id = $1
+          limit 1
+        ),
+        active_account as (
+          select id
+          from public.tab_accounts
+          where id = $2
+            and is_active = true
+          for update
+        ),
+        open_out_check as (
+          select id
+          from public.out_checks
+          where id = $1
+            and status = 'open'
+          for update
+        ),
+        charge_totals as (
+          select
+            coalesce(sum(total_cents), 0)::integer as amount_cents,
+            count(*)::integer as order_count
+          from public.orders
+          where out_check_id = $1
+            and archived_at is null
+            and status <> 'cancelled'
+        ),
+        inserted_charge as (
+          insert into public.tab_charges (
+            tab_account_id,
+            source_type,
+            out_check_id,
+            amount_cents,
+            order_count
+          )
+          select $2, 'out_check', $1, charge_totals.amount_cents, charge_totals.order_count
+          from charge_totals
+          where not exists (select 1 from duplicate_charge)
+            and exists (select 1 from active_account)
+            and exists (select 1 from open_out_check)
+            and charge_totals.amount_cents > 0
+            and charge_totals.order_count > 0
+          on conflict (out_check_id) where out_check_id is not null do nothing
+          returning id
+        ),
+        closed_out_check as (
+          update public.out_checks
+          set status = 'closed',
+              closed_at = now()
+          where id = $1
+            and exists (select 1 from inserted_charge)
+          returning id
+        ),
+        archived_orders as (
+          update public.orders
+          set status = case when status = 'cancelled' then 'cancelled' else 'served' end,
+              archived_at = now(),
+              updated_at = now()
+          where out_check_id = $1
+            and archived_at is null
+            and exists (select 1 from inserted_charge)
+          returning id
         )
-        values ($1, 'out_check', $2, $3, $4)
+        select
+          exists(select 1 from duplicate_charge) as duplicate_exists,
+          exists(select 1 from active_account) as account_exists,
+          exists(select 1 from open_out_check) as out_check_exists,
+          (select amount_cents from charge_totals) as amount_cents,
+          (select order_count from charge_totals) as order_count,
+          exists(select 1 from inserted_charge) as inserted_charge
       `,
-      [input.tabAccountId, input.outCheckId, chargeRow.amount_cents, chargeRow.order_count]
+      [input.outCheckId, input.tabAccountId]
     )
-    await client.query(
-      `
-        update public.out_checks
-        set status = 'closed',
-            closed_at = now()
-        where id = $1
-      `,
-      [input.outCheckId]
-    )
-    await client.query(
-      `
-        update public.orders
-        set status = case when status = 'cancelled' then 'cancelled' else 'served' end,
-            archived_at = now(),
-            updated_at = now()
-        where out_check_id = $1
-          and archived_at is null
-      `,
-      [input.outCheckId]
-    )
-    await client.query('commit')
+  )
+  const row = result.rows[0]
 
+  if (row?.duplicate_exists) {
     return { ok: true }
-  } catch (error) {
-    await client.query('rollback')
-    throw error
-  } finally {
-    client.release()
   }
+
+  if (!row?.account_exists) {
+    return mutationError('Tab account could not be found.', 404, 'tab_not_found')
+  }
+
+  if (!row.out_check_exists) {
+    return mutationError(
+      'Out check could not be found or is already closed.',
+      400,
+      'out_check_tab_transfer_failed'
+    )
+  }
+
+  if (row.amount_cents <= 0 || row.order_count <= 0) {
+    return mutationError('There is no positive tab balance to transfer.', 400, 'tab_transfer_empty')
+  }
+
+  return { ok: true }
 }

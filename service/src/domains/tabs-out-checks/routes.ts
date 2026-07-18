@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import { createRequireAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
+import { invalidateAdminOverviewCache } from '../admin-live/repository.js'
 import {
   addTabPayment,
   closeOutCheck,
@@ -66,6 +67,7 @@ export async function registerTabsOutChecksRoutes(
     const result = sendMutation(reply, await createTab(options.database.pool, parsed.data))
 
     if (result?.ok) {
+      invalidateAdminOverviewCache()
       options.liveHub.broadcastAdminOverviewChanged('tab_created')
     }
 
@@ -104,6 +106,7 @@ export async function registerTabsOutChecksRoutes(
     )
 
     if (result?.ok) {
+      invalidateAdminOverviewCache()
       options.liveHub.broadcastAdminOverviewChanged('tab_payment_added')
     }
 
@@ -121,14 +124,19 @@ export async function registerTabsOutChecksRoutes(
 
       const result = sendMutation(
         reply,
-        await transferTableSessionToTab(options.database.pool, {
-          tableId: params.tableId,
-          sessionId: params.sessionId,
-          tabAccountId: parsed.data.tabAccountId
-        })
+        await transferTableSessionToTab(
+          options.database.pool,
+          {
+            tableId: params.tableId,
+            sessionId: params.sessionId,
+            tabAccountId: parsed.data.tabAccountId
+          },
+          request.id
+        )
       )
 
       if (result?.ok) {
+        invalidateAdminOverviewCache()
         options.liveHub.broadcastAdminOverviewChanged('table_session_transferred_to_tab')
         options.liveHub.broadcastTableSessionChanged({
           tableId: params.tableId,
@@ -147,10 +155,38 @@ export async function registerTabsOutChecksRoutes(
 
   app.post('/admin/out-checks/:outCheckId/close', { preHandler: requireAdmin }, async (request, reply) => {
     const params = request.params as { outCheckId: string }
-    const result = sendMutation(reply, await closeOutCheck(options.database.pool, params))
+    const startedAt = performance.now()
+    const result = sendMutation(
+      reply,
+      await closeOutCheck(options.database.pool, params, request.id)
+    )
+
+    request.log.debug(
+      {
+        elapsedMs: Math.round(performance.now() - startedAt),
+        ok: Boolean(result?.ok),
+        requestId: request.id,
+        route: '/admin/out-checks/:outCheckId/close',
+        stage: 'repository'
+      },
+      'admin mutation timing'
+    )
 
     if (result?.ok) {
+      const broadcastStartedAt = performance.now()
+
+      invalidateAdminOverviewCache()
       options.liveHub.broadcastAdminOverviewChanged('out_check_closed')
+
+      request.log.debug(
+        {
+          elapsedMs: Math.round(performance.now() - broadcastStartedAt),
+          requestId: request.id,
+          route: '/admin/out-checks/:outCheckId/close',
+          stage: 'broadcast'
+        },
+        'admin mutation timing'
+      )
     }
 
     return result
@@ -164,13 +200,18 @@ export async function registerTabsOutChecksRoutes(
 
     const result = sendMutation(
       reply,
-      await transferOutCheckToTab(options.database.pool, {
-        outCheckId: params.outCheckId,
-        tabAccountId: parsed.data.tabAccountId
-      })
+      await transferOutCheckToTab(
+        options.database.pool,
+        {
+          outCheckId: params.outCheckId,
+          tabAccountId: parsed.data.tabAccountId
+        },
+        request.id
+      )
     )
 
     if (result?.ok) {
+      invalidateAdminOverviewCache()
       options.liveHub.broadcastAdminOverviewChanged('out_check_transferred_to_tab')
     }
 

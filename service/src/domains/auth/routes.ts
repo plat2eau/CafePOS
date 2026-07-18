@@ -96,7 +96,11 @@ export async function registerAuthRoutes(
       })
     }
 
-    const result = await verifyAdminAccessToken(options.database.pool, parsed.data.accessToken)
+    const result = await verifyAdminAccessToken(
+      options.database.pool,
+      parsed.data.accessToken,
+      request.id
+    )
 
     if (!result) {
       return sendAuthError(reply, request.id, invalidSessionMessage)

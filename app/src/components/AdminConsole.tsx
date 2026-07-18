@@ -158,6 +158,7 @@ export default function AdminConsole({
   const [isAddOrderDialogOpen, setIsAddOrderDialogOpen] = useState(false)
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false)
   const [openTableMenuId, setOpenTableMenuId] = useState<string | null>(null)
+  const [openOutCheckMenuId, setOpenOutCheckMenuId] = useState<string | null>(null)
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
   const [orderType, setOrderType] = useState<OrderType>(tables.length > 0 ? 'table' : 'out')
   const [selectedTableId, setSelectedTableId] = useState(tables[0]?.id ?? '')
@@ -200,6 +201,7 @@ export default function AdminConsole({
   const activeOrdersCarouselRef = useRef<HTMLDivElement | null>(null)
   const createMenuRef = useRef<HTMLDivElement | null>(null)
   const tableMenuRef = useRef<HTMLDivElement | null>(null)
+  const outCheckMenuRef = useRef<HTMLDivElement | null>(null)
   const adminMenuResultsRef = useRef<HTMLDivElement | null>(null)
   const adminNavigatorInnerRef = useRef<HTMLDivElement | null>(null)
   const lastNavigatorScrollIdRef = useRef<string | null>(null)
@@ -262,6 +264,32 @@ export default function AdminConsole({
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [openTableMenuId])
+
+  useEffect(() => {
+    if (!openOutCheckMenuId) {
+      return
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      if (!outCheckMenuRef.current?.contains(event.target as Node)) {
+        setOpenOutCheckMenuId(null)
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpenOutCheckMenuId(null)
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [openOutCheckMenuId])
 
   useEffect(() => {
     const shouldLoadTabs = Boolean(clearTargetTableId || closeTargetOutCheckId)
@@ -361,6 +389,10 @@ export default function AdminConsole({
     if (expandedOutCheckId && !data.outChecks.some((outCheck) => outCheck.id === expandedOutCheckId)) {
       setExpandedOutCheckId(null)
     }
+
+    if (openOutCheckMenuId && !data.outChecks.some((outCheck) => outCheck.id === openOutCheckMenuId)) {
+      setOpenOutCheckMenuId(null)
+    }
   }, [
     clearTargetTableId,
     clearTargetSnapshot,
@@ -368,6 +400,7 @@ export default function AdminConsole({
     data.sessions,
     expandedOutCheckId,
     expandedTableId,
+    openOutCheckMenuId,
     selectedOutCheckId
   ])
 
@@ -925,8 +958,6 @@ export default function AdminConsole({
       message: payload?.message ?? 'Admin order created.'
     })
     setIsSubmittingOrder(false)
-    refreshAdminOverviewStateInBackground()
-
   }
 
   function selectOutCheck(outCheckId: string | null) {
@@ -1041,7 +1072,6 @@ export default function AdminConsole({
       message: result.data?.message ?? 'Out check closed.'
     })
     setIsClosingOutCheck(false)
-    refreshAdminOverviewStateInBackground()
   }
 
   async function handleTransferOutCheckToTab(tabAccountId = selectedTabAccountId) {
@@ -1299,20 +1329,14 @@ export default function AdminConsole({
       return
     }
 
-    const nextData = await refreshOverview()
-
-    if (nextData) {
-      setData(nextData)
-    } else {
-      setData((current) => ({
-        ...current,
-        sessions: current.sessions.filter((session) => session.id !== activeClearTarget.sessionId),
-        orders: current.orders.filter((order) => order.session_id !== activeClearTarget.sessionId),
-        serviceRequests: current.serviceRequests.filter(
-          (request) => request.session_id !== activeClearTarget.sessionId
-        )
-      }))
-    }
+    setData((current) => ({
+      ...current,
+      sessions: current.sessions.filter((session) => session.id !== activeClearTarget.sessionId),
+      orders: current.orders.filter((order) => order.session_id !== activeClearTarget.sessionId),
+      serviceRequests: current.serviceRequests.filter(
+        (request) => request.session_id !== activeClearTarget.sessionId
+      )
+    }))
 
     if (expandedTableId === clearTargetTableId) {
       setExpandedTableId(null)
@@ -2090,6 +2114,63 @@ export default function AdminConsole({
                     style={{ display: "flex", gap: "16px", flexDirection: "column" }}
                     className="serviceCardSurface serviceCardSurfaceOutCheck bg-[radial-gradient(circle_at_top_right,rgb(var(--accent-rgb)/0.08),transparent_32%),var(--card-bg-strong)]"
                   >
+                    <div className="serviceCardMenu" ref={openOutCheckMenuId === outCheck.id ? outCheckMenuRef : null}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="serviceCardMenuTrigger"
+                        aria-label={`Open actions for check ${outCheck.id.slice(0, 8)}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openOutCheckMenuId === outCheck.id}
+                        onClick={() =>
+                          setOpenOutCheckMenuId((current) =>
+                            current === outCheck.id ? null : outCheck.id
+                          )
+                        }
+                      >
+                        <span aria-hidden="true">...</span>
+                      </Button>
+                      {openOutCheckMenuId === outCheck.id ? (
+                        <div className="serviceCardMenuPanel" role="menu">
+                          <button
+                            type="button"
+                            className="serviceCardMenuItem"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenOutCheckMenuId(null)
+                              handleAddOutCheckOrder(outCheck)
+                            }}
+                          >
+                            Add order
+                          </button>
+                          <button
+                            type="button"
+                            className="serviceCardMenuItem"
+                            role="menuitem"
+                            disabled={pendingReceiptOutCheckId !== null || isClosingOutCheck}
+                            onClick={() => {
+                              setOpenOutCheckMenuId(null)
+                              void handleOpenOutCheckReceipt(outCheck.id)
+                            }}
+                          >
+                            Print receipt
+                          </button>
+                          <button
+                            type="button"
+                            className="serviceCardMenuItem"
+                            role="menuitem"
+                            disabled={isClosingOutCheck}
+                            onClick={() => {
+                              setOpenOutCheckMenuId(null)
+                              setCloseTargetOutCheckId(outCheck.id)
+                            }}
+                          >
+                            Close out check
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                     <span className="serviceCardBookmark">
                       <svg
                         aria-hidden="true"
@@ -2112,56 +2193,21 @@ export default function AdminConsole({
                         <strong>{toPrice(outCheckTotal)}</strong>
                       </span>
                     </div>
-                    <ActionGroup>
-                      <LoadingButton
-                        size="form"
-                        className="md:w-auto"
-                        type="button"
-                        loading={isClosingOutCheck && closeTargetOutCheckId === outCheck.id}
-                        loadingLabel="Closing out check..."
-                        disabled={isClosingOutCheck}
-                        onClick={() => setCloseTargetOutCheckId(outCheck.id)}
-                      >
-                        Close out check
-                      </LoadingButton>
-                      <Button
-                        variant="secondary"
-                        size="form"
-                        className="md:w-auto"
-                        type="button"
-                        onClick={() =>
-                          setExpandedOutCheckId((current) =>
-                            current === outCheck.id ? null : outCheck.id
-                          )
-                        }
-                      >
-                        {isExpanded ? 'Hide details' : 'View details'}
-                      </Button>
-                    </ActionGroup>
+                    <button
+                      type="button"
+                      className="serviceCardAccordionTrigger"
+                      aria-expanded={isExpanded}
+                      onClick={() =>
+                        setExpandedOutCheckId((current) =>
+                          current === outCheck.id ? null : outCheck.id
+                        )
+                      }
+                    >
+                      <span>Details</span>
+                      <span aria-hidden="true">{isExpanded ? '-' : '+'}</span>
+                    </button>
                     {isExpanded ? (
                       <div className="stack pt-2">
-                        <ActionGroup>
-                          <Button
-                            size="form"
-                            className="md:w-auto"
-                            type="button"
-                            onClick={() => handleAddOutCheckOrder(outCheck)}
-                          >
-                            Add order
-                          </Button>
-                          <LoadingButton
-                            variant="secondary"
-                            size="form"
-                            className="md:w-auto"
-                            type="button"
-                            loading={pendingReceiptOutCheckId === outCheck.id}
-                            loadingLabel="Opening receipt..."
-                            disabled={pendingReceiptOutCheckId !== null || isClosingOutCheck}
-                            onClick={() => void handleOpenOutCheckReceipt(outCheck.id)}
-                          >
-                            Print receipt
-                          </LoadingButton>
-                        </ActionGroup>
                         {outCheck.orders.map((order) => (
                           <OrderCard
                             key={order.id}

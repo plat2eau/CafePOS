@@ -28,6 +28,8 @@ type SessionAuthRow = {
   role: AdminRole
   display_name: string | null
   created_at: Date
+  last_used_at: Date | null
+  access_expires_at: Date
 }
 
 export type CreateAdminUserInput = {
@@ -39,6 +41,17 @@ export type CreateAdminUserInput = {
 
 const accessTokenTtlMs = 15 * 60 * 1000
 const refreshTokenTtlMs = 8 * 60 * 60 * 1000
+const lastUsedAtUpdateIntervalMs = 60 * 1000
+const authCacheTtlMs = 30 * 1000
+
+const accessTokenCache = new Map<
+  string,
+  {
+    auth: AdminAuthContext
+    expiresAt: number
+    sessionId: string
+  }
+>()
 
 function toAuthContext(row: SessionAuthRow | AdminUserRow): AdminAuthContext {
   const userId = 'user_id' in row ? row.user_id : row.id
@@ -53,6 +66,18 @@ function toAuthContext(row: SessionAuthRow | AdminUserRow): AdminAuthContext {
       created_at: row.created_at.toISOString()
     }
   }
+}
+
+function logDbTiming(_traceId: string | undefined, _label: string, _startedAt: number) {
+  return undefined
+}
+
+async function timedQuery<T>(
+  traceId: string | undefined,
+  label: string,
+  query: Promise<T>
+): Promise<T> {
+  return query.finally(() => logDbTiming(traceId, label, performance.now()))
 }
 
 async function createSession(
@@ -160,26 +185,48 @@ export async function loginAdmin(
 
 export async function verifyAdminAccessToken(
   pool: pg.Pool,
-  accessToken: string
+  accessToken: string,
+  traceId?: string
 ): Promise<AdminVerifySessionResponse | null> {
-  const result = await pool.query<SessionAuthRow>(
-    `
-      select
-        sessions.id,
-        sessions.user_id,
-        users.email,
+  const accessTokenHash = hashSessionToken(accessToken)
+  const cached = accessTokenCache.get(accessTokenHash)
+
+  if (cached && cached.expiresAt > Date.now()) {
+    return {
+      ok: true,
+      auth: cached.auth
+    }
+  }
+
+  const connectStartedAt = performance.now()
+  const client = await pool.connect()
+  logDbTiming(traceId, 'verifyAdminAccessToken pool.connect', connectStartedAt)
+
+  try {
+  const result = await timedQuery(
+    traceId,
+    'verifyAdminAccessToken select admin session',
+    client.query<SessionAuthRow>(
+      `
+        select
+          sessions.id,
+          sessions.user_id,
+          users.email,
         users.role,
         users.display_name,
-        users.created_at
-      from public.admin_sessions as sessions
-      join public.admin_users as users on users.id = sessions.user_id
-      where sessions.access_token_hash = $1
-        and sessions.revoked_at is null
-        and sessions.access_expires_at > now()
-        and users.is_active = true
-      limit 1
-    `,
-    [hashSessionToken(accessToken)]
+        users.created_at,
+        sessions.last_used_at,
+        sessions.access_expires_at
+        from public.admin_sessions as sessions
+        join public.admin_users as users on users.id = sessions.user_id
+        where sessions.access_token_hash = $1
+          and sessions.revoked_at is null
+          and sessions.access_expires_at > now()
+          and users.is_active = true
+        limit 1
+      `,
+      [accessTokenHash]
+    )
   )
   const session = result.rows[0]
 
@@ -187,11 +234,31 @@ export async function verifyAdminAccessToken(
     return null
   }
 
-  await pool.query('update public.admin_sessions set last_used_at = now() where id = $1', [session.id])
+  const shouldUpdateLastUsedAt =
+    !session.last_used_at ||
+    Date.now() - session.last_used_at.getTime() >= lastUsedAtUpdateIntervalMs
+
+  if (shouldUpdateLastUsedAt) {
+    await timedQuery(
+      traceId,
+      'verifyAdminAccessToken update last_used_at',
+      client.query('update public.admin_sessions set last_used_at = now() where id = $1', [session.id])
+    )
+  }
+
+  const auth = toAuthContext(session)
+  accessTokenCache.set(accessTokenHash, {
+    auth,
+    expiresAt: Math.min(Date.now() + authCacheTtlMs, session.access_expires_at.getTime()),
+    sessionId: session.id
+  })
 
   return {
     ok: true,
-    auth: toAuthContext(session)
+    auth
+  }
+  } finally {
+    client.release()
   }
 }
 
@@ -211,7 +278,9 @@ export async function refreshAdminSession(
           users.email,
           users.role,
           users.display_name,
-          users.created_at
+          users.created_at,
+          sessions.last_used_at,
+          sessions.access_expires_at
         from public.admin_sessions as sessions
         join public.admin_users as users on users.id = sessions.user_id
         where sessions.refresh_token_hash = $1
@@ -230,6 +299,7 @@ export async function refreshAdminSession(
       return null
     }
 
+    accessTokenCache.delete(hashSessionToken(refreshToken))
     await client.query('update public.admin_sessions set revoked_at = now() where id = $1', [
       session.id
     ])
@@ -259,6 +329,10 @@ export async function revokeAdminSession(
 
   if (tokenHashes.length === 0) {
     return
+  }
+
+  for (const tokenHash of tokenHashes) {
+    accessTokenCache.delete(tokenHash)
   }
 
   await pool.query(

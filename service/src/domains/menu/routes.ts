@@ -11,7 +11,9 @@ export async function registerMenuRoutes(
   app: FastifyInstance,
   options: MenuRoutesOptions
 ): Promise<void> {
-  app.get('/menu/categories', async () => getMenuCategories(options.database.pool))
-  app.get('/menu/items', async () => getMenuItems(options.database.pool))
-  app.get('/menu/tables', async () => getTables(options.database.pool))
+  app.get('/menu/categories', async (request) =>
+    getMenuCategories(options.database.pool, request.id)
+  )
+  app.get('/menu/items', async (request) => getMenuItems(options.database.pool, request.id))
+  app.get('/menu/tables', async (request) => getTables(options.database.pool, request.id))
 }

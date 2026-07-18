@@ -13,7 +13,7 @@ import { registerPurchasesRoutes } from './domains/purchases/routes.js'
 import { registerTabsOutChecksRoutes } from './domains/tabs-out-checks/routes.js'
 import type { ServiceConfig } from './infra/config/env.js'
 import { registerErrorHandler } from './infra/http/errors.js'
-import { createDatabase } from './infra/postgres/pool.js'
+import { createDatabase, warmDatabasePool } from './infra/postgres/pool.js'
 import { LiveHub } from './live/hub.js'
 import { registerLiveRoutes } from './live/routes.js'
 import { LiveTicketStore } from './live/tickets.js'
@@ -31,6 +31,10 @@ export async function buildApp(config: ServiceConfig) {
 
   app.addHook('onClose', async () => {
     await database.close()
+  })
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('x-request-id', request.id)
   })
 
   await app.register(helmet)
@@ -57,6 +61,15 @@ export async function buildApp(config: ServiceConfig) {
   await app.register(registerTabsOutChecksRoutes, { database, liveHub })
   await app.register(registerPurchasesRoutes, { database })
   await app.register(registerAdminReportingRoutes, { database })
+
+  const warmupStartedAt = performance.now()
+  await warmDatabasePool(database)
+  app.log.debug(
+    {
+      elapsedMs: Math.round(performance.now() - warmupStartedAt)
+    },
+    'Database pool warmed'
+  )
 
   return app
 }
