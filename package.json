@@ -28,12 +28,15 @@
     "build:start:service": "npm run build:start -w service",
     "lint": "npm run lint -w @cafepos/backend-contract && npm run lint -w app && npm run lint -w service",
     "typecheck": "npm run typecheck -w @cafepos/backend-contract && npm run typecheck -w app && npm run typecheck -w service",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
+    "test:integration": "npm run test:e2e:setup && vitest run --config service/vitest.integration.config.ts",
     "test:e2e:setup": "tsx tests/e2e/setup-local-db.ts",
     "test:e2e": "playwright test",
     "clean": "npm run clean -w @cafepos/backend-contract && npm run clean -w app && npm run clean -w service",
     "heroku-postbuild": "npm run build -w service"
   },
   "devDependencies": {
-    "@playwright/test": "^1.51.1"
+    "@playwright/test": "^1.51.1",
+    "vitest": "^3.0.0"
   }
 }
