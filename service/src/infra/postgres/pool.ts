@@ -13,6 +13,8 @@ export function createDatabase(config: ServiceConfig): Database {
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
     max: 10,
+    query_timeout: 30_000,
+    statement_timeout: 30_000,
     ssl: config.DATABASE_SSL ? { rejectUnauthorized: false } : false
   })
 

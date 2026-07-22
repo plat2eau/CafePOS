@@ -21,20 +21,42 @@ import { registerHealthRoutes } from './routes/health.js'
 
 export async function buildApp(config: ServiceConfig) {
   const database = createDatabase(config)
-  const liveHub = new LiveHub()
   const liveTickets = new LiveTicketStore()
   const app = Fastify({
     bodyLimit: 1024 * 32,
     logger: true,
     requestIdHeader: 'x-request-id'
   })
+  const liveHub = new LiveHub({ logger: app.log })
 
   app.addHook('onClose', async () => {
+    liveHub.close()
     await database.close()
   })
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id)
+  })
+
+  app.addHook('onResponse', async (request, reply) => {
+    const elapsedMs = Math.round(reply.elapsedTime)
+    const connectionType = request.headers.upgrade === 'websocket' ? 'websocket' : 'http'
+    const route = request.routeOptions.url ?? request.url
+    const bindings = {
+      connectionType,
+      elapsedMs,
+      method: request.method,
+      path: request.url,
+      route,
+      statusCode: reply.statusCode
+    }
+
+    if (elapsedMs > 30_000) {
+      request.log.warn(bindings, 'Slow request exceeded 30 seconds')
+      return
+    }
+
+    request.log.debug(bindings, 'Request completed')
   })
 
   await app.register(helmet)
