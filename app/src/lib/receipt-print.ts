@@ -81,14 +81,21 @@ export function formatReceiptTimestamp(value: string) {
   }).format(new Date(value))
 }
 
-export function buildReceiptQrValue(payload: ReceiptPayload) {
+type BuildReceiptQrValueOptions = {
+  includeAmount?: boolean
+}
+
+export function buildReceiptQrValue(payload: ReceiptPayload, options: BuildReceiptQrValueOptions = {}) {
   const params = new URLSearchParams({
     pa: 'SBIBHIM.INSTANT73394218716016620@sbipay',
     pn: cafeReceiptHeader.name,
-    am: (payload.grandTotalCents / 100).toFixed(2),
     cu: 'INR',
     tn: "Cheekoo's Bill"
   })
+
+  if (options.includeAmount !== false) {
+    params.set('am', (payload.grandTotalCents / 100).toFixed(2))
+  }
 
   return `upi://pay?${params.toString()}`
 }

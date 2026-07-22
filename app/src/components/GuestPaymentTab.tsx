@@ -27,7 +27,7 @@ export default function GuestPaymentTab({
       return
     }
 
-    const upiUrl = buildReceiptQrValue(receiptPayload)
+    const upiUrl = buildReceiptQrValue(receiptPayload, { includeAmount: false })
     const paymentWindow = window.open(upiUrl, '_blank', 'noopener,noreferrer')
 
     if (!paymentWindow) {
