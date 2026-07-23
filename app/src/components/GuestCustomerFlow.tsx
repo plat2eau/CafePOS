@@ -1,14 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { usePathname } from 'next/navigation'
+import type { ReactNode } from 'react'
 import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
 import GuestOrderHistoryPoller from '@/components/GuestOrderHistoryPoller'
 import GuestOrderingExperience from '@/components/GuestOrderingExperience'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
-
-type CustomerTab = 'menu' | 'orders' | 'payment'
+import { useGuestCustomerTabs } from '@/features/guest-customer-flow/useGuestCustomerTabs'
 
 type MenuCategory = {
   id: string
@@ -44,14 +42,6 @@ type GuestCustomerFlowProps = {
   paymentTab: ReactNode
 }
 
-function getCustomerTab(value: string | null): CustomerTab {
-  if (value === 'orders' || value === 'payment') {
-    return value
-  }
-
-  return 'menu'
-}
-
 export default function GuestCustomerFlow({
   tableId,
   categories,
@@ -66,76 +56,13 @@ export default function GuestCustomerFlow({
   orderHistory,
   paymentTab
 }: GuestCustomerFlowProps) {
-  const pathname = usePathname()
-  const [activeTab, setActiveTab] = useState<CustomerTab>(() => getCustomerTab(initialTab))
-  const [hasPlacedOrder, setHasPlacedOrder] = useState(initialPlaced)
-
-  useEffect(() => {
-    setActiveTab(getCustomerTab(initialTab))
-  }, [initialTab])
-
-  useEffect(() => {
-    setHasPlacedOrder(initialPlaced)
-  }, [initialPlaced])
-
-  useEffect(() => {
-    const url = new URL(window.location.href)
-
-    if (activeTab === 'menu') {
-      url.searchParams.delete('tab')
-    } else {
-      url.searchParams.set('tab', activeTab)
-    }
-
-    if (hasPlacedOrder) {
-      url.searchParams.set('placed', '1')
-    } else {
-      url.searchParams.delete('placed')
-    }
-
-    const nextUrl = `${pathname}${url.search}${url.hash}`
-    window.history.replaceState(window.history.state, '', nextUrl)
-  }, [activeTab, hasPlacedOrder, pathname])
-
-  useEffect(() => {
-    const handlePopState = () => {
-      const url = new URL(window.location.href)
-      setActiveTab(getCustomerTab(url.searchParams.get('tab')))
-      setHasPlacedOrder(url.searchParams.get('placed') === '1')
-    }
-
-    window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
-
-  const openTab = useCallback((tab: CustomerTab, placed = false) => {
-    setActiveTab(tab)
-    setHasPlacedOrder(placed)
-  }, [])
-
-  const handleOrderSuccess = useCallback(() => {
-    if (window.matchMedia('(max-width: 639px)').matches) {
-      openTab('orders', true)
-      return true
-    }
-
-    return false
-  }, [openTab])
-
-  const tabs = useMemo<Array<{ id: CustomerTab; label: string }>>(
-    () => [
-      { id: 'menu', label: 'Menu' },
-      { id: 'orders', label: 'Past orders' },
-      { id: 'payment', label: 'Payment' }
-    ],
-    []
-  )
+  const customerTabs = useGuestCustomerTabs({ initialPlaced, initialTab })
 
   return (
     <div className="guestCustomerFlow">
-      <GuestOrderHistoryPoller active={activeTab === 'orders'} tableId={tableId} />
+      <GuestOrderHistoryPoller active={customerTabs.activeTab === 'orders'} tableId={tableId} />
 
-      <div className={`guestCustomerTabPanel ${activeTab === 'menu' ? 'isActive' : ''}`}>
+      <div className={`guestCustomerTabPanel ${customerTabs.activeTab === 'menu' ? 'isActive' : ''}`}>
         <div className="sectionStack">
           {menuIntro}
           <div className="guestDesktopOnly">{desktopServicePanel}</div>
@@ -146,14 +73,14 @@ export default function GuestCustomerFlow({
             action={action}
             guestName={guestName}
             previewMode={previewMode}
-            onOrderSuccess={handleOrderSuccess}
+            onOrderSuccess={customerTabs.handleOrderSuccess}
           />
         </div>
       </div>
 
-      <div className={`guestCustomerTabPanel ${activeTab === 'orders' ? 'isActive' : ''}`}>
+      <div className={`guestCustomerTabPanel ${customerTabs.activeTab === 'orders' ? 'isActive' : ''}`}>
         <div className="sectionStack">
-          {hasPlacedOrder ? (
+          {customerTabs.hasPlacedOrder ? (
             <SectionCard tone="success">
               <p className="eyebrow">Order placed</p>
               <h2>Your order has been sent</h2>
@@ -165,21 +92,21 @@ export default function GuestCustomerFlow({
       </div>
 
       <div
-        className={`guestCustomerTabPanel guestPaymentTabPanel ${activeTab === 'payment' ? 'isActive' : ''}`}
+        className={`guestCustomerTabPanel guestPaymentTabPanel ${customerTabs.activeTab === 'payment' ? 'isActive' : ''}`}
         aria-label="Payment"
       >
         <div className="sectionStack">{paymentTab}</div>
       </div>
 
       <nav className="guestMobileTabBar" aria-label="Customer sections">
-        {tabs.map((tab) => (
+        {customerTabs.tabs.map((tab) => (
           <Button
             key={tab.id}
             type="button"
             variant="ghost"
-            className={`guestMobileTabButton ${activeTab === tab.id ? 'isActive' : ''}`}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-            onClick={() => openTab(tab.id)}
+            className={`guestMobileTabButton ${customerTabs.activeTab === tab.id ? 'isActive' : ''}`}
+            aria-current={customerTabs.activeTab === tab.id ? 'page' : undefined}
+            onClick={() => customerTabs.openTab(tab.id)}
           >
             {tab.label}
           </Button>

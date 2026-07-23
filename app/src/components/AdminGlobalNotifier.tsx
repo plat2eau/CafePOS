@@ -1,138 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { AdminNoticeCard } from '@/features/admin-notifier/AdminNoticeCard'
+import { AdminSoundPrompt } from '@/features/admin-notifier/AdminSoundPrompt'
+import { useNotificationSound } from '@/features/admin-notifier/useNotificationSound'
 import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
-import { ActionGroup } from '@/components/ui/action-group'
-import { Button } from '@/components/ui/button'
-import { SectionCard } from '@/components/ui/section-card'
-import { SummaryRow } from '@/components/ui/summary-row'
-
-const defaultNotificationSoundSrc = '/soundreality-telephone-ring-129620.mp3'
-const notificationSoundSrc =
-  process.env.NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH?.trim() || defaultNotificationSoundSrc
-const soundPromptDismissedStorageKey = 'cafepos-admin-sound-prompt-dismissed'
-const soundReadyStorageKey = 'cafepos-admin-sound-ready'
 
 export default function AdminGlobalNotifier() {
   const router = useRouter()
   const { dismissNotice, notices } = useAdminLiveSync()
-  const [isSoundReady, setIsSoundReady] = useState(false)
-  const [isTestingSound, setIsTestingSound] = useState(false)
-  const [soundStatusMessage, setSoundStatusMessage] = useState<string | null>(null)
-  const [isSoundPromptDismissed, setIsSoundPromptDismissed] = useState(false)
-  const audioContextRef = useRef<AudioContext | null>(null)
-  const audioElementRef = useRef<HTMLAudioElement | null>(null)
+  const sound = useNotificationSound()
   const lastNoticeIdsRef = useRef<Set<string>>(new Set())
-
-  const createAudioElement = useCallback((src: string) => {
-    const audio = new Audio(src)
-    audio.preload = 'auto'
-    audio.loop = false
-    audio.load()
-    return audio
-  }, [])
-
-  const ensureAudioReady = useCallback(async () => {
-    if (!audioContextRef.current) {
-      audioContextRef.current = new window.AudioContext()
-    }
-
-    await audioContextRef.current.resume().catch(() => undefined)
-
-    if (!audioElementRef.current) {
-      audioElementRef.current = createAudioElement(notificationSoundSrc)
-    }
-  }, [createAudioElement])
-
-  useEffect(() => {
-    if (window.sessionStorage.getItem(soundReadyStorageKey) === 'true') {
-      setIsSoundReady(true)
-    }
-
-    if (window.sessionStorage.getItem(soundPromptDismissedStorageKey) === 'true') {
-      setIsSoundPromptDismissed(true)
-    }
-  }, [])
-
-  useEffect(() => {
-    function warmUpAudio() {
-      void ensureAudioReady()
-    }
-
-    window.addEventListener('pointerdown', warmUpAudio)
-    window.addEventListener('keydown', warmUpAudio)
-
-    return () => {
-      window.removeEventListener('pointerdown', warmUpAudio)
-      window.removeEventListener('keydown', warmUpAudio)
-      void audioContextRef.current?.close().catch(() => undefined)
-      audioContextRef.current = null
-      audioElementRef.current = null
-    }
-  }, [ensureAudioReady])
-
-  const playFallbackNotificationSound = useCallback(async () => {
-    const context = audioContextRef.current
-
-    if (!context) {
-      return
-    }
-
-    if (context.state === 'suspended') {
-      await context.resume().catch(() => undefined)
-    }
-
-    if (context.state !== 'running') {
-      return
-    }
-
-    const gain = context.createGain()
-    gain.gain.setValueAtTime(0.0001, context.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.01)
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.42)
-    gain.connect(context.destination)
-
-    const firstTone = context.createOscillator()
-    firstTone.type = 'triangle'
-    firstTone.frequency.setValueAtTime(880, context.currentTime)
-    firstTone.connect(gain)
-    firstTone.start(context.currentTime)
-    firstTone.stop(context.currentTime + 0.14)
-
-    const secondTone = context.createOscillator()
-    secondTone.type = 'triangle'
-    secondTone.frequency.setValueAtTime(1175, context.currentTime + 0.16)
-    secondTone.connect(gain)
-    secondTone.start(context.currentTime + 0.16)
-    secondTone.stop(context.currentTime + 0.3)
-  }, [])
-
-  const playNotificationSound = useCallback(async () => {
-    await ensureAudioReady()
-
-    if (!audioElementRef.current) {
-      audioElementRef.current = createAudioElement(notificationSoundSrc)
-    }
-
-    try {
-      audioElementRef.current.pause()
-      audioElementRef.current.currentTime = 0
-      await audioElementRef.current.play()
-    } catch {
-      if (notificationSoundSrc !== defaultNotificationSoundSrc) {
-        try {
-          audioElementRef.current = createAudioElement(defaultNotificationSoundSrc)
-          await audioElementRef.current.play()
-          return
-        } catch {
-          // Fall through to the generated beep.
-        }
-      }
-
-      await playFallbackNotificationSound()
-    }
-  }, [createAudioElement, ensureAudioReady, playFallbackNotificationSound])
 
   useEffect(() => {
     const currentNoticeIds = new Set(notices.map((notice) => notice.id))
@@ -141,148 +20,44 @@ export default function AdminGlobalNotifier() {
     lastNoticeIdsRef.current = currentNoticeIds
 
     if (hasNewNotice) {
-      void playNotificationSound()
+      void sound.playNotificationSound()
     }
-  }, [notices, playNotificationSound])
+  }, [notices, sound])
 
-  function dismissSoundPrompt() {
-    stopTestingSound()
-    setSoundStatusMessage(null)
-    setIsSoundPromptDismissed(true)
-    window.sessionStorage.setItem(soundPromptDismissedStorageKey, 'true')
+  function dismissWithSoundStop(id: string) {
+    sound.stopAlertSound()
+    dismissNotice(id)
   }
 
-  function stopTestingSound() {
-    if (audioElementRef.current) {
-      audioElementRef.current.pause()
-      audioElementRef.current.currentTime = 0
-      audioElementRef.current.loop = false
-    }
-
-    setIsTestingSound(false)
+  function openSessions(id: string) {
+    dismissWithSoundStop(id)
+    router.push('/admin/sessions')
   }
 
-  function stopAlertSound() {
-    if (audioElementRef.current) {
-      audioElementRef.current.pause()
-      audioElementRef.current.currentTime = 0
-      audioElementRef.current.loop = false
-    }
-  }
-
-  async function unlockAndTestSound() {
-    setSoundStatusMessage(null)
-
-    try {
-      await ensureAudioReady()
-
-      if (!audioElementRef.current) {
-        audioElementRef.current = createAudioElement(notificationSoundSrc)
-      }
-
-      audioElementRef.current.pause()
-      audioElementRef.current.currentTime = 0
-      audioElementRef.current.loop = true
-      await audioElementRef.current.play()
-      setIsTestingSound(true)
-      setSoundStatusMessage('Testing alert sound. Stop it or confirm that it works.')
-    } catch {
-      stopTestingSound()
-      setIsSoundReady(false)
-      setSoundStatusMessage('Browser blocked playback. Tap again after interacting with the page.')
-    }
-  }
-
-  function confirmSoundReady() {
-    stopTestingSound()
-    setIsSoundReady(true)
-    setIsSoundPromptDismissed(true)
-    window.sessionStorage.setItem(soundReadyStorageKey, 'true')
-    window.sessionStorage.setItem(soundPromptDismissedStorageKey, 'true')
-    setSoundStatusMessage('Alert sound enabled.')
-  }
-
-  if (notices.length === 0 && (isSoundReady || isSoundPromptDismissed)) {
+  if (notices.length === 0 && (sound.isSoundReady || sound.isSoundPromptDismissed)) {
     return null
   }
 
   return (
     <div className="adminNotifierStack" aria-live="polite" aria-atomic="false">
-      {!isSoundReady && !isSoundPromptDismissed ? (
-        <SectionCard as="article" className="adminAlertPopup" tone="support">
-          <SummaryRow>
-            <p className="eyebrow">Alert sound</p>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              aria-label="Close alert sound prompt"
-              onClick={dismissSoundPrompt}
-            >
-              Close
-            </Button>
-          </SummaryRow>
-          <h2>Enable notification sound</h2>
-          <p>Browsers often require one manual tap before new-order sounds can play automatically.</p>
-          <ActionGroup>
-            {!isTestingSound ? (
-              <Button size="form" className="md:w-auto" type="button" onClick={() => void unlockAndTestSound()}>
-                Enable and test sound
-              </Button>
-            ) : null}
-            {isTestingSound ? (
-              <Button size="form" className="md:w-auto" type="button" onClick={stopTestingSound}>
-                Stop sound
-              </Button>
-            ) : null}
-            {isTestingSound ? (
-              <Button
-                variant="secondary"
-                size="form"
-                className="md:w-auto"
-                type="button"
-                onClick={confirmSoundReady}
-              >
-                Yes, it works
-              </Button>
-            ) : null}
-          </ActionGroup>
-          {soundStatusMessage ? <p className="finePrint">{soundStatusMessage}</p> : null}
-        </SectionCard>
+      {!sound.isSoundReady && !sound.isSoundPromptDismissed ? (
+        <AdminSoundPrompt
+          isTestingSound={sound.isTestingSound}
+          soundStatusMessage={sound.soundStatusMessage}
+          onConfirmSoundReady={sound.confirmSoundReady}
+          onDismiss={sound.dismissSoundPrompt}
+          onStopTestingSound={sound.stopTestingSound}
+          onUnlockAndTestSound={() => void sound.unlockAndTestSound()}
+        />
       ) : null}
 
       {notices.map((notice) => (
-        <SectionCard as="article" className="adminAlertPopup" key={notice.id} tone="support">
-          <p className="eyebrow">{notice.kind === 'order' ? 'New order' : 'Server call'}</p>
-          <h2>{notice.title}</h2>
-          <p>{notice.message}</p>
-          <ActionGroup>
-            <Button
-              size="form"
-              className="md:w-auto"
-              type="button"
-              onClick={() => {
-                stopAlertSound()
-                dismissNotice(notice.id)
-                router.push('/admin/sessions')
-              }}
-            >
-              Open sessions
-            </Button>
-            <Button
-              variant="secondary"
-              size="form"
-              className="md:w-auto"
-              type="button"
-              onClick={() => {
-                stopAlertSound()
-                dismissNotice(notice.id)
-              }}
-            >
-              Dismiss
-            </Button>
-          </ActionGroup>
-        </SectionCard>
+        <AdminNoticeCard
+          key={notice.id}
+          notice={notice}
+          onDismiss={dismissWithSoundStop}
+          onOpenSessions={openSessions}
+        />
       ))}
     </div>
   )

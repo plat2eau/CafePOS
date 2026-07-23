@@ -1,89 +1,31 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
+import {
+  generateSessionPin,
+  getValidatedOrderIdentity,
+  normalizeOrderItems,
+  normalizePhone,
+  normalizePin,
+  revalidateTableWorkflow,
+  setTableOrderIdentityCookie
+} from '@/features/table-actions/helpers'
 import { backend } from '@/lib/backend'
 import {
   getTableOrderIdentityCookieName,
   getTableSessionCookieOptions,
   getTableSessionCookieName,
-  parseTableOrderIdentityCookie,
-  serializeTableOrderIdentityCookie,
-  type TableOrderIdentity
+  parseTableOrderIdentityCookie
 } from '@/lib/table-session'
 
-export type GuestSessionActionState = {
+type ActionState = {
   status: 'idle' | 'success' | 'error'
   message?: string
 }
 
-export type PlaceOrderActionState = {
-  status: 'idle' | 'success' | 'error'
-  message?: string
-}
-
-export type ServiceRequestActionState = {
-  status: 'idle' | 'success' | 'error'
-  message?: string
-}
-
-function normalizePhone(value: string) {
-  return value.replace(/\D/g, '')
-}
-
-function normalizePin(value: string) {
-  return value.replace(/\D/g, '').slice(0, 4)
-}
-
-function generateSessionPin() {
-  return String(Math.floor(Math.random() * 10000)).padStart(4, '0')
-}
-
-function getValidatedOrderIdentity(name: string, phone: string): TableOrderIdentity | null {
-  const normalizedName = name.trim()
-  const normalizedPhone = normalizePhone(phone)
-
-  if (!normalizedName || !/^\d{10}$/.test(normalizedPhone)) {
-    return null
-  }
-
-  return {
-    name: normalizedName,
-    phone: normalizedPhone
-  }
-}
-
-async function setTableOrderIdentityCookie(tableId: string, identity: TableOrderIdentity) {
-  const cookieStore = await cookies()
-  cookieStore.set(
-    getTableOrderIdentityCookieName(tableId),
-    serializeTableOrderIdentityCookie(identity),
-    getTableSessionCookieOptions()
-  )
-}
-
-function normalizeOrderItems(rawValue: string) {
-  try {
-    const parsed = JSON.parse(rawValue) as Array<{
-      itemId?: string
-      quantity?: number
-      portion?: string
-    }>
-
-    return parsed
-      .map((entry) => ({
-        itemId: String(entry.itemId ?? '').trim(),
-        quantity: Number(entry.quantity ?? 0),
-        portion:
-          entry.portion === 'half' || entry.portion === 'full'
-            ? (entry.portion as 'half' | 'full')
-            : null
-      }))
-      .filter((entry) => entry.itemId && Number.isInteger(entry.quantity) && entry.quantity > 0)
-  } catch {
-    return []
-  }
-}
+export type GuestSessionActionState = ActionState
+export type PlaceOrderActionState = ActionState
+export type ServiceRequestActionState = ActionState
 
 export async function createOrRefreshTableSession(
   tableId: string,
@@ -127,10 +69,7 @@ export async function createOrRefreshTableSession(
   )
   await setTableOrderIdentityCookie(tableId, orderIdentity)
 
-  revalidatePath(`/table/${tableId}`)
-  revalidatePath(`/table/${tableId}/orders`)
-  revalidatePath('/admin/sessions')
-  revalidatePath(`/admin/sessions/${tableId}`)
+  revalidateTableWorkflow(tableId)
 
   return {
     status: 'success',
@@ -184,10 +123,7 @@ export async function placeOrderForTable(
     await setTableOrderIdentityCookie(tableId, result.orderIdentity)
   }
 
-  revalidatePath(`/table/${tableId}`)
-  revalidatePath(`/table/${tableId}/orders`)
-  revalidatePath('/admin/sessions')
-  revalidatePath(`/admin/sessions/${tableId}`)
+  revalidateTableWorkflow(tableId)
 
   return {
     status: 'success',
@@ -227,9 +163,7 @@ export async function createServiceRequestForTable(
     }
   }
 
-  revalidatePath(`/table/${tableId}`)
-  revalidatePath('/admin/sessions')
-  revalidatePath(`/admin/sessions/${tableId}`)
+  revalidateTableWorkflow(tableId, false)
 
   return {
     status: 'success',
