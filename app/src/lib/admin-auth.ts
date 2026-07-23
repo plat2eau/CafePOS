@@ -1,10 +1,14 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import {
+  accessTokenCookieName,
+  getAdminCookieOptions,
+  refreshTokenCookieName
+} from '@/lib/admin-session-cookies'
 import { loadAdminContextFromServiceTokens } from '@/lib/backend/http/admin-auth'
 import type { Database } from '@/lib/database.types'
 
-export const accessTokenCookieName = 'cafepos-admin-access-token'
-export const refreshTokenCookieName = 'cafepos-admin-refresh-token'
+export { accessTokenCookieName, getAdminCookieOptions, refreshTokenCookieName }
 
 type StaffProfile = Database['public']['Tables']['staff_profiles']['Row']
 
@@ -12,20 +16,6 @@ export type AdminAuthContext = {
   userId: string
   email: string | null
   profile: StaffProfile
-}
-
-export function getAdminCookieOptions() {
-  const serviceUrl = process.env.BACKEND_SERVICE_URL ?? ''
-  const isLocalService =
-    serviceUrl.includes('localhost') || serviceUrl.includes('127.0.0.1')
-
-  return {
-    httpOnly: true,
-    sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production' && !isLocalService,
-    path: '/',
-    maxAge: 60 * 60 * 8
-  }
 }
 
 export async function setAdminAuthCookies(accessToken: string, refreshToken: string) {

@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-
-const accessTokenCookieName = 'cafepos-admin-access-token'
-const refreshTokenCookieName = 'cafepos-admin-refresh-token'
+import {
+  accessTokenCookieName,
+  getAdminCookieOptions,
+  refreshTokenCookieName
+} from '@/lib/admin-session-cookies'
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
-  const hasAdminSession = Boolean(
-    request.cookies.get(accessTokenCookieName)?.value &&
-      request.cookies.get(refreshTokenCookieName)?.value
-  )
+  const accessToken = request.cookies.get(accessTokenCookieName)?.value
+  const refreshToken = request.cookies.get(refreshTokenCookieName)?.value
+  const hasAdminSession = Boolean(accessToken && refreshToken)
 
   if (pathname.startsWith('/admin/sessions') && !hasAdminSession) {
     const loginUrl = new URL('/admin/login', request.url)
@@ -17,9 +18,18 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl)
   }
 
-  return NextResponse.next()
+  const response = NextResponse.next()
+
+  if (hasAdminSession && accessToken && refreshToken && pathname !== '/admin/login') {
+    const cookieOptions = getAdminCookieOptions()
+
+    response.cookies.set(accessTokenCookieName, accessToken, cookieOptions)
+    response.cookies.set(refreshTokenCookieName, refreshToken, cookieOptions)
+  }
+
+  return response
 }
 
 export const config = {
-  matcher: ['/admin/sessions/:path*']
+  matcher: ['/admin/:path*', '/api/admin/:path*', '/api/live/admin-ticket']
 }
