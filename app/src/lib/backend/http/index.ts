@@ -1,7 +1,11 @@
 import 'server-only'
 
 import { cookies } from 'next/headers'
-import { accessTokenCookieName } from '@/lib/admin-auth'
+import {
+  accessTokenCookieName,
+  getAdminCookieOptions,
+  refreshTokenCookieName
+} from '@/lib/admin-auth'
 import type {
   Backend,
   BackendMutationError,
@@ -21,6 +25,7 @@ import type {
 } from '@/lib/backend/types'
 
 import { BackendHttpError, createBackendHttpClient } from './client'
+import { loadAdminContextFromServiceTokens } from './admin-auth'
 
 function notMigrated(method: string): () => Promise<never> {
   return async () => {
@@ -31,8 +36,9 @@ function notMigrated(method: string): () => Promise<never> {
 async function getAdminAccessToken(): Promise<string> {
   const cookieStore = await cookies()
   const accessToken = cookieStore.get(accessTokenCookieName)?.value
+  const refreshToken = cookieStore.get(refreshTokenCookieName)?.value
 
-  if (!accessToken) {
+  if (!accessToken || !refreshToken) {
     throw new BackendHttpError(401, {
       code: 'unauthorized',
       message: 'Admin session is required.',
@@ -40,7 +46,31 @@ async function getAdminAccessToken(): Promise<string> {
     })
   }
 
-  return accessToken
+  const result = await loadAdminContextFromServiceTokens({
+    accessToken,
+    refreshToken
+  })
+
+  if (!result.auth) {
+    throw new BackendHttpError(401, {
+      code: 'unauthorized',
+      message: 'Admin session is invalid or expired.',
+      requestId: 'next'
+    })
+  }
+
+  if (result.refreshedSession) {
+    const options = getAdminCookieOptions()
+
+    try {
+      cookieStore.set(accessTokenCookieName, result.refreshedSession.accessToken, options)
+      cookieStore.set(refreshTokenCookieName, result.refreshedSession.refreshToken, options)
+    } catch {
+      // Server components can use the refreshed token for this render, but cannot write cookies.
+    }
+  }
+
+  return result.refreshedSession?.accessToken ?? accessToken
 }
 
 function toMutationError(error: BackendHttpError): BackendMutationError {

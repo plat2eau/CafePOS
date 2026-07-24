@@ -1,5 +1,6 @@
 import type { HealthResponse, ReadinessResponse } from '@cafepos/backend-contract'
 import type { FastifyInstance } from 'fastify'
+import type { PoolClient } from 'pg'
 
 import type { Database } from '../infra/postgres/pool.js'
 
@@ -18,9 +19,29 @@ export async function registerHealthRoutes(
     timestamp: new Date().toISOString()
   }) satisfies HealthResponse)
 
-  app.get('/ready', async (_request, reply) => {
+  app.get('/ready', async (request, reply) => {
+    const startedAt = performance.now()
+    const beforeConnect = performance.now()
+    let client: PoolClient | null = null
+
     try {
-      await options.database.pool.query('select 1')
+      client = await options.database.pool.connect()
+      const connectedAt = performance.now()
+
+      await client.query('select 1')
+      const queriedAt = performance.now()
+
+      request.log.info(
+        {
+          connectMs: Math.round(connectedAt - beforeConnect),
+          idleConnections: options.database.pool.idleCount,
+          queryMs: Math.round(queriedAt - connectedAt),
+          totalConnections: options.database.pool.totalCount,
+          totalMs: Math.round(queriedAt - startedAt),
+          waitingClients: options.database.pool.waitingCount
+        },
+        'Database readiness timing'
+      )
 
       return {
         ok: true,
@@ -29,7 +50,7 @@ export async function registerHealthRoutes(
         timestamp: new Date().toISOString()
       } satisfies ReadinessResponse
     } catch (error) {
-      _request.log.error({ error }, 'Database readiness check failed')
+      request.log.error({ error }, 'Database readiness check failed')
 
       const response: ReadinessResponse = {
         ok: false,
@@ -39,6 +60,8 @@ export async function registerHealthRoutes(
       }
 
       return reply.status(503).send(response)
+    } finally {
+      client?.release()
     }
   })
 }

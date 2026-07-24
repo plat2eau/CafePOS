@@ -30,6 +30,7 @@ type SessionAuthRow = {
   created_at: Date
   last_used_at: Date | null
   access_expires_at: Date
+  access_token_hash?: string
 }
 
 export type CreateAdminUserInput = {
@@ -38,9 +39,8 @@ export type CreateAdminUserInput = {
   role: AdminRole
   displayName: string | null
 }
-
 const accessTokenTtlMs = 15 * 60 * 1000
-const refreshTokenTtlMs = 8 * 60 * 60 * 1000
+const refreshTokenTtlMs = 3 * 24 * 60 * 60 * 1000
 const lastUsedAtUpdateIntervalMs = 60 * 1000
 const authCacheTtlMs = 30 * 1000
 
@@ -114,10 +114,7 @@ async function createSession(
   }
 }
 
-export async function createAdminUser(
-  pool: pg.Pool,
-  input: CreateAdminUserInput
-): Promise<AdminAuthContext> {
+export async function createAdminUser(pool: pg.Pool, input: CreateAdminUserInput): Promise<AdminAuthContext> {
   const email = input.email.trim().toLowerCase()
   const { hash, salt } = await hashPassword(input.password)
   const result = await pool.query<AdminUserRow>(
@@ -146,10 +143,7 @@ export async function createAdminUser(
   return toAuthContext(result.rows[0])
 }
 
-export async function loginAdmin(
-  pool: pg.Pool,
-  input: AdminLoginRequest
-): Promise<AdminLoginResponse | null> {
+export async function loginAdmin(pool: pg.Pool, input: AdminLoginRequest): Promise<AdminLoginResponse | null> {
   const email = input.email.trim().toLowerCase()
   const result = await pool.query<AdminUserRow>(
     `
@@ -203,10 +197,7 @@ export async function verifyAdminAccessToken(
   logDbTiming(traceId, 'verifyAdminAccessToken pool.connect', connectStartedAt)
 
   try {
-  const result = await timedQuery(
-    traceId,
-    'verifyAdminAccessToken select admin session',
-    client.query<SessionAuthRow>(
+  const result = await timedQuery(traceId, 'verifyAdminAccessToken select admin session', client.query<SessionAuthRow>(
       `
         select
           sessions.id,
@@ -226,8 +217,7 @@ export async function verifyAdminAccessToken(
         limit 1
       `,
       [accessTokenHash]
-    )
-  )
+    ))
   const session = result.rows[0]
 
   if (!session) {
@@ -242,7 +232,10 @@ export async function verifyAdminAccessToken(
     await timedQuery(
       traceId,
       'verifyAdminAccessToken update last_used_at',
-      client.query('update public.admin_sessions set last_used_at = now() where id = $1', [session.id])
+      client.query('update public.admin_sessions set last_used_at = now(), refresh_expires_at = $2 where id = $1', [
+        session.id,
+        new Date(Date.now() + refreshTokenTtlMs)
+      ])
     )
   }
 
@@ -280,7 +273,8 @@ export async function refreshAdminSession(
           users.display_name,
           users.created_at,
           sessions.last_used_at,
-          sessions.access_expires_at
+          sessions.access_expires_at,
+          sessions.access_token_hash
         from public.admin_sessions as sessions
         join public.admin_users as users on users.id = sessions.user_id
         where sessions.refresh_token_hash = $1
@@ -299,17 +293,26 @@ export async function refreshAdminSession(
       return null
     }
 
-    accessTokenCache.delete(hashSessionToken(refreshToken))
-    await client.query('update public.admin_sessions set revoked_at = now() where id = $1', [
-      session.id
-    ])
-    const nextSession = await createSession(client, session)
+    const accessToken = createSessionToken()
+    const accessTokenHash = hashSessionToken(accessToken)
+    const refreshExpiresAt = new Date(Date.now() + refreshTokenTtlMs)
+
+    if (session.access_token_hash) {
+      accessTokenCache.delete(session.access_token_hash)
+    }
+
+    await client.query(
+      `update public.admin_sessions
+       set access_token_hash = $2, access_expires_at = $3, refresh_expires_at = $4, last_used_at = now()
+       where id = $1`,
+      [session.id, accessTokenHash, new Date(Date.now() + accessTokenTtlMs), refreshExpiresAt]
+    )
     await client.query('commit')
 
     return {
       ok: true,
       auth: toAuthContext(session),
-      session: nextSession
+      session: { accessToken, refreshToken }
     }
   } catch (error) {
     await client.query('rollback')

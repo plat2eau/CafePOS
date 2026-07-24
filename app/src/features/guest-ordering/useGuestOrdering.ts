@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
 import { searchMenuItems } from '@/lib/menu-search'
@@ -18,13 +18,28 @@ export function useGuestOrdering({
   onOrderSuccess
 }: GuestOrderingExperienceProps) {
   const router = useRouter()
-  const [state, formAction] = useActionState(action, initialState)
   const [note, setNote] = useState('')
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   const [searchQuery, setSearchQuery] = useState('')
   const [showSuccessCard, setShowSuccessCard] = useState(false)
   const [isOrderSheetOpen, setIsOrderSheetOpen] = useState(false)
   const [isNavigatorOpen, setIsNavigatorOpen] = useState(false)
+  const handleOrderAction = useCallback(
+    async (previousState: PlaceOrderActionState, formData: FormData) => {
+      const nextState = await action(previousState, formData)
+
+      if (nextState.status === 'success') {
+        setIsOrderSheetOpen(false)
+        setIsNavigatorOpen(false)
+      } else if (nextState.status === 'error') {
+        setIsOrderSheetOpen(true)
+      }
+
+      return nextState
+    },
+    [action]
+  )
+  const [state, formAction] = useActionState(handleOrderAction, initialState)
   const hasHandledSuccessRef = useRef(false)
   const searchBarWrapRef = useRef<HTMLDivElement | null>(null)
   const floatingOrderBarRef = useRef<HTMLDivElement | null>(null)
@@ -122,7 +137,14 @@ export function useGuestOrdering({
     }
 
     hasHandledSuccessRef.current = false
-  }, [onOrderSuccess, router, state.status, tableId])
+  }, [onOrderSuccess, router, state, tableId])
+
+  useEffect(() => {
+    if (selectedItems.length > 0 && state.status === 'success') {
+      hasHandledSuccessRef.current = false
+      setShowSuccessCard(false)
+    }
+  }, [selectedItems.length, state.status])
 
   useEffect(() => {
     if (!categorySections.length) {

@@ -1,6 +1,7 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import type { GuestSessionActionState } from '@/app/table/[tableId]/actions'
 import FormActionButton from '@/components/FormActionButton'
 import { FlashMessage } from '@/components/ui/flash-message'
@@ -27,10 +28,17 @@ export default function GuestSessionForm({
   initialPhone = '',
   requirePin = false
 }: GuestSessionFormProps) {
+  const router = useRouter()
   const [state, formAction] = useActionState(action, guestSessionInitialState)
   const helperText = requirePin
     ? 'Enter your own details, then use the active session PIN to join this table from this device.'
     : 'These details are only used for your current table order.'
+
+  useEffect(() => {
+    if (state.status === 'success') {
+      router.refresh()
+    }
+  }, [router, state.status])
 
   return (
     <form action={formAction} className="mt-4 flex flex-col gap-4">

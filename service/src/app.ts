@@ -76,7 +76,7 @@ export async function buildApp(config: ServiceConfig) {
     tickets: liveTickets
   })
   await app.register(registerHealthRoutes, { database })
-  await app.register(registerAuthRoutes, { database, liveHub })
+  await app.register(registerAuthRoutes, { database })
   await app.register(registerMenuRoutes, { database })
   await app.register(registerLiveOrderingRoutes, { database, liveHub })
   await app.register(registerAdminLiveRoutes, { database, liveHub })

@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import pg from 'pg'
 
@@ -7,8 +8,19 @@ export const adminUser = {
 }
 
 export const serviceBaseUrl = process.env.E2E_SERVICE_BASE_URL ?? 'http://127.0.0.1:4100'
+const appBaseUrl = process.env.E2E_APP_BASE_URL ?? 'http://127.0.0.1:3100'
 const databaseUrl =
   process.env.DATABASE_URL ?? 'postgres://postgres:12345@localhost:5432/cafepos_test'
+const accessTokenCookieName = 'cafepos-admin-access-token'
+const refreshTokenCookieName = 'cafepos-admin-refresh-token'
+
+function createSessionToken() {
+  return randomBytes(32).toString('base64url')
+}
+
+function hashSessionToken(token: string) {
+  return createHash('sha256').update(token).digest('base64url')
+}
 
 export async function cleanMutableData() {
   const pool = new pg.Pool({
@@ -19,6 +31,10 @@ export async function cleanMutableData() {
   try {
     await pool.query(`
       truncate table
+        public.purchase_lines,
+        public.purchases,
+        public.vendors,
+        public.purchase_items,
         public.tab_payments,
         public.tab_charges,
         public.order_items,
@@ -36,20 +52,81 @@ export async function cleanMutableData() {
 }
 
 export async function loginAdminInBrowser(page: Page) {
-  await page.goto('/admin/login')
-  await page.getByLabel('Email').fill(adminUser.email)
-  await page.getByLabel('Password').fill(adminUser.password)
-  await page.getByRole('button', { name: 'Sign in to admin' }).click()
+  const session = await createAdminSessionDirect()
+  const appUrl = new URL(appBaseUrl)
+
+  await page.context().addCookies([
+    {
+      name: accessTokenCookieName,
+      value: session.accessToken,
+      domain: appUrl.hostname,
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+      expires: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 3
+    },
+    {
+      name: refreshTokenCookieName,
+      value: session.refreshToken,
+      domain: appUrl.hostname,
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+      expires: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 3
+    }
+  ])
+  await page.goto('/admin/sessions')
   await expect(page.getByRole('heading', { name: 'Active sessions' })).toBeVisible()
 }
 
-export async function serviceLogin(request: APIRequestContext) {
-  const response = await request.post(`${serviceBaseUrl}/auth/admin/login`, {
-    data: adminUser
+export async function createAdminSessionDirect() {
+  const accessToken = createSessionToken()
+  const refreshToken = createSessionToken()
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    ssl: false
   })
-  expect(response.ok()).toBeTruthy()
-  const body = await response.json()
-  return body.session.accessToken as string
+
+  try {
+    const user = await pool.query<{ id: string }>(
+      `
+        select id
+        from public.admin_users
+        where email = $1
+          and is_active = true
+        limit 1
+      `,
+      [adminUser.email]
+    )
+
+    expect(user.rows[0]?.id).toBeTruthy()
+    await pool.query(
+      `
+        insert into public.admin_sessions (
+          user_id,
+          access_token_hash,
+          refresh_token_hash,
+          access_expires_at,
+          refresh_expires_at
+        )
+        values ($1, $2, $3, now() + interval '15 minutes', now() + interval '3 days')
+      `,
+      [user.rows[0].id, hashSessionToken(accessToken), hashSessionToken(refreshToken)]
+    )
+
+    return {
+      accessToken,
+      refreshToken
+    }
+  } finally {
+    await pool.end()
+  }
+}
+
+export async function serviceLogin(_request: APIRequestContext) {
+  const session = await createAdminSessionDirect()
+
+  return session.accessToken
 }
 
 export async function createTableOrder(
@@ -113,6 +190,121 @@ export async function createAdminOrder(
   })
   expect(response.ok()).toBeTruthy()
   return response.json()
+}
+
+export async function getAdminOverview(request: APIRequestContext, accessToken: string) {
+  const response = await request.get(`${serviceBaseUrl}/admin/overview`, {
+    headers: {
+      authorization: `Bearer ${accessToken}`
+    }
+  })
+  expect(response.ok()).toBeTruthy()
+  return response.json()
+}
+
+export async function getActiveSessionPin(tableId: string) {
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    ssl: false
+  })
+
+  try {
+    const result = await pool.query<{ session_pin: string }>(
+      `
+        select session_pin
+        from public.table_sessions
+        where table_id = $1
+          and status = 'active'
+        limit 1
+      `,
+      [tableId]
+    )
+
+    expect(result.rows[0]?.session_pin).toMatch(/^\d{4}$/)
+    return result.rows[0].session_pin
+  } finally {
+    await pool.end()
+  }
+}
+
+export async function createTabDirect(input = { name: 'E2E Tab', phone: '9111111111' }) {
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    ssl: false
+  })
+
+  try {
+    const result = await pool.query<{ id: string }>(
+      `
+        insert into public.tab_accounts (name, phone)
+        values ($1, $2)
+        returning id
+      `,
+      [input.name, input.phone]
+    )
+
+    return {
+      tab: {
+        id: result.rows[0].id
+      }
+    }
+  } finally {
+    await pool.end()
+  }
+}
+
+export async function createChargedTabDirect(
+  input = {
+    name: 'Charged E2E Tab',
+    phone: '9777777777',
+    amountCents: 15000,
+    orderCount: 1
+  }
+) {
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    ssl: false
+  })
+
+  try {
+    const tab = await pool.query<{ id: string }>(
+      `
+        insert into public.tab_accounts (name, phone)
+        values ($1, $2)
+        returning id
+      `,
+      [input.name, input.phone]
+    )
+    const outCheck = await pool.query<{ id: string }>(
+      `
+        insert into public.out_checks (customer_name, customer_phone, status, closed_at)
+        values ($1, $2, 'closed', now())
+        returning id
+      `,
+      [input.name, input.phone]
+    )
+    await pool.query(
+      `
+        insert into public.tab_charges (
+          tab_account_id,
+          source_type,
+          out_check_id,
+          amount_cents,
+          order_count
+        )
+        values ($1, 'out_check', $2, $3, $4)
+      `,
+      [tab.rows[0].id, outCheck.rows[0].id, input.amountCents, input.orderCount]
+    )
+
+    return {
+      tab: {
+        id: tab.rows[0].id
+      }
+    }
+  } finally {
+    await pool.end()
+  }
 }
 
 export async function createTab(

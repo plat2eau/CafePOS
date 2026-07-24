@@ -1,22 +1,33 @@
 Code organization rules for this repo:
 
+Guiding principle
+
+0. Prefer repository best practices over mechanical line-count compliance.
+   LOC budgets are guardrails that keep files understandable, not hard blockers.
+   A file landing about 50 LOC above a target is acceptable when splitting it would make ownership, behavior, or reviewability worse.
+   Treat size as a signal to inspect responsibility boundaries, not as a reason to make random tiny files.
+   The real standard is: clear workflow ownership, preserved behavior, testable logic, predictable data flow, and code that future maintainers can navigate without surprises.
+
 Core budgets
 
 1. No React component, hook, helper, client, provider, or type file may exceed 500 LOC.
-   If a change would push a file past 500 LOC, split before implementing.
+   If a change would push a file materially past 500 LOC, split before implementing unless the split would be artificial.
 
 2. Route/action files must stay below 150 LOC.
    This applies to `page.tsx`, `layout.tsx`, `route.ts`, and server `actions.ts`.
    Routes/pages should fetch data, validate params, call auth, and render a feature component only.
    Server actions should parse `FormData`, call a feature/service workflow, revalidate, and return state only.
+   A small overflow is acceptable for cohesive validation/error handling, but not for SQL, business workflows, or large UI/view-model construction.
 
 3. Backend repository/service files should stay below 350 LOC where practical.
    If they grow, extract row types, mappers, query builders, payload builders, and business orchestration.
+   It is better to keep one cohesive repository than to split query fragments so aggressively that behavior becomes harder to trace.
 
 Before changing code
 
 4. Before adding code, check the target file LOC.
-   If it is already above budget, the first step is extraction, not adding more code.
+   If it is already above budget, do a responsibility scan before adding more code.
+   Extract first when the file has mixed responsibilities; otherwise keep the change focused and report the remaining exception.
 
 5. Do a principle scan, not only a line-count scan.
    Treat these as extraction triggers even when the file is under 500 LOC:
@@ -27,6 +38,7 @@ Before changing code
    - component has pure formatting/parsing/calculation helpers inline
    - route/action file builds large payloads or UI-ready view models inline
    - provider/component mixes infrastructure logic with visible UI cards
+   If none of these triggers apply, a modest LOC overage is usually less harmful than a premature abstraction.
 
 Frontend structure
 
@@ -84,47 +96,72 @@ Frontend structure
     If many props are only forwarding workflow state/actions, create a feature hook that returns grouped state and `actions`.
     If a child needs many related primitive props, introduce a small typed object or view model.
 
+16. Keep client/server boundaries explicit.
+    Client components should own interaction state and browser APIs.
+    Server components/routes should own auth checks, data loading, redirects, and cache/revalidation decisions.
+    Do not move code across that boundary just to satisfy a LOC target.
+
 Routes, actions, and backend
 
-16. Backend route files must not contain SQL or business workflows.
+17. Backend route files must not contain SQL or business workflows.
     Use `routes.ts`, `service.ts`, `repository.ts`, `mappers.ts`, `types.ts`.
 
-17. Route/page files must not contain large render JSX, chart rendering, receipt mapping, or dashboard formatting.
+18. Route/page files must not contain large render JSX, chart rendering, receipt mapping, or dashboard formatting.
     Move those into `features/<feature>/...` and render one feature view from the route.
 
-18. Server actions must not contain reusable parsing, normalization, cookie helpers, or repeated revalidation sequences inline.
+19. Server actions must not contain reusable parsing, normalization, cookie helpers, or repeated revalidation sequences inline.
     Move them into `features/<feature>/helpers.ts` or a feature service.
 
-19. Generated or schema-heavy type files should still be kept modular when practical.
+20. Generated or schema-heavy type files should still be kept modular when practical.
     Preserve public imports, but split large maps into grouped type files, for example:
     `database.types.ts`
     `database-tables.types.ts`
     `database-tables.orders.types.ts`
     `database-tables.purchases.types.ts`
 
+21. Auth/session behavior must be deliberate.
+    Admin accounts may have multiple active sessions by default.
+    Normal logout revokes only the current device/session.
+    Use an explicit "log out all devices" workflow for global revocation; do not broadcast global auth invalidation from ordinary logout.
+    Refresh-token flows should preserve the intended session model and avoid accidental cross-device logout.
+
+22. Keep API contracts stable.
+    Do not change endpoint paths, response shapes, cookie names, token semantics, or public type exports unless the request explicitly includes that product/API change.
+    When moving implementation, keep compatibility re-exports where callers already depend on them.
+
 Styling and UI consistency
 
-20. Global CSS may contain only tokens, resets, app shell, and truly shared primitives.
+23. Global CSS may contain only tokens, resets, app shell, and truly shared primitives.
     Feature-specific CSS must move next to the feature/component or become reusable UI primitives.
 
-21. Every large refactor must preserve behavior.
+24. Every large refactor must preserve behavior.
     No visual redesign, no product behavior changes, no endpoint changes, unless explicitly requested.
 
-22. Preserve public imports when extracting.
+25. Preserve public imports when extracting.
     If callers import `BackendHttpError` from `client.ts`, keep a re-export there after moving the implementation.
+
+26. UI extraction must preserve the current product experience.
+    Do not rename labels, rearrange workflows, alter button priority, change empty/loading/error states, or redesign spacing/color while doing structural work unless the user asked for it.
 
 Verification
 
-23. After refactors, run:
+27. After refactors, run:
    `npm run typecheck`
    `npm run lint`
 
-24. After refactors, run a budget scan:
-   - no `*.ts` / `*.tsx` file over 500 LOC
-   - no `page.tsx`, `layout.tsx`, `route.ts`, or `actions.ts` over 150 LOC
+28. After refactors, run a budget/principle scan:
+   - note files materially over 500 LOC
+   - note `page.tsx`, `layout.tsx`, `route.ts`, or `actions.ts` materially over 150 LOC
+   - explain whether remaining exceptions are cohesive or should be future refactor targets
 
-25. Add tests around extracted pure logic or high-risk workflows when practical.
+29. Add tests around extracted pure logic or high-risk workflows when practical.
     Refactors should make behavior easier to test, not just move lines around.
 
-26. Report remaining exceptions explicitly.
+30. Never change product code only to accommodate tests.
+    Tests must reflect real product behavior, production constraints, and user workflows.
+    If tests fail because their setup is unrealistic, fix the test or test environment.
+    Do not weaken security, persistence, validation, timing, routing, or business logic to make a test pass.
+
+31. Report remaining exceptions explicitly.
     A file with `useState` and `useEffect` is acceptable only when it is a focused hook/provider/orchestrator, not a mixed UI + mutation + dialog blob.
+    Mention when a LOC exception is intentionally left because the file remains cohesive.
