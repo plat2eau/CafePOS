@@ -54,6 +54,7 @@ export type MenuTablesConfig = {
 }
 
 type SyncSummary = {
+  cafeId: string
   categoriesUpserted: number
   itemsDeactivated: number
   itemsUpserted: number
@@ -122,9 +123,13 @@ export async function validateMenuTablesConfig(serviceRoot: string): Promise<Men
 
 export async function syncMenuTablesConfig(
   pool: pg.Pool,
-  config: MenuTablesConfig
+  config: MenuTablesConfig,
+  input: {
+    cafeId: string
+  }
 ): Promise<SyncSummary> {
   const client = await pool.connect()
+  const cafeId = input.cafeId
 
   try {
     await client.query('begin')
@@ -132,13 +137,13 @@ export async function syncMenuTablesConfig(
     for (const table of config.tables.tables) {
       await client.query(
         `
-          insert into public.tables (id, label, is_active)
-          values ($1, $2, $3)
-          on conflict (id) do update
+          insert into public.tables (cafe_id, id, label, is_active)
+          values ($1, $2, $3, $4)
+          on conflict (cafe_id, id) do update
           set label = excluded.label,
               is_active = excluded.is_active
         `,
-        [table.id, table.label, table.is_active]
+        [cafeId, table.id, table.label, table.is_active]
       )
     }
 
@@ -147,22 +152,23 @@ export async function syncMenuTablesConfig(
       `
         update public.tables
         set is_active = false
-        where not (id = any($1::text[]))
+        where cafe_id = $1
+          and not (id = any($2::text[]))
           and is_active = true
       `,
-      [tableIds]
+      [cafeId, tableIds]
     )
 
     for (const category of config.menu.categories) {
       await client.query(
         `
-          insert into public.menu_categories (id, name, sort_order)
-          values ($1, $2, $3)
-          on conflict (id) do update
+          insert into public.menu_categories (cafe_id, id, name, sort_order)
+          values ($1, $2, $3, $4)
+          on conflict (cafe_id, id) do update
           set name = excluded.name,
               sort_order = excluded.sort_order
         `,
-        [category.id, category.name, category.sort_order]
+        [cafeId, category.id, category.name, category.sort_order]
       )
     }
 
@@ -170,6 +176,7 @@ export async function syncMenuTablesConfig(
       await client.query(
         `
           insert into public.menu_items (
+            cafe_id,
             id,
             category_id,
             name,
@@ -181,8 +188,8 @@ export async function syncMenuTablesConfig(
             sort_order,
             updated_at
           )
-          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
-          on conflict (id) do update
+          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+          on conflict (cafe_id, id) do update
           set category_id = excluded.category_id,
               name = excluded.name,
               description = excluded.description,
@@ -194,6 +201,7 @@ export async function syncMenuTablesConfig(
               updated_at = now()
         `,
         [
+          cafeId,
           item.id,
           item.category_id,
           item.name,
@@ -213,15 +221,17 @@ export async function syncMenuTablesConfig(
         update public.menu_items
         set is_available = false,
             updated_at = now()
-        where not (id = any($1::text[]))
+        where cafe_id = $1
+          and not (id = any($2::text[]))
           and is_available = true
       `,
-      [itemIds]
+      [cafeId, itemIds]
     )
 
     await client.query('commit')
 
     return {
+      cafeId,
       categoriesUpserted: config.menu.categories.length,
       itemsDeactivated: deactivatedItems.rowCount ?? 0,
       itemsUpserted: config.menu.items.length,

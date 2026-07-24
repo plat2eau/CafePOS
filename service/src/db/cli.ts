@@ -17,6 +17,10 @@ import {
   validateMenuTablesConfig
 } from '../config-sync/menu-tables.js'
 import { createAdminUser } from '../domains/auth/repository.js'
+import {
+  defaultCafeId,
+  ensureDefaultCafeMembershipForAdmin
+} from '../domains/tenancy/repository.js'
 import { loadServiceEnvFile } from '../infra/config/dotenv.js'
 import { loadConfig } from '../infra/config/env.js'
 
@@ -191,6 +195,10 @@ async function createAdmin(): Promise<void> {
     role: parsed.ADMIN_ROLE as AdminRole,
     displayName: parsed.ADMIN_DISPLAY_NAME?.trim() || null
   })
+  await ensureDefaultCafeMembershipForAdmin(pool, {
+    legacyRole: auth.profile.role,
+    userId: auth.userId
+  })
 
   console.log(`created admin ${auth.email} (${auth.profile.role})`)
 }
@@ -215,9 +223,16 @@ async function validateConfig(): Promise<void> {
 }
 
 async function syncConfig(): Promise<void> {
+  const envSchema = z.object({
+    CAFE_ID: z.string().uuid().default(defaultCafeId)
+  })
+  const parsed = envSchema.parse(process.env)
   const config = await loadMenuTablesConfig(serviceRoot)
-  const summary = await syncMenuTablesConfig(pool, config)
+  const summary = await syncMenuTablesConfig(pool, config, {
+    cafeId: parsed.CAFE_ID
+  })
 
+  console.log(`sync cafe ${summary.cafeId}`)
   console.log(`upsert tables ${summary.tablesUpserted}`)
   console.log(`deactivate tables ${summary.tablesDeactivated}`)
   console.log(`upsert menu categories ${summary.categoriesUpserted}`)

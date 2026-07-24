@@ -1,5 +1,21 @@
 Code organization rules for this repo:
 
+SaaS roadmap source of truth
+
+- For SaaS, tenant, auth/role, provisioning, subscription, support-console, reporting/export,
+  production trust, or native hardware work, read the relevant docs in
+  `docs/saas-roadmap/` before implementing.
+- Start with `docs/saas-roadmap/README.md` and `docs/saas-roadmap/phases-and-features.md`,
+  then open the current phase file and any linked phase artifacts.
+- Phase 00 architecture decisions live in `docs/saas-roadmap/phase-00/architecture-decisions.md`.
+  Follow the documented hybrid tenant URL strategy: current Vercel path-based cafe slugs such as
+  `/c/[cafeSlug]/table/[tableId]`, and future cafe subdomains such as
+  `https://[cafeSlug].cafepos.in/table/[tableId]`.
+- Do not invent a conflicting tenant, auth/session, role, subscription, support, or native bridge
+  design without first updating the roadmap decision docs.
+- Implement one roadmap milestone or one narrow workflow at a time. Keep tenant isolation,
+  backend authorization, tests, and verification attached to the same slice.
+
 Guiding principle
 
 0. Prefer repository best practices over mechanical line-count compliance.
