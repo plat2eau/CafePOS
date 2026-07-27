@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { SummaryRow } from '@/components/ui/summary-row'
+import { SurfaceCard } from '@/components/ui/surface-card'
 import type { AdminPurchase } from '@/lib/admin-data'
 import { formatDate, formatDateTime, formatStatus, toPrice } from './helpers'
 import type { RemovePurchaseTarget } from './types'
@@ -27,7 +28,7 @@ export function PurchaseLedger({
           </div>
         </div>
 
-        <div className="purchaseLedgerGrid">
+        <div className="grid gap-3 md:grid-cols-2">
           {purchases.length === 0 ? (
             <p className="finePrint">No purchases recorded yet.</p>
           ) : (
@@ -58,7 +59,7 @@ function PurchaseLedgerCard({
   onRemovePurchase
 }: PurchaseLedgerCardProps) {
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--card-bg)] p-4">
+    <SurfaceCard>
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -75,7 +76,7 @@ function PurchaseLedgerCard({
         <div className="flex flex-wrap items-center gap-2 md:justify-end">
           <strong>{toPrice(purchase.total_cents)}</strong>
           <Button
-            className="purchaseIconButton"
+            className="size-9 rounded-full text-lg leading-none"
             size="icon"
             variant="secondary"
             type="button"
@@ -86,7 +87,7 @@ function PurchaseLedgerCard({
             Edit
           </Button>
           <Button
-            className="purchaseIconButton"
+            className="size-9 rounded-full text-lg leading-none"
             size="icon"
             variant="secondary"
             type="button"
@@ -119,6 +120,6 @@ function PurchaseLedgerCard({
           <span>{formatDateTime(purchase.updated_at)}</span>
         </SummaryRow>
       </div>
-    </div>
+    </SurfaceCard>
   )
 }

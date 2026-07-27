@@ -1,5 +1,6 @@
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
+import { Switch } from '@/components/ui/switch'
 import type { AdminPurchaseItem, AdminVendor } from '@/lib/admin-data'
 
 type PurchaseAdminPanelsProps = {
@@ -57,19 +58,12 @@ function VendorManagementPanel({
               {vendor.name}
               {vendor.phone ? ` - ${vendor.phone}` : ''}
             </span>
-            <label className="adminSwitch">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={vendor.is_active}
-                disabled={pendingToggleKey === `vendor-${vendor.id}`}
-                aria-label={`${vendor.is_active ? 'Deactivate' : 'Reactivate'} ${vendor.name}`}
-                onChange={() => onToggleVendor(vendor)}
-              />
-              <span className="adminSwitchTrack" aria-hidden="true">
-                <span className="adminSwitchThumb" />
-              </span>
-            </label>
+            <Switch
+              checked={vendor.is_active}
+              disabled={pendingToggleKey === `vendor-${vendor.id}`}
+              aria-label={`${vendor.is_active ? 'Deactivate' : 'Reactivate'} ${vendor.name}`}
+              onCheckedChange={() => onToggleVendor(vendor)}
+            />
           </SummaryRow>
         ))}
       </div>
@@ -98,19 +92,12 @@ function PurchaseItemCatalogPanel({
         {purchaseItems.map((purchaseItem) => (
           <SummaryRow key={purchaseItem.id}>
             <span>{purchaseItem.name}</span>
-            <label className="adminSwitch">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={purchaseItem.is_active}
-                disabled={pendingToggleKey === `item-${purchaseItem.id}`}
-                aria-label={`${purchaseItem.is_active ? 'Deactivate' : 'Reactivate'} ${purchaseItem.name}`}
-                onChange={() => onTogglePurchaseItem(purchaseItem)}
-              />
-              <span className="adminSwitchTrack" aria-hidden="true">
-                <span className="adminSwitchThumb" />
-              </span>
-            </label>
+            <Switch
+              checked={purchaseItem.is_active}
+              disabled={pendingToggleKey === `item-${purchaseItem.id}`}
+              aria-label={`${purchaseItem.is_active ? 'Deactivate' : 'Reactivate'} ${purchaseItem.name}`}
+              onCheckedChange={() => onTogglePurchaseItem(purchaseItem)}
+            />
           </SummaryRow>
         ))}
       </div>

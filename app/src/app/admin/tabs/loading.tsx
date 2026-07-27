@@ -1,21 +1,24 @@
+import { LoadingSkeletonCard } from '@/components/PageLoadingState'
 import { SectionCard } from '@/components/ui/section-card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SurfaceCard } from '@/components/ui/surface-card'
 
 function LoadingTabCard() {
   return (
-    <div className="tabAccountCard loadingCard" aria-hidden="true">
+    <SurfaceCard className="flex min-w-0 flex-col gap-3" aria-hidden="true">
       <div className="sectionStack compact">
-        <div className="loadingLine loadingLineShort" />
-        <div className="loadingLine loadingLineMedium" />
-        <div className="loadingLine loadingLineBody" />
+        <Skeleton className="h-3 w-[min(140px,42%)] rounded-full" />
+        <Skeleton className="h-4.5 w-[min(280px,72%)] rounded-full" />
+        <Skeleton className="h-3.5 w-[min(520px,100%)] rounded-full" />
       </div>
       <div className="dialogSummary">
         <div className="sectionStack compact">
-          <div className="loadingLine loadingLineBody" />
-          <div className="loadingLine loadingLineMedium" />
-          <div className="loadingLine loadingLineShort" />
+          <Skeleton className="h-3.5 w-[min(520px,100%)] rounded-full" />
+          <Skeleton className="h-4.5 w-[min(280px,72%)] rounded-full" />
+          <Skeleton className="h-3 w-[min(140px,42%)] rounded-full" />
         </div>
       </div>
-    </div>
+    </SurfaceCard>
   )
 }
 
@@ -27,33 +30,27 @@ export default function AdminTabsLoading() {
           <div className="adminConsoleHeader">
             <div className="heroHeader compact">
               <p className="eyebrow">Tabs</p>
-              <div className="loadingLine loadingLineTitle" />
-              <div className="loadingLine loadingLineBody" />
+              <Skeleton className="h-7 w-[min(420px,88%)] rounded-full" />
+              <Skeleton className="h-3.5 w-[min(520px,100%)] rounded-full" />
             </div>
-            <div className="loadingLine loadingLineMedium" aria-hidden="true" />
+            <Skeleton className="h-4.5 w-[min(280px,72%)] rounded-full" aria-hidden="true" />
           </div>
 
           <div className="compactGrid">
-            <SectionCard className="loadingCard">
-              <div className="loadingLine loadingLineShort" />
-              <div className="loadingLine loadingLineMedium" />
-            </SectionCard>
-            <SectionCard className="loadingCard">
-              <div className="loadingLine loadingLineShort" />
-              <div className="loadingLine loadingLineMedium" />
-            </SectionCard>
+            <LoadingSkeletonCard />
+            <LoadingSkeletonCard />
           </div>
 
           <SectionCard>
-            <div className="purchaseLedgerGrid">
+            <div className="grid gap-3 md:grid-cols-2">
               {Array.from({ length: 4 }).map((_, index) => (
                 <LoadingTabCard key={index} />
               ))}
             </div>
           </SectionCard>
 
-          <div className="loadingScreenLabel" aria-live="polite">
-            <span className="loadingPulseDot" aria-hidden="true" />
+          <div className="inline-flex items-center gap-2.5 font-semibold text-[var(--muted)]" aria-live="polite">
+            <Skeleton className="size-2.5 rounded-full bg-primary" aria-hidden="true" />
             Loading customer tabs
           </div>
         </div>

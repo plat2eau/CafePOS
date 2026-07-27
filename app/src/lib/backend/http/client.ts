@@ -48,6 +48,7 @@ import { BackendHttpError, type HttpClientOptions, type RequestOptions } from '.
 export { BackendHttpError } from './types'
 
 const getGuestTenantPrefix = (cafeSlug?: string) => cafeSlug ? `/c/${encodeURIComponent(cafeSlug)}` : ''
+type CafeHeaderOptions = { cafeId?: string }
 export class BackendHttpClient {
   private readonly baseUrl: URL; private readonly timeoutMs: number
 
@@ -239,23 +240,22 @@ export class BackendHttpClient {
     })
   }
 
-  async createAdminOrder(accessToken: string, input: unknown): Promise<unknown> {
+  async createAdminOrder(accessToken: string, input: unknown, options: CafeHeaderOptions = {}): Promise<unknown> {
     return this.request('/admin/orders', {
       accessToken,
+      cafeId: options.cafeId,
       method: 'POST',
       body: input,
       schema: z.unknown()
     })
   }
 
-  async updateAdminOrderStatus(
-    accessToken: string,
-    input: { nextStatus: string; orderId: string; tableId: string }
-  ): Promise<unknown> {
+  async updateAdminOrderStatus(accessToken: string, input: { nextStatus: string; orderId: string; tableId: string }, options: CafeHeaderOptions = {}): Promise<unknown> {
     return this.request(
       `/admin/tables/${encodeURIComponent(input.tableId)}/orders/${encodeURIComponent(input.orderId)}`,
       {
         accessToken,
+        cafeId: options.cafeId,
         method: 'PATCH',
         body: {
           status: input.nextStatus
@@ -265,14 +265,12 @@ export class BackendHttpClient {
     )
   }
 
-  async updateAdminOrderItem(
-    accessToken: string,
-    input: { action: string; itemId: string; orderId: string }
-  ): Promise<unknown> {
+  async updateAdminOrderItem(accessToken: string, input: { action: string; itemId: string; orderId: string }, options: CafeHeaderOptions = {}): Promise<unknown> {
     return this.request(
       `/admin/orders/${encodeURIComponent(input.orderId)}/items/${encodeURIComponent(input.itemId)}`,
       {
         accessToken,
+        cafeId: options.cafeId,
         method: 'PATCH',
         body: {
           action: input.action
@@ -282,12 +280,10 @@ export class BackendHttpClient {
     )
   }
 
-  async clearTableSession(
-    accessToken: string,
-    input: { sessionId: string; tableId: string }
-  ): Promise<unknown> {
+  async clearTableSession(accessToken: string, input: { sessionId: string; tableId: string }, options: CafeHeaderOptions = {}): Promise<unknown> {
     return this.request(`/admin/tables/${encodeURIComponent(input.tableId)}/session`, {
       accessToken,
+      cafeId: options.cafeId,
       method: 'DELETE',
       body: {
         sessionId: input.sessionId
@@ -296,59 +292,63 @@ export class BackendHttpClient {
     })
   }
 
-  async getMenuCategories(): Promise<unknown> {
-    return this.request('/menu/categories', {
+  async getMenuCategories(input: { cafeSlug?: string } = {}): Promise<unknown> {
+    const params = new URLSearchParams()
+    if (input.cafeSlug) params.set('cafeSlug', input.cafeSlug)
+
+    return this.request(`/menu/categories${params.size > 0 ? `?${params}` : ''}`, {
       schema: z.unknown()
     })
   }
 
-  async getMenuItems(): Promise<unknown> {
-    return this.request('/menu/items', {
+  async getMenuItems(input: { cafeSlug?: string } = {}): Promise<unknown> {
+    const params = new URLSearchParams()
+    if (input.cafeSlug) params.set('cafeSlug', input.cafeSlug)
+
+    return this.request(`/menu/items${params.size > 0 ? `?${params}` : ''}`, {
       schema: z.unknown()
     })
   }
 
-  async getTables(): Promise<unknown> {
-    return this.request('/menu/tables', {
+  async getTables(input: { cafeSlug?: string } = {}): Promise<unknown> {
+    const params = new URLSearchParams()
+    if (input.cafeSlug) params.set('cafeSlug', input.cafeSlug)
+
+    return this.request(`/menu/tables${params.size > 0 ? `?${params}` : ''}`, {
       schema: z.unknown()
     })
   }
 
-  async getTabs(accessToken: string): Promise<AdminTabsData> {
+  async getTabs(accessToken: string, options: CafeHeaderOptions = {}): Promise<AdminTabsData> {
     return this.request('/admin/tabs', {
       accessToken,
+      cafeId: options.cafeId,
       schema: adminTabsDataSchema
     })
   }
 
-  async getTabDetail(
-    accessToken: string,
-    input: { tabId: string }
-  ): Promise<AdminTabDetailData> {
+  async getTabDetail(accessToken: string, input: { tabId: string }, options: CafeHeaderOptions = {}): Promise<AdminTabDetailData> {
     return this.request(`/admin/tabs/${encodeURIComponent(input.tabId)}`, {
       accessToken,
+      cafeId: options.cafeId,
       schema: adminTabDetailDataSchema
     })
   }
 
-  async createTab(
-    accessToken: string,
-    input: { name: string; phone: string }
-  ): Promise<CreateTabResponse> {
+  async createTab(accessToken: string, input: { name: string; phone: string }, options: CafeHeaderOptions = {}): Promise<CreateTabResponse> {
     return this.request('/admin/tabs', {
       accessToken,
+      cafeId: options.cafeId,
       method: 'POST',
       body: input,
       schema: createTabResponseSchema
     })
   }
 
-  async addTabPayment(
-    accessToken: string,
-    input: { amountCents: number; tabId: string }
-  ): Promise<AddTabPaymentResponse> {
+  async addTabPayment(accessToken: string, input: { amountCents: number; tabId: string }, options: CafeHeaderOptions = {}): Promise<AddTabPaymentResponse> {
     return this.request(`/admin/tabs/${encodeURIComponent(input.tabId)}/payments`, {
       accessToken,
+      cafeId: options.cafeId,
       method: 'POST',
       body: {
         amountCents: input.amountCents
@@ -357,14 +357,12 @@ export class BackendHttpClient {
     })
   }
 
-  async transferTableSessionToTab(
-    accessToken: string,
-    input: { sessionId: string; tabAccountId: string; tableId: string }
-  ): Promise<MutationOkResponse> {
+  async transferTableSessionToTab(accessToken: string, input: { sessionId: string; tabAccountId: string; tableId: string }, options: CafeHeaderOptions = {}): Promise<MutationOkResponse> {
     return this.request(
       `/admin/tables/${encodeURIComponent(input.tableId)}/session/${encodeURIComponent(input.sessionId)}/transfer-to-tab`,
       {
         accessToken,
+        cafeId: options.cafeId,
         method: 'POST',
         body: {
           tabAccountId: input.tabAccountId
@@ -374,33 +372,27 @@ export class BackendHttpClient {
     )
   }
 
-  async getOutCheckReceipt(
-    accessToken: string,
-    input: { outCheckId: string }
-  ): Promise<OutCheckReceiptResponse> {
+  async getOutCheckReceipt(accessToken: string, input: { outCheckId: string }, options: CafeHeaderOptions = {}): Promise<OutCheckReceiptResponse> {
     return this.request(`/admin/out-checks/${encodeURIComponent(input.outCheckId)}/receipt`, {
       accessToken,
+      cafeId: options.cafeId,
       schema: outCheckReceiptResponseSchema
     })
   }
 
-  async closeOutCheck(
-    accessToken: string,
-    input: { outCheckId: string }
-  ): Promise<MutationOkResponse> {
+  async closeOutCheck(accessToken: string, input: { outCheckId: string }, options: CafeHeaderOptions = {}): Promise<MutationOkResponse> {
     return this.request(`/admin/out-checks/${encodeURIComponent(input.outCheckId)}/close`, {
       accessToken,
+      cafeId: options.cafeId,
       method: 'POST',
       schema: mutationOkResponseSchema
     })
   }
 
-  async transferOutCheckToTab(
-    accessToken: string,
-    input: { outCheckId: string; tabAccountId: string }
-  ): Promise<MutationOkResponse> {
+  async transferOutCheckToTab(accessToken: string, input: { outCheckId: string; tabAccountId: string }, options: CafeHeaderOptions = {}): Promise<MutationOkResponse> {
     return this.request(`/admin/out-checks/${encodeURIComponent(input.outCheckId)}/transfer-to-tab`, {
       accessToken,
+      cafeId: options.cafeId,
       method: 'POST',
       body: {
         tabAccountId: input.tabAccountId

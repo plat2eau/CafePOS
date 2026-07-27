@@ -1,4 +1,5 @@
 import { EmptyStateCard, OrderCard } from '@/components/AppCards'
+import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/ui/status-badge'
 
 type GuestOrderHistoryItem = {
@@ -44,18 +45,18 @@ export default function GuestOrderHistory({
 }: GuestOrderHistoryProps) {
   return (
     <div className="sectionStack">
-      <div className="guestOrderHistoryHeader">
+      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-2 [&_h2]:m-0 [&_h2]:text-[clamp(1.05rem,1.8vw,1.3rem)] [&_h2]:leading-[1.1]">
         <h2>Past orders</h2>
         {accessibleSessionId ? (
           <div className="metaPillRow">
-            <span className="metaPill">
+            <Badge variant="meta">
               {adminPreview ? 'Admin preview mode' : 'Auto-refreshes every 5 seconds'}
-            </span>
+            </Badge>
           </div>
         ) : null}
       </div>
 
-      <div className="guestOrderHistoryList">
+      <div className="flex flex-col gap-3.5 [&_.guestOrderHistoryCard+_.guestOrderHistoryCard]:border-t-[3px] [&_.guestOrderHistoryCard+_.guestOrderHistoryCard]:border-[rgb(var(--accent-rgb)/0.18)] [&_.guestOrderHistoryCard+_.guestOrderHistoryCard]:pt-3.5">
         {!accessibleSessionId ? (
           <EmptyStateCard
             eyebrow="Session required"
@@ -75,7 +76,7 @@ export default function GuestOrderHistory({
         ) : orders && orders.length > 0 ? (
           orders.map((order) => (
             <OrderCard
-              className="guestOrderHistoryCard"
+              className="guestOrderHistoryCard w-full rounded-none border-0 bg-transparent p-0 shadow-none"
               key={order.id}
               title={`Order ${order.id.slice(0, 8)}`}
               timestamp={new Intl.DateTimeFormat('en-IN', {

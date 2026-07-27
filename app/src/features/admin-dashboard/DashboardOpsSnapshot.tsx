@@ -1,6 +1,7 @@
 import { MetricCard } from '@/components/AppCards'
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
+import { SurfaceCard } from '@/components/ui/surface-card'
 import type { AdminDashboardData } from '@/lib/admin-data'
 import { formatMinutes, formatTimestamp } from './helpers'
 
@@ -47,7 +48,7 @@ export function DashboardOpsSnapshot({ dashboard }: DashboardOpsSnapshotProps) {
       </div>
 
       {dashboard.opsSnapshot.longestOpenTableSession ? (
-        <div className="stack">
+        <SurfaceCard className="stack">
           <SummaryRow>
             <strong>Longest open table</strong>
             <span>Table {dashboard.opsSnapshot.longestOpenTableSession.tableId}</span>
@@ -60,7 +61,7 @@ export function DashboardOpsSnapshot({ dashboard }: DashboardOpsSnapshotProps) {
             <span>Started</span>
             <span>{formatTimestamp(dashboard.opsSnapshot.longestOpenTableSession.startedAt)}</span>
           </SummaryRow>
-        </div>
+        </SurfaceCard>
       ) : null}
     </SectionCard>
   )

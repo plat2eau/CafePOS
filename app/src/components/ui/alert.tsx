@@ -6,10 +6,8 @@ const alertVariants = cva('relative w-full rounded-[14px] border px-4 py-3 text-
   variants: {
     variant: {
       default: 'border-border bg-card text-card-foreground',
-      success:
-        'border-[rgb(84_133_94_/_0.24)] bg-[rgba(84,133,94,0.14)] text-[#2d6b38]',
-      destructive:
-        'border-[rgb(176_76_61_/_0.24)] bg-[rgba(176,76,61,0.14)] text-[#8a2d24]'
+      success: 'border-transparent bg-[var(--success-glow)] text-[#2d6b38]',
+      destructive: 'border-transparent bg-destructive/15 text-destructive'
     }
   },
   defaultVariants: {

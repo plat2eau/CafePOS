@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { FormField, FormLabel } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { LoadingButton } from '@/components/ui/loading-button'
 
@@ -41,17 +42,17 @@ export function CreateTabDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="sectionStack compact">
-          <div className="formField">
-            <label htmlFor="tab-name">Name</label>
+          <FormField>
+            <FormLabel htmlFor="tab-name">Name</FormLabel>
             <Input
               id="tab-name"
               type="text"
               value={name}
               onChange={(event) => onNameChange(event.target.value)}
             />
-          </div>
-          <div className="formField">
-            <label htmlFor="tab-phone">Phone number</label>
+          </FormField>
+          <FormField>
+            <FormLabel htmlFor="tab-phone">Phone number</FormLabel>
             <Input
               id="tab-phone"
               type="tel"
@@ -59,7 +60,7 @@ export function CreateTabDialog({
               value={phone}
               onChange={(event) => onPhoneChange(event.target.value)}
             />
-          </div>
+          </FormField>
         </div>
         <DialogFooter>
           <LoadingButton

@@ -1,6 +1,7 @@
 'use client'
 
 import { EmptyStateCard } from '@/components/AppCards'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   buildReceiptQrValue,
@@ -37,13 +38,12 @@ export default function GuestPaymentTab({
   const discountLabel = receiptPayload ? getReceiptDiscountLabel(receiptPayload) : null
 
   return (
-    <div className="sectionStack guestPaymentTabContent">
-      <div className="guestOrderHistoryHeader">
+    <div className="sectionStack gap-3.5">
+      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-2 [&_h2]:m-0 [&_h2]:text-[clamp(1.05rem,1.8vw,1.3rem)] [&_h2]:leading-[1.1]">
         <h2>Payment</h2>
         {accessibleSessionId && adminPreview ? (
           <div className="metaPillRow">
-            <span className="metaPill">Admin preview mode
-            </span>
+            <Badge variant="meta">Admin preview mode</Badge>
           </div>
         ) : null}
       </div>
@@ -65,13 +65,17 @@ export default function GuestPaymentTab({
         />
       ) : (
         <>
-          <div className="guestPaymentActions">
-            <Button type="button" className="guestUpiButton" onClick={openUpi}>
+          <div className="pt-1">
+            <Button
+              type="button"
+              className="min-h-[42px] w-full rounded-full font-semibold dark:border-[rgb(var(--accent-rgb)/0.5)] dark:bg-[rgb(var(--accent-rgb)/1)] dark:text-[#08131f] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_8px_18px_rgb(3_10_20/0.18)]"
+              onClick={openUpi}
+            >
               Pay by UPI
             </Button>
           </div>
 
-          <article className="receiptPaperCard guestReceiptPaperCard">
+          <article className="receiptPaperCard w-[min(420px,100%)] px-[18px] py-[22px_24px] max-sm:px-4 max-sm:py-5">
             <header className="receiptHeader">
               <h1>{cafeReceiptHeader.name}</h1>
               <p>{cafeReceiptHeader.address}</p>
@@ -117,7 +121,7 @@ export default function GuestPaymentTab({
                     ))}
                   </tbody>
                 </table>
-                {order.note ? <p className="guestReceiptNote">Note: {order.note}</p> : null}
+                {order.note ? <p className="mt-2.5 mb-0 text-[0.88rem] text-[var(--muted)]">Note: {order.note}</p> : null}
                 <div className="summaryRow receiptOrderTotal">
                   <span>Order total</span>
                   <strong>{toReceiptPrice(order.totalCents)}</strong>

@@ -150,34 +150,44 @@ Styling and UI consistency
 23. Global CSS may contain only tokens, resets, app shell, and truly shared primitives.
     Feature-specific CSS must move next to the feature/component or become reusable UI primitives.
 
-24. Every large refactor must preserve behavior.
+24. When creating a new UI component, first check whether the component already exists in
+    the shadcn/ui library or in `app/src/components/ui`.
+    Use the existing shadcn-style primitive when it exists.
+    If it does not exist, create the smallest reasonable component by composing existing
+    shadcn-style primitives before adding custom markup or CSS.
+
+25. When working near code for a component that could migrate to an existing shadcn/ui
+    primitive with minimal changes, ask the user whether they want that migration included.
+    Keep the current task focused unless the user approves the nearby migration.
+
+26. Every large refactor must preserve behavior.
     No visual redesign, no product behavior changes, no endpoint changes, unless explicitly requested.
 
-25. Preserve public imports when extracting.
+27. Preserve public imports when extracting.
     If callers import `BackendHttpError` from `client.ts`, keep a re-export there after moving the implementation.
 
-26. UI extraction must preserve the current product experience.
+28. UI extraction must preserve the current product experience.
     Do not rename labels, rearrange workflows, alter button priority, change empty/loading/error states, or redesign spacing/color while doing structural work unless the user asked for it.
 
 Verification
 
-27. After refactors, run:
+29. After refactors, run:
    `npm run typecheck`
    `npm run lint`
 
-28. After refactors, run a budget/principle scan:
+30. After refactors, run a budget/principle scan:
    - note files materially over 500 LOC
    - note `page.tsx`, `layout.tsx`, `route.ts`, or `actions.ts` materially over 150 LOC
    - explain whether remaining exceptions are cohesive or should be future refactor targets
 
-29. Add tests around extracted pure logic or high-risk workflows when practical.
+31. Add tests around extracted pure logic or high-risk workflows when practical.
     Refactors should make behavior easier to test, not just move lines around.
 
-30. Never change product code only to accommodate tests.
+32. Never change product code only to accommodate tests.
     Tests must reflect real product behavior, production constraints, and user workflows.
     If tests fail because their setup is unrealistic, fix the test or test environment.
     Do not weaken security, persistence, validation, timing, routing, or business logic to make a test pass.
 
-31. Report remaining exceptions explicitly.
+33. Report remaining exceptions explicitly.
     A file with `useState` and `useEffect` is acceptable only when it is a focused hook/provider/orchestrator, not a mixed UI + mutation + dialog blob.
     Mention when a LOC exception is intentionally left because the file remains cohesive.

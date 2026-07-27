@@ -6,6 +6,7 @@ import {
 } from '@/app/table/[tableId]/actions'
 import { buildTableReceiptPayload } from '@/features/table-page/receipt'
 import { TableOrderingPageView } from '@/features/table-page/TableOrderingPageView'
+import '@/features/table-page/customer.css'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import {

@@ -11,7 +11,12 @@ type AdminNoticeCardProps = {
 
 export function AdminNoticeCard({ notice, onDismiss, onOpenSessions }: AdminNoticeCardProps) {
   return (
-    <SectionCard as="article" className="adminAlertPopup" key={notice.id} tone="support">
+    <SectionCard
+      as="article"
+      className="w-full shadow-[0_18px_40px_rgb(var(--shadow-rgb)/0.18)] backdrop-blur-xl"
+      key={notice.id}
+      tone="support"
+    >
       <p className="eyebrow">{notice.kind === 'order' ? 'New order' : 'Server call'}</p>
       <h2>{notice.title}</h2>
       <p>{notice.message}</p>

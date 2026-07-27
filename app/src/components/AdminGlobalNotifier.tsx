@@ -39,7 +39,11 @@ export default function AdminGlobalNotifier() {
   }
 
   return (
-    <div className="adminNotifierStack" aria-live="polite" aria-atomic="false">
+    <div
+      className="fixed bottom-4 right-4 z-40 flex w-[min(420px,calc(100vw-32px))] flex-col gap-3"
+      aria-live="polite"
+      aria-atomic="false"
+    >
       {!sound.isSoundReady && !sound.isSoundPromptDismissed ? (
         <AdminSoundPrompt
           isTestingSound={sound.isTestingSound}

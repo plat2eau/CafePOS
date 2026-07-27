@@ -37,11 +37,16 @@ type AdminLiveSyncContextValue = {
 
 type AdminLiveSyncProviderProps = {
   children: ReactNode
+  cafeId: string
   initialOverview: AdminOverviewData
 }
 
 const AdminLiveSyncContext = createContext<AdminLiveSyncContextValue | null>(null)
 const seenNoticeStorageKey = 'cafepos-admin-seen-notices'
+
+function getSeenNoticeStorageKey(cafeId: string) {
+  return `${seenNoticeStorageKey}:${cafeId}`
+}
 
 function toPrice(priceCents: number) {
   return new Intl.NumberFormat('en-IN', {
@@ -83,6 +88,7 @@ function getOverviewServiceRequestIds(overview: AdminOverviewData) {
 }
 
 export function AdminLiveSyncProvider({
+  cafeId,
   children,
   initialOverview
 }: AdminLiveSyncProviderProps) {
@@ -99,6 +105,7 @@ export function AdminLiveSyncProvider({
   const previousOrderIdsRef = useRef(getOverviewOrderIds(initialOverview))
   const previousServiceRequestIdsRef = useRef(getOverviewServiceRequestIds(initialOverview))
   const seenNoticeIdsRef = useRef<Set<string>>(new Set())
+  const currentSeenNoticeStorageKey = useMemo(() => getSeenNoticeStorageKey(cafeId), [cafeId])
 
   const handleAuthFailure = useCallback(() => {
     if (isHandlingAuthFailureRef.current) {
@@ -114,8 +121,8 @@ export function AdminLiveSyncProvider({
 
   const persistSeenNoticeIds = useCallback((nextIds: Set<string>) => {
     seenNoticeIdsRef.current = nextIds
-    window.sessionStorage.setItem(seenNoticeStorageKey, JSON.stringify(Array.from(nextIds)))
-  }, [])
+    window.sessionStorage.setItem(currentSeenNoticeStorageKey, JSON.stringify(Array.from(nextIds)))
+  }, [currentSeenNoticeStorageKey])
 
   const reconcileOverview = useCallback(
     (nextOverview: AdminOverviewData) => {
@@ -226,17 +233,31 @@ export function AdminLiveSyncProvider({
   })
 
   useEffect(() => {
+    previousOrderIdsRef.current = getOverviewOrderIds(initialOverview)
+    previousServiceRequestIdsRef.current = getOverviewServiceRequestIds(initialOverview)
+    refreshRequestRef.current = null
+    needsFollowUpRefreshRef.current = false
+    setOverview(initialOverview)
+    setNotices([])
+    setError(null)
+    setIsLoading(false)
+    setLastSyncedAt(new Date())
+  }, [cafeId, initialOverview])
+
+  useEffect(() => {
     mountedRef.current = true
     setLastSyncedAt(new Date())
 
-    const storedSeenNotices = window.sessionStorage.getItem(seenNoticeStorageKey)
+    const storedSeenNotices = window.sessionStorage.getItem(currentSeenNoticeStorageKey)
 
     if (storedSeenNotices) {
       try {
         seenNoticeIdsRef.current = new Set(JSON.parse(storedSeenNotices) as string[])
       } catch {
-        window.sessionStorage.removeItem(seenNoticeStorageKey)
+        window.sessionStorage.removeItem(currentSeenNoticeStorageKey)
       }
+    } else {
+      seenNoticeIdsRef.current = new Set()
     }
 
     const onVisibilityChange = () => {
@@ -251,7 +272,7 @@ export function AdminLiveSyncProvider({
       mountedRef.current = false
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [refreshOverview])
+  }, [currentSeenNoticeStorageKey, refreshOverview])
 
   const value = useMemo<AdminLiveSyncContextValue>(
     () => ({

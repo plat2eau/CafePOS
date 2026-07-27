@@ -14,7 +14,6 @@ type UseKotPrintWorkflowOptions = {
   tableLabelById: Map<string, string>
   setFlash: (flash: FlashState | null) => void
   onUnauthorized: () => void
-  onOpenTableMenuChange: (tableId: string | null) => void
 }
 
 export function useKotPrintWorkflow({
@@ -22,8 +21,7 @@ export function useKotPrintWorkflow({
   ordersByTable,
   tableLabelById,
   setFlash,
-  onUnauthorized,
-  onOpenTableMenuChange
+  onUnauthorized
 }: UseKotPrintWorkflowOptions) {
   const [pendingTableId, setPendingTableId] = useState<string | null>(null)
   const [dialogTableId, setDialogTableId] = useState<string | null>(null)
@@ -54,7 +52,6 @@ export function useKotPrintWorkflow({
     }
 
     setFlash(null)
-    onOpenTableMenuChange(null)
     setLaunchMessage(null)
     setDialogTableId(tableId)
   }
@@ -196,4 +193,3 @@ export function useKotPrintWorkflow({
     handleFrameLoad
   }
 }
-

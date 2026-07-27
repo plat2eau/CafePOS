@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
   DialogContent,
@@ -6,8 +7,16 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { FormField, FormLabel } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { LoadingButton } from '@/components/ui/loading-button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { SummaryRow } from '@/components/ui/summary-row'
 import { Textarea } from '@/components/ui/textarea'
 import type { AdminPurchaseItem, AdminVendor } from '@/lib/admin-data'
@@ -28,6 +37,8 @@ import {
   toPrice
 } from './helpers'
 import type { PurchaseDraft, PurchaseLineDraft } from './types'
+
+const EMPTY_SELECT_VALUE = '__empty__'
 
 type PurchaseFormDialogProps = {
   open: boolean
@@ -73,56 +84,100 @@ export function PurchaseFormDialog({
 
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="formField">
-              <label htmlFor="purchase-vendor">Vendor</label>
-              <select id="purchase-vendor" value={draft.vendorId} onChange={(event) => onDraftChange({ vendorId: event.target.value })}>
-                <option value="">Choose vendor</option>
-                {activeVendors.map((vendor) => (
-                  <option key={vendor.id} value={vendor.id}>{vendor.name}</option>
-                ))}
-              </select>
-            </div>
+            <FormField>
+              <FormLabel htmlFor="purchase-vendor">Vendor</FormLabel>
+              <Select
+                value={draft.vendorId || EMPTY_SELECT_VALUE}
+                onValueChange={(value) => onDraftChange({ vendorId: value === EMPTY_SELECT_VALUE ? '' : value })}
+              >
+                <SelectTrigger id="purchase-vendor">
+                  <SelectValue placeholder="Choose vendor" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={EMPTY_SELECT_VALUE}>Choose vendor</SelectItem>
+                  {activeVendors.map((vendor) => (
+                    <SelectItem key={vendor.id} value={vendor.id}>{vendor.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
             <FieldInput id="purchase-date" label="Date" type="date" value={draft.purchaseDate} onChange={(purchaseDate) => onDraftChange({ purchaseDate })} />
             <FieldInput id="purchase-invoice" label="Invoice" type="text" placeholder="Optional" value={draft.invoiceNumber} onChange={(invoiceNumber) => onDraftChange({ invoiceNumber })} />
-            <div className="formField">
-              <label htmlFor="purchase-status">Payment status</label>
-              <select id="purchase-status" value={draft.paymentStatus} onChange={(event) => onDraftChange({ paymentStatus: event.target.value as PurchasePaymentStatus })}>
-                {purchasePaymentStatuses.map((status) => (
-                  <option key={status} value={status}>{formatStatus(status)}</option>
-                ))}
-              </select>
-            </div>
-            <div className="formField">
-              <label htmlFor="purchase-method">Payment method</label>
-              <select id="purchase-method" value={draft.paymentMethod} onChange={(event) => onDraftChange({ paymentMethod: event.target.value as PurchasePaymentMethod | '' })}>
-                <option value="">Not set</option>
-                {purchasePaymentMethods.map((method) => (
-                  <option key={method} value={method}>{formatStatus(method)}</option>
-                ))}
-              </select>
-            </div>
+            <FormField>
+              <FormLabel htmlFor="purchase-status">Payment status</FormLabel>
+              <Select
+                value={draft.paymentStatus}
+                onValueChange={(value) => onDraftChange({ paymentStatus: value as PurchasePaymentStatus })}
+              >
+                <SelectTrigger id="purchase-status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {purchasePaymentStatuses.map((status) => (
+                    <SelectItem key={status} value={status}>{formatStatus(status)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField>
+              <FormLabel htmlFor="purchase-method">Payment method</FormLabel>
+              <Select
+                value={draft.paymentMethod || EMPTY_SELECT_VALUE}
+                onValueChange={(value) =>
+                  onDraftChange({ paymentMethod: value === EMPTY_SELECT_VALUE ? '' : value as PurchasePaymentMethod })
+                }
+              >
+                <SelectTrigger id="purchase-method">
+                  <SelectValue placeholder="Not set" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={EMPTY_SELECT_VALUE}>Not set</SelectItem>
+                  {purchasePaymentMethods.map((method) => (
+                    <SelectItem key={method} value={method}>{formatStatus(method)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
           </div>
 
           <div className="space-y-3">
             {draft.lines.map((line, index) => (
               <div key={line.localId} className="rounded-2xl border border-[var(--border)] bg-[var(--panel-strong)] p-3">
                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_0.75fr_0.8fr_0.9fr_0.9fr_auto] sm:items-end">
-                  <div className="formField">
-                    <label htmlFor={`purchase-line-item-${line.localId}`}>Item</label>
-                    <select id={`purchase-line-item-${line.localId}`} value={line.purchaseItemId} onChange={(event) => onLineChange(line.localId, { purchaseItemId: event.target.value })}>
-                      <option value="">Choose item</option>
-                      {activePurchaseItems.map((purchaseItem) => (
-                        <option key={purchaseItem.id} value={purchaseItem.id}>{purchaseItem.name}</option>
-                      ))}
-                    </select>
-                  </div>
+                  <FormField>
+                    <FormLabel htmlFor={`purchase-line-item-${line.localId}`}>Item</FormLabel>
+                    <Select
+                      value={line.purchaseItemId || EMPTY_SELECT_VALUE}
+                      onValueChange={(value) =>
+                        onLineChange(line.localId, { purchaseItemId: value === EMPTY_SELECT_VALUE ? '' : value })
+                      }
+                    >
+                      <SelectTrigger id={`purchase-line-item-${line.localId}`}>
+                        <SelectValue placeholder="Choose item" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={EMPTY_SELECT_VALUE}>Choose item</SelectItem>
+                        {activePurchaseItems.map((purchaseItem) => (
+                          <SelectItem key={purchaseItem.id} value={purchaseItem.id}>{purchaseItem.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
                   <FieldInput id={`purchase-line-quantity-${line.localId}`} label="Bought qty" type="number" value={line.quantity} onChange={(quantity) => onLineChange(line.localId, { quantity })} inputMode="decimal" min="0" step="0.001" />
-                  <div className="formField">
-                    <label htmlFor={`purchase-line-unit-${line.localId}`}>Unit</label>
-                    <select id={`purchase-line-unit-${line.localId}`} value={line.unit} onChange={(event) => onLineChange(line.localId, { unit: event.target.value as PurchaseUnit })}>
-                      {purchaseUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
-                    </select>
-                  </div>
+                  <FormField>
+                    <FormLabel htmlFor={`purchase-line-unit-${line.localId}`}>Unit</FormLabel>
+                    <Select
+                      value={line.unit}
+                      onValueChange={(value) => onLineChange(line.localId, { unit: value as PurchaseUnit })}
+                    >
+                      <SelectTrigger id={`purchase-line-unit-${line.localId}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {purchaseUnits.map((unit) => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
                   <FieldInput
                     id={`purchase-line-total-${line.localId}`}
                     label="Total price"
@@ -136,10 +191,10 @@ export function PurchaseFormDialog({
                     min="0"
                     step="0.01"
                   />
-                  <div className="formField">
-                    <label>Unit price</label>
-                    <p className="metaPill">{getLineUnitPriceLabel(line)}</p>
-                  </div>
+                  <FormField>
+                    <FormLabel>Unit price</FormLabel>
+                    <Badge variant="meta">{getLineUnitPriceLabel(line)}</Badge>
+                  </FormField>
                   <Button type="button" variant="secondary" size="sm" disabled={draft.lines.length === 1} onClick={() => onRemoveLine(line.localId)}>
                     Remove
                   </Button>
@@ -155,10 +210,10 @@ export function PurchaseFormDialog({
             <FieldInput id="purchase-discount" label="Discount" type="number" value={draft.discount} onChange={(discount) => onDraftChange({ discount })} inputMode="decimal" min="0" step="0.01" />
           </div>
 
-          <div className="formField">
-            <label htmlFor="purchase-notes">Notes</label>
+          <FormField>
+            <FormLabel htmlFor="purchase-notes">Notes</FormLabel>
             <Textarea id="purchase-notes" rows={3} value={draft.notes} onChange={(event) => onDraftChange({ notes: event.target.value })} />
-          </div>
+          </FormField>
 
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--card-bg)] p-4">
             <SummaryRow><span>Subtotal</span><strong>{toPrice(totals.subtotalCents)}</strong></SummaryRow>
@@ -195,10 +250,9 @@ type FieldInputProps = {
 
 function FieldInput({ id, label, value, onChange, type, placeholder, inputMode, min, step }: FieldInputProps) {
   return (
-    <div className="formField">
-      <label htmlFor={id}>{label}</label>
+    <FormField>
+      <FormLabel htmlFor={id}>{label}</FormLabel>
       <Input id={id} type={type} placeholder={placeholder} value={value} inputMode={inputMode} min={min} step={step} onChange={(event) => onChange(event.target.value)} />
-    </div>
+    </FormField>
   )
 }
-

@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { FormActions } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { LoadingButton } from '@/components/ui/loading-button'
 
@@ -41,7 +42,7 @@ export function PurchaseItemDialog({
             value={name}
             onChange={(event) => onNameChange(event.target.value)}
           />
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <FormActions className="sm:flex-row">
             <Button type="button" variant="secondary" size="form" onClick={onClose}>
               Cancel
             </Button>
@@ -54,7 +55,7 @@ export function PurchaseItemDialog({
             >
               Add item
             </LoadingButton>
-          </div>
+          </FormActions>
         </div>
       </DialogContent>
     </Dialog>

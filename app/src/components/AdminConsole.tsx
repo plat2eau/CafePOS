@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
 import { ActiveOrdersRail } from '@/features/admin-console/ActiveOrdersRail'
@@ -13,7 +13,6 @@ import { RemoveOrderItemDialog } from '@/features/admin-console/RemoveOrderItemD
 import { SettlementDialogs } from '@/features/admin-console/SettlementDialogs'
 import { useAdminOrderComposer } from '@/features/admin-console/useAdminOrderComposer'
 import { useAdminOrderMutations } from '@/features/admin-console/useAdminOrderMutations'
-import { useDismissibleMenu } from '@/features/admin-console/useDismissibleMenu'
 import { useKotPrintWorkflow } from '@/features/admin-console/useKotPrintWorkflow'
 import { useSettlementWorkflow } from '@/features/admin-console/useSettlementWorkflow'
 import { FlashMessage } from '@/components/ui/flash-message'
@@ -38,13 +37,6 @@ export default function AdminConsole({
   const [expandedTableId, setExpandedTableId] = useState<string | null>(null)
   const [expandedOutCheckId, setExpandedOutCheckId] = useState<string | null>(null)
   const [isAddOrderDialogOpen, setIsAddOrderDialogOpen] = useState(false)
-  const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false)
-  const [openTableMenuId, setOpenTableMenuId] = useState<string | null>(null)
-  const [openOutCheckMenuId, setOpenOutCheckMenuId] = useState<string | null>(null)
-  const createMenuRef = useRef<HTMLDivElement | null>(null)
-  const tableMenuRef = useRef<HTMLDivElement | null>(null)
-  const outCheckMenuRef = useRef<HTMLDivElement | null>(null)
-  const createMenuId = useId()
   const orderComposer = useAdminOrderComposer({
     menuCategories,
     menuItems,
@@ -63,22 +55,6 @@ export default function AdminConsole({
     onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
   })
 
-  useDismissibleMenu({
-    isOpen: isCreateMenuOpen,
-    containerRef: createMenuRef,
-    onClose: () => setIsCreateMenuOpen(false)
-  })
-  useDismissibleMenu({
-    isOpen: Boolean(openTableMenuId),
-    containerRef: tableMenuRef,
-    onClose: () => setOpenTableMenuId(null)
-  })
-  useDismissibleMenu({
-    isOpen: Boolean(openOutCheckMenuId),
-    containerRef: outCheckMenuRef,
-    onClose: () => setOpenOutCheckMenuId(null)
-  })
-
   useEffect(() => {
     if (expandedTableId && !data.sessions.some((session) => session.table_id === expandedTableId)) {
       setExpandedTableId(null)
@@ -87,16 +63,11 @@ export default function AdminConsole({
     if (expandedOutCheckId && !data.outChecks.some((outCheck) => outCheck.id === expandedOutCheckId)) {
       setExpandedOutCheckId(null)
     }
-
-    if (openOutCheckMenuId && !data.outChecks.some((outCheck) => outCheck.id === openOutCheckMenuId)) {
-      setOpenOutCheckMenuId(null)
-    }
   }, [
     data.outChecks,
     data.sessions,
     expandedOutCheckId,
-    expandedTableId,
-    openOutCheckMenuId
+    expandedTableId
   ])
 
   const ordersByTable = useMemo(() => {
@@ -147,8 +118,7 @@ export default function AdminConsole({
     ordersByTable,
     tableLabelById,
     setFlash,
-    onUnauthorized: () => router.replace('/admin/login?error=unauthorized'),
-    onOpenTableMenuChange: setOpenTableMenuId
+    onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
   })
   const settlement = useSettlementWorkflow({
     data,
@@ -173,19 +143,12 @@ export default function AdminConsole({
   function openAddOrderDialog() {
     orderComposer.reset()
     setFlash(null)
-    setIsCreateMenuOpen(false)
     setIsAddOrderDialogOpen(true)
   }
 
   return (
     <div className="sectionStack">
-      <AdminConsoleHeader
-        createMenuRef={createMenuRef}
-        createMenuId={createMenuId}
-        isCreateMenuOpen={isCreateMenuOpen}
-        onCreateMenuToggle={() => setIsCreateMenuOpen((current) => !current)}
-        onAddOrder={openAddOrderDialog}
-      />
+      <AdminConsoleHeader onAddOrder={openAddOrderDialog} />
 
       {flash ? <FlashMessage tone={flash.tone}>{flash.message}</FlashMessage> : null}
 
@@ -203,11 +166,8 @@ export default function AdminConsole({
         }}
         ui={{
           expandedTableId,
-          expandedOutCheckId,
-          openTableMenuId,
-          openOutCheckMenuId
+          expandedOutCheckId
         }}
-        refs={{ tableMenuRef, outCheckMenuRef }}
         busy={{
           isClearingTable: settlement.isClearingTable,
           isClosingOutCheck: settlement.isClosingOutCheck,
@@ -217,23 +177,17 @@ export default function AdminConsole({
         actions={{
           onExpandedTableChange: setExpandedTableId,
           onExpandedOutCheckChange: setExpandedOutCheckId,
-          onOpenTableMenuChange: setOpenTableMenuId,
-          onOpenOutCheckMenuChange: setOpenOutCheckMenuId,
           onClearTableRequest: (tableId, tableLabel, session, orders) => {
-            setOpenTableMenuId(null)
             settlement.requestClearTable(tableId, tableLabel, session, orders)
           },
           onOpenKotDialog: kotPrint.openDialog,
           onAddOutCheckOrder: (outCheck) => {
-            setOpenOutCheckMenuId(null)
             handleAddOutCheckOrder(outCheck)
           },
           onOpenOutCheckReceipt: (outCheckId) => {
-            setOpenOutCheckMenuId(null)
             void settlement.openOutCheckReceipt(outCheckId)
           },
           onCloseOutCheckRequest: (outCheckId) => {
-            setOpenOutCheckMenuId(null)
             settlement.requestCloseOutCheck(outCheckId)
           }
         }}

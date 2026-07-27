@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button, ButtonSpinner } from '@/components/ui/button'
 import { FlashMessage } from '@/components/ui/flash-message'
+import { FormActions } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { signInAdminServiceClient } from '@/lib/backend/http/admin-auth-client'
@@ -78,7 +79,7 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
         />
       </div>
 
-      <div className="formActions">
+      <FormActions>
         <Button
           type="submit"
           size="form"
@@ -98,7 +99,7 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
         <p className="formSupportText">
           Use a staff account that has access to the admin area.
         </p>
-      </div>
+      </FormActions>
 
       {message ? <FlashMessage tone="error">{message}</FlashMessage> : null}
     </form>

@@ -8,6 +8,7 @@ import GuestPaymentTab from '@/components/GuestPaymentTab'
 import GuestSessionAutoResume from '@/components/GuestSessionAutoResume'
 import GuestSessionForm from '@/components/GuestSessionForm'
 import GuestServiceRequestPanel from '@/components/GuestServiceRequestPanel'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import type { getAdminAuthContext } from '@/lib/admin-auth'
@@ -231,13 +232,13 @@ function GuestTableMeta({
 
   return (
     <div className="metaPillRow guestDesktopTopMetaRow">
-      <strong className="metaPill">{tableLabel}</strong>
+      <Badge variant="meta" className="font-bold">{tableLabel}</Badge>
       {activeSession ? (
-        <span className="metaPill">
+        <Badge variant="meta">
           Session PIN &nbsp; <strong>{activeSession.session_pin}</strong>
-        </span>
+        </Badge>
       ) : null}
-      {isAdminPreview ? <span className="metaPill">Admin preview</span> : null}
+      {isAdminPreview ? <Badge variant="meta">Admin preview</Badge> : null}
       <Button asChild variant="secondary" size="sm" className="guestDesktopTopHistoryButton">
         <Link href={orderHistoryPath}>View order history</Link>
       </Button>

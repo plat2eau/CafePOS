@@ -5,6 +5,7 @@ import type { ServiceRequestActionState } from '@/app/table/[tableId]/actions'
 import FormActionButton from '@/components/FormActionButton'
 import { Button } from '@/components/ui/button'
 import { FlashMessage } from '@/components/ui/flash-message'
+import { FormField, FormFooter, FormLabel } from '@/components/ui/form'
 import { SectionCard } from '@/components/ui/section-card'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -67,8 +68,8 @@ export default function GuestServiceRequestPanel({
 
           <input type="hidden" name="requestType" value={requestType} />
 
-          <div className="formField">
-            <label htmlFor="service-request-note">Note for the staff</label>
+          <FormField>
+            <FormLabel htmlFor="service-request-note">Note for the staff</FormLabel>
             <Textarea
               id="service-request-note"
               name="note"
@@ -76,12 +77,12 @@ export default function GuestServiceRequestPanel({
               placeholder={
                 requestType === 'payment'
                   ? 'Card machine please, split bill, pay at counter...'
-                  : 'Need water, need extra cutlery, table help...'
+                : 'Need water, need extra cutlery, table help...'
               }
             />
-          </div>
+          </FormField>
 
-          <div className="formFooter">
+          <FormFooter>
             <FormActionButton
               label={requestType === 'payment' ? 'Request payment' : 'Request assistance'}
               loadingLabel="Calling the staff..."
@@ -89,7 +90,7 @@ export default function GuestServiceRequestPanel({
             <Button variant="secondary" size="form" type="button" onClick={() => setIsOpen(false)}>
               Cancel
             </Button>
-          </div>
+          </FormFooter>
 
           {state.status !== 'idle' ? (
             <FlashMessage tone={state.status === 'success' ? 'success' : 'error'}>

@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { FormField, FormLabel } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { LoadingButton } from '@/components/ui/loading-button'
 import { SummaryRow } from '@/components/ui/summary-row'
@@ -46,8 +47,8 @@ export function RecordPaymentDialog({
             <strong>{toPrice(dueCents)}</strong>
           </SummaryRow>
         </div>
-        <div className="formField">
-          <label htmlFor="tab-payment-amount">Payment amount</label>
+        <FormField>
+          <FormLabel htmlFor="tab-payment-amount">Payment amount</FormLabel>
           <Input
             id="tab-payment-amount"
             type="number"
@@ -57,7 +58,7 @@ export function RecordPaymentDialog({
             value={amount}
             onChange={(event) => onAmountChange(event.target.value)}
           />
-        </div>
+        </FormField>
         <DialogFooter>
           <LoadingButton
             size="form"

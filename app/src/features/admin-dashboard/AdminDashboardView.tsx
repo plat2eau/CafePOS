@@ -1,6 +1,7 @@
 import { MetricCard } from '@/components/AppCards'
 import AdminDashboardDateFilter from '@/components/AdminDashboardDateFilter'
 import AdminDashboardOrdersDialog from '@/components/AdminDashboardOrdersDialog'
+import { Badge } from '@/components/ui/badge'
 import type { AdminDashboardData } from '@/lib/admin-data'
 import { DashboardOpsSnapshot } from './DashboardOpsSnapshot'
 import { DashboardSalesMix } from './DashboardSalesMix'
@@ -27,8 +28,8 @@ export function AdminDashboardView({ dashboard }: AdminDashboardViewProps) {
             Review gross sales, order mix, product movement, and the current floor snapshot without leaving the admin area.
           </p>
           <div className="metaPillRow">
-            <span className="metaPill">Range {rangeLabel}</span>
-            <span className="metaPill">Updated {formatGeneratedAt(dashboard.generatedAt)}</span>
+            <Badge variant="meta">Range {rangeLabel}</Badge>
+            <Badge variant="meta">Updated {formatGeneratedAt(dashboard.generatedAt)}</Badge>
           </div>
         </div>
 

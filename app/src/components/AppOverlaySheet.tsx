@@ -1,11 +1,11 @@
 import * as React from 'react'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle
+} from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 
 type AppOverlaySheetProps = {
@@ -30,31 +30,32 @@ export default function AppOverlaySheet({
   contentClassName
 }: AppOverlaySheetProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="bottom"
         className={cn(
-          '!top-auto bottom-[max(12px,calc(env(safe-area-inset-bottom)+12px))] !max-h-[calc(100vh-32px)] !w-[min(720px,calc(100vw-24px))] !translate-y-0 overflow-hidden !rounded-[24px] border-border bg-[linear-gradient(180deg,rgb(var(--accent-rgb)/0.08),transparent_36%),var(--panel-strong)] p-0 sm:!w-[min(720px,calc(100vw-40px))]',
+          'inset-x-auto bottom-[max(12px,calc(env(safe-area-inset-bottom)+12px))] left-1/2 max-h-[calc(100vh-32px)] w-[min(720px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[24px] border border-border bg-[linear-gradient(180deg,rgb(var(--accent-rgb)/0.08),transparent_36%),var(--panel-strong)] p-0 sm:w-[min(720px,calc(100vw-40px))]',
           contentClassName
         )}
       >
         <div className="flex max-h-[calc(100vh-32px)] flex-col">
-          <DialogHeader className="border-b border-border/80 px-4 py-4 sm:px-5">
+          <SheetHeader className="border-b border-border/80 px-4 py-4 sm:px-5">
             <div className="space-y-2 pr-10">
               {eyebrow ? <p className="eyebrow mb-0">{eyebrow}</p> : null}
-              <DialogTitle>{title}</DialogTitle>
+              <SheetTitle>{title}</SheetTitle>
               {description ? (
-                <DialogDescription className="max-w-[48ch] text-[var(--muted)]">
+                <SheetDescription className="max-w-[48ch] text-[var(--muted)]">
                   {description}
-                </DialogDescription>
+                </SheetDescription>
               ) : null}
             </div>
-          </DialogHeader>
+          </SheetHeader>
 
           <div className={cn('flex flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5', bodyClassName)}>
             {children}
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { apiFetch } from '@/lib/api-client'
 import type {
   AdminPurchase,
@@ -22,7 +22,6 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
   const [draft, setDraft] = useState(() => createDraft(initialData.vendors))
   const [flash, setFlash] = useState<FlashState | null>(null)
   const [activeCreatePanel, setActiveCreatePanel] = useState<ActiveCreatePanel>(null)
-  const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false)
   const [isSavingPurchase, setIsSavingPurchase] = useState(false)
   const [isAddingVendor, setIsAddingVendor] = useState(false)
   const [isAddingItem, setIsAddingItem] = useState(false)
@@ -33,8 +32,6 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
   const [vendorPhone, setVendorPhone] = useState('')
   const [vendorAddress, setVendorAddress] = useState('')
   const [itemName, setItemName] = useState('')
-  const createMenuRef = useRef<HTMLDivElement | null>(null)
-  const createMenuId = useId()
 
   const activeVendors = useMemo(
     () => data.vendors.filter((vendor) => vendor.is_active),
@@ -62,39 +59,12 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
   }, [draft.discount, draft.lines, draft.tax])
   const showPurchaseForm = activeCreatePanel === 'purchase' || Boolean(draft.editingPurchaseId)
 
-  useEffect(() => {
-    if (!isCreateMenuOpen) {
-      return
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!createMenuRef.current?.contains(event.target as Node)) {
-        setIsCreateMenuOpen(false)
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setIsCreateMenuOpen(false)
-      }
-    }
-
-    document.addEventListener('pointerdown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isCreateMenuOpen])
-
   function resetDraft(nextData = data) {
     setDraft(createDraft(nextData.vendors))
   }
 
   function openCreatePanel(panel: Exclude<ActiveCreatePanel, null>) {
     setFlash(null)
-    setIsCreateMenuOpen(false)
     setActiveCreatePanel(panel)
 
     if (panel === 'purchase') {
@@ -438,15 +408,12 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
     activeVendors,
     closeCreatePanel,
     closePurchaseForm,
-    createMenuId,
-    createMenuRef,
     data,
     draft,
     draftTotals,
     flash,
     isAddingItem,
     isAddingVendor,
-    isCreateMenuOpen,
     isRemovingPurchase,
     isSavingPurchase,
     itemName,
@@ -454,7 +421,6 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
     removePurchase,
     removePurchaseTarget,
     setItemName,
-    setIsCreateMenuOpen,
     setRemovePurchaseTarget,
     setVendorAddress,
     setVendorName,

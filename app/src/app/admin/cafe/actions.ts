@@ -1,5 +1,6 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requireAdminAuth, setActiveCafeCookie } from '@/lib/admin-auth'
 
@@ -15,5 +16,7 @@ export async function selectActiveCafe(formData: FormData) {
   }
 
   await setActiveCafeCookie(membership.cafe.id)
+  revalidatePath('/admin', 'layout')
+  revalidatePath('/admin/sessions')
   redirect('/admin/sessions')
 }

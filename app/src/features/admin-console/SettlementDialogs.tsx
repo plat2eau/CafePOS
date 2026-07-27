@@ -6,12 +6,14 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { FormField, FormLabel } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { LoadingButton } from '@/components/ui/loading-button'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { SummaryRow } from '@/components/ui/summary-row'
 import type { AdminTabsData } from '@/lib/admin-data'
 import { toPrice } from './helpers'
-import type { SettlementTarget } from './types'
+import type { DiscountMode, SettlementTarget } from './types'
 import type { useSettlementWorkflow } from './useSettlementWorkflow'
 
 type SettlementDialogsProps = {
@@ -58,6 +60,8 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
     isOpeningReceipt ||
     isTransferringToTab ||
     isCreatingInlineTab
+  const isDiscountDisabled =
+    isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab
 
   return (
     <>
@@ -123,32 +127,29 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
                     </SummaryRow>
                   ) : null}
                 </div>
-                <div className="formField">
-                  <label>Discount for receipt</label>
-                  <div className="requestTypeRow" role="radiogroup" aria-label="Receipt discount type">
-                    <label className="radioChoice">
-                      <input
-                        type="radio"
-                        name="receipt-discount-mode"
+                <FormField>
+                  <FormLabel>Discount for receipt</FormLabel>
+                  <RadioGroup
+                    className="requestTypeRow"
+                    value={discountMode}
+                    aria-label="Receipt discount type"
+                    onValueChange={(value) => onDiscountModeChange(value as DiscountMode)}
+                  >
+                    <label className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[14px] border border-border bg-[var(--card-bg-strong)] px-3 py-2.5">
+                      <RadioGroupItem
                         value="percentage"
-                        checked={discountMode === 'percentage'}
-                        disabled={isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab}
-                        onChange={() => onDiscountModeChange('percentage')}
+                        disabled={isDiscountDisabled}
                       />
                       <span>Percent</span>
                     </label>
-                    <label className="radioChoice">
-                      <input
-                        type="radio"
-                        name="receipt-discount-mode"
+                    <label className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[14px] border border-border bg-[var(--card-bg-strong)] px-3 py-2.5">
+                      <RadioGroupItem
                         value="amount"
-                        checked={discountMode === 'amount'}
-                        disabled={isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab}
-                        onChange={() => onDiscountModeChange('amount')}
+                        disabled={isDiscountDisabled}
                       />
                       <span>Amount</span>
                     </label>
-                  </div>
+                  </RadioGroup>
                   <Input
                     id="receipt-discount"
                     name="receipt-discount"
@@ -159,11 +160,11 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
                     step="0.01"
                     placeholder={discountMode === 'percentage' ? 'Optional %' : 'Optional amount'}
                     value={discountValue}
-                    disabled={isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab}
+                    disabled={isDiscountDisabled}
                     onChange={(event) => onDiscountValueChange(event.target.value)}
                   />
                   <p className="finePrint">Discount affects printed receipt only. Tab transfer uses the order total.</p>
-                </div>
+                </FormField>
               </div>
 
               <div className="settlementSection">
@@ -358,8 +359,8 @@ function TransferToTabDialog({
                   </p>
                 </div>
               </div>
-              <div className="formField">
-                <label htmlFor="table-transfer-tab-search">Find tab</label>
+              <FormField>
+                <FormLabel htmlFor="table-transfer-tab-search">Find tab</FormLabel>
                 <Input
                   id="table-transfer-tab-search"
                   type="search"
@@ -368,7 +369,7 @@ function TransferToTabDialog({
                   disabled={isLoadingTabs || isTransferringToTab || isCreatingInlineTab}
                   onChange={(event) => onTabSearchQueryChange(event.target.value)}
                 />
-              </div>
+              </FormField>
               <div className="settlementTabList" role="radiogroup" aria-label="Tab accounts">
                 {isLoadingTabs ? (
                   <p className="finePrint">Loading tabs...</p>

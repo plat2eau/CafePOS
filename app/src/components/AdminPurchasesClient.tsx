@@ -16,13 +16,7 @@ export default function AdminPurchasesClient({ initialData }: AdminPurchasesClie
 
   return (
     <div className="stack">
-      <PurchasesHeader
-        createMenuId={purchases.createMenuId}
-        createMenuRef={purchases.createMenuRef}
-        isCreateMenuOpen={purchases.isCreateMenuOpen}
-        onToggleCreateMenu={() => purchases.setIsCreateMenuOpen((current) => !current)}
-        onOpenCreatePanel={purchases.actions.openCreatePanel}
-      />
+      <PurchasesHeader onOpenCreatePanel={purchases.actions.openCreatePanel} />
 
       {purchases.flash ? (
         <FlashMessage tone={purchases.flash.tone}>

@@ -1,0 +1,719 @@
+.adminSessionsShell {
+  position: relative;
+}
+
+.adminTopNavigator {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(1100px, calc(100% - 24px));
+  margin: 0 auto 16px;
+  padding-top: 16px;
+}
+
+.adminTopNavigatorBrandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.adminTopNavigatorLogo {
+  display: inline-flex;
+  width: min(260px, 58vw);
+}
+
+.adminTopNavigatorLogoFrame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 894 / 144;
+}
+
+.adminTopNavigatorLogoAsset {
+  object-fit: contain;
+  opacity: 0;
+}
+
+.adminTopNavigatorLogoAssetLight {
+  opacity: 1;
+}
+
+.adminTopNavigatorLogoAssetDark {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .adminTopNavigatorLogoAssetLight {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .adminTopNavigatorLogoAssetDark {
+  opacity: 1;
+}
+
+.adminTopNavigatorTabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.adminTopNavigatorTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.adminTopNavigatorTab {
+  position: relative;
+  top: 1px;
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.adminTopNavigatorTab:hover {
+  color: var(--accent);
+}
+
+.adminTopNavigatorTab[data-active='true'] {
+  border-color: var(--border);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 -8px 18px rgb(var(--shadow-rgb) / 0.04);
+}
+
+.adminProfileMenu {
+  position: relative;
+  z-index: 40;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.adminProfileMenuTrigger {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-strong);
+  box-shadow: 0 10px 24px rgb(var(--shadow-rgb) / 0.1);
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.adminProfileMenuTrigger:hover {
+  transform: translateY(-1px);
+  border-color: rgb(var(--accent-rgb) / 0.45);
+  box-shadow: 0 14px 28px rgb(var(--shadow-rgb) / 0.14);
+}
+
+.adminProfileMenuTrigger:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.adminProfileMenuAvatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.adminProfileMenuPanel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  display: flex;
+  width: min(280px, calc(100vw - 24px));
+  flex-direction: column;
+  gap: 4px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--panel-strong);
+  padding: 0;
+  box-shadow: 0 22px 56px rgb(var(--shadow-rgb) / 0.2);
+  overflow: hidden;
+}
+
+.adminProfileMenuPanel::before {
+  content: none;
+}
+
+.adminProfileMenuGreeting {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 14px 14px 6px;
+  color: var(--text);
+  font-size: 0.94rem;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.adminProfileMenuCafe {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  padding: 0 14px 12px;
+}
+
+.adminProfileMenuCafe span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.adminProfileMenuCafe strong {
+  color: var(--text);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.adminProfileMenuItem,
+.adminProfileMenuSignOut {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  min-height: 40px;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  padding: 0 14px;
+  font-size: 0.92rem;
+  font-weight: 750;
+  text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.adminProfileMenuItem {
+  color: var(--text);
+}
+
+.adminProfileMenuSignOut {
+  justify-content: flex-start;
+}
+
+.adminProfileMenuItemValue {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.adminProfileMenuItem:hover,
+.adminProfileMenuSignOut:hover {
+  background: var(--accent-soft);
+  transform: none;
+}
+
+.adminProfileMenuItem:focus-visible,
+.adminProfileMenuSignOut:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.adminProfileMenuSignOut:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.adminConsoleHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.adminConsoleHeader .heroHeader {
+  min-width: 0;
+}
+
+.kotDialogPreview {
+  display: flex;
+  max-height: min(48vh, 460px);
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.kotDialogOrder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.kotDialogOrder:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.kotPrintChooser {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kotPrintChooser h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.kotPrintIconRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kotPrintIconButton {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 78px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card-bg);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  padding: 10px 8px;
+  text-align: center;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.kotPrintIconButton:hover {
+  border-color: rgb(var(--accent-rgb) / 0.45);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.kotPrintIconButton:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.kotPrintIconButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.kotPrintIconButton span {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.kotPrintIconButton strong {
+  min-width: 0;
+  font-size: 0.82rem;
+  line-height: 1.1;
+}
+
+.receiptDialogPreview {
+  display: flex;
+  max-height: min(56vh, 520px);
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.settlementDialog {
+  width: min(860px, calc(100vw - 24px));
+}
+
+.settlementSummary,
+.settlementSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settlementSection {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
+.settlementSection h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.settlementActionGrid {
+  display: grid;
+  gap: 14px;
+}
+
+.settlementChoiceGrid {
+  display: grid;
+  gap: 12px;
+}
+
+.settlementTransferPanel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card-bg);
+  padding: 14px;
+}
+
+.settlementTransferHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settlementTransferHeader p,
+.settlementInlineTabForm p {
+  margin: 0;
+}
+
+.settlementTabList {
+  display: flex;
+  max-height: 260px;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.settlementTabCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(82px, auto) minmax(82px, auto);
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-strong);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  padding: 10px 12px;
+  text-align: left;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.settlementTabCard:hover,
+.settlementTabCard[data-selected='true'] {
+  border-color: rgb(var(--accent-rgb) / 0.45);
+  background: var(--accent-soft);
+}
+
+.settlementTabCard:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settlementTabCard:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.settlementTabCard > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settlementTabCard strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settlementInlineTabForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.settlementInlineTabFields {
+  display: grid;
+  gap: 10px;
+}
+
+.hiddenPrintFrame {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.adminActionStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adminOrderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.adminStatusActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.adminStatusActions form {
+  display: flex;
+}
+
+.adminStatusActions>div {
+  display: flex;
+}
+
+.adminOrderDialog {
+  width: min(1080px, calc(100vw - 24px));
+}
+
+.adminOrderDialogLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+  gap: 20px;
+  margin-top: 18px;
+}
+
+.adminOrderDialogLayout>* {
+  min-width: 0;
+}
+
+.adminMenuSearchResults,
+.adminOrderSummaryList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.adminMenuSearchResults {
+  padding-right: 4px;
+}
+
+.adminMenuCategorySection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adminMenuCategoryRows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adminMenuItemInfo {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 160px;
+}
+
+.adminMenuItemHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adminMenuItemHeading strong {
+  min-width: 0;
+}
+
+.adminMenuItemHeading .finePrint {
+  white-space: nowrap;
+}
+
+.adminMenuItemInfo strong,
+.adminMenuItemInfo .finePrint {
+  margin: 0;
+}
+
+.adminMenuItemRow,
+.adminOrderSummaryItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card-bg);
+}
+
+.adminMenuItemRow {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+
+.adminMenuItemStepper {
+  flex: 0 0 auto;
+  margin-left: auto;
+  gap: 6px;
+}
+
+.adminMenuItemStepper .quantityButton {
+  width: 34px;
+  height: 34px;
+  font-size: 1.05rem;
+}
+
+.adminMenuItemStepper .quantityValue {
+  min-width: 1.75ch;
+  font-size: 0.98rem;
+}
+
+.adminMenuItemRow>.stack,
+.adminOrderSummaryItem>.stack {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.adminOrderSummaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.adminCustomItemRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 140px) minmax(0, 100px);
+  gap: 10px;
+  align-items: center;
+}
+
+.adminCustomItemAdd {
+  width: 100%;
+}
+
+.adminPortionStepperColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.adminPortionStepperRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adminPortionLabel {
+  font-size: 0.9rem;
+  color: var(--muted);
+  min-width: 36px;
+  text-align: right;
+}
+
+@media (max-width: 899px) {
+  .adminOrderDialogLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  .adminOrderDialog {
+    width: calc(100vw - 16px);
+  }
+
+  .adminOrderSummaryItem {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .adminMenuItemRow {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .adminMenuItemStepper {
+    margin-left: 0;
+  }
+
+  .adminPortionStepperColumn {
+    align-items: stretch;
+  }
+
+  .adminPortionStepperRow {
+    justify-content: space-between;
+  }
+
+  .adminCustomItemRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 900px) {
+  .settlementActionGrid {
+    grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.3fr);
+    align-items: start;
+  }
+
+  .settlementChoiceGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settlementInlineTabFields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

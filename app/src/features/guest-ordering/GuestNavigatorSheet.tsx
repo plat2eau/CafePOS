@@ -29,19 +29,24 @@ export function GuestNavigatorSheet({
       title="Jump to a section"
       description="Move straight to the category you want without scrolling through the full menu."
     >
-      <div className="flex flex-col gap-2" aria-label="Menu sections">
-        {categorySections.map((category) => (
-          <Button
-            key={category.id}
-            className="h-auto justify-start rounded-2xl px-4 py-3 text-left"
-            variant={activeCategoryId === category.id ? 'default' : 'secondary'}
-            type="button"
-            onClick={() => onJumpToCategory(category.id, category.anchorId)}
-          >
-            {category.name}
-          </Button>
-        ))}
-      </div>
+      <nav className="flex flex-col gap-2" aria-label="Menu sections">
+        {categorySections.map((category) => {
+          const isActive = activeCategoryId === category.id
+
+          return (
+            <Button
+              key={category.id}
+              className="h-auto justify-start rounded-2xl px-4 py-3 text-left"
+              variant={isActive ? 'default' : 'secondary'}
+              type="button"
+              aria-current={isActive ? 'true' : undefined}
+              onClick={() => onJumpToCategory(category.id, category.anchorId)}
+            >
+              {category.name}
+            </Button>
+          )
+        })}
+      </nav>
     </AppOverlaySheet>
   )
 }

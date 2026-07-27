@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import DatabaseStatus from '@/components/DatabaseStatus'
@@ -38,9 +39,9 @@ export default function HomePage() {
             backend work, and a more reliable data layer.
           </p>
           <div className="metaPillRow">
-            <span className="metaPill">Responsive-first layout</span>
-            <span className="metaPill">Next.js app router</span>
-            <span className="metaPill">Fastify + Postgres backend</span>
+            <Badge variant="meta">Responsive-first layout</Badge>
+            <Badge variant="meta">Next.js app router</Badge>
+            <Badge variant="meta">Fastify + Postgres backend</Badge>
           </div>
         </div>
 

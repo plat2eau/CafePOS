@@ -19,7 +19,16 @@ function DialogClose(props: React.ComponentProps<typeof DialogPrimitive.Close>) 
 }
 
 function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
-  return <DialogPrimitive.Overlay className={cn('dialogBackdrop', className)} {...props} />
+  return (
+    <DialogPrimitive.Overlay
+      data-slot="dialog-overlay"
+      className={cn(
+        'fixed inset-0 z-[70] bg-black/45 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in',
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
 function DialogContent({
@@ -33,14 +42,20 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'dialogCard fixed top-1/2 left-1/2 z-[71] max-h-[calc(100vh-40px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto',
+          'fixed top-1/2 left-1/2 z-[71] flex w-[min(92vw,540px)] max-h-[calc(100vh-40px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-[22px] border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none data-[state=closed]:animate-out data-[state=open]:animate-in sm:p-7',
           className
         )}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="dialogIconClose" aria-label="Close dialog">
-          <span aria-hidden="true" />
+        <DialogPrimitive.Close
+          className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-full border border-border bg-background/85 text-muted-foreground shadow-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+          aria-label="Close dialog"
+        >
+          <span aria-hidden="true" className="relative size-4">
+            <span className="absolute top-1/2 left-0 h-px w-4 -translate-y-1/2 rotate-45 bg-current" />
+            <span className="absolute top-1/2 left-0 h-px w-4 -translate-y-1/2 -rotate-45 bg-current" />
+          </span>
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPortal>
@@ -52,7 +67,13 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="dialog-footer" className={cn('dialogActions', className)} {...props} />
+  return (
+    <div
+      data-slot="dialog-footer"
+      className={cn('flex flex-col-reverse gap-3 sm:flex-row sm:justify-end', className)}
+      {...props}
+    />
+  )
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
@@ -72,7 +93,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('finePrint', className)}
+      className={cn('text-sm leading-6 text-muted-foreground', className)}
       {...props}
     />
   )
