@@ -63,9 +63,9 @@ export default async function TablePage({ params, searchParams }: TablePageProps
       isCurrentGuestSession={isCurrentGuestSession}
       placed={placed}
       receiptPayload={receiptPayload}
-      serviceRequestAction={createServiceRequestForTable.bind(null, tableId)}
-      sessionAction={createOrRefreshTableSession.bind(null, tableId)}
-      placeOrderAction={placeOrderForTable.bind(null, tableId)}
+      serviceRequestAction={createServiceRequestForTable.bind(null, tableId, null)}
+      sessionAction={createOrRefreshTableSession.bind(null, tableId, null)}
+      placeOrderAction={placeOrderForTable.bind(null, tableId, null)}
       tab={tab}
       tableId={tableId}
     />

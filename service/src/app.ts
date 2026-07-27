@@ -6,6 +6,7 @@ import Fastify from 'fastify'
 
 import { registerAdminLiveRoutes } from './domains/admin-live/routes.js'
 import { registerAdminReportingRoutes } from './domains/admin-reporting/routes.js'
+import { registerCafeContextRoutes } from './domains/auth/cafe-context-routes.js'
 import { registerAuthRoutes } from './domains/auth/routes.js'
 import { registerLiveOrderingRoutes } from './domains/live-ordering/routes.js'
 import { registerMenuRoutes } from './domains/menu/routes.js'
@@ -77,6 +78,7 @@ export async function buildApp(config: ServiceConfig) {
   })
   await app.register(registerHealthRoutes, { database })
   await app.register(registerAuthRoutes, { database })
+  await app.register(registerCafeContextRoutes, { database })
   await app.register(registerMenuRoutes, { database })
   await app.register(registerLiveOrderingRoutes, { database, liveHub })
   await app.register(registerAdminLiveRoutes, { database, liveHub })

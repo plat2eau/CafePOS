@@ -54,8 +54,14 @@ export function getAdminLiveTicketPath() {
   return '/api/live/admin-ticket'
 }
 
-export function getTableLiveTicketPath(tableId: string) {
-  return `/api/live/tables/${encodeURIComponent(tableId)}/ticket`
+export function getTableLiveTicketPath(tableId: string, cafeSlug?: string) {
+  const params = new URLSearchParams()
+
+  if (cafeSlug) {
+    params.set('cafeSlug', cafeSlug)
+  }
+
+  return `/api/live/tables/${encodeURIComponent(tableId)}/ticket${params.size > 0 ? `?${params}` : ''}`
 }
 
 function getConnection(ticketPath: string) {

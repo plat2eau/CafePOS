@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import {
   accessTokenCookieName,
+  activeCafeCookieName,
   clearAdminAuthCookies,
   getAdminCookieOptions,
   refreshTokenCookieName
@@ -12,6 +13,7 @@ import { buildBackendWebSocketUrl } from '@/lib/backend/live-url'
 export async function POST() {
   const cookieStore = await import('next/headers').then(({ cookies }) => cookies())
   const accessToken = cookieStore.get(accessTokenCookieName)?.value
+  const cafeId = cookieStore.get(activeCafeCookieName)?.value
   const refreshToken = cookieStore.get(refreshTokenCookieName)?.value
 
   if (!accessToken || !refreshToken) {
@@ -21,7 +23,7 @@ export async function POST() {
   const client = createBackendHttpClient()
 
   try {
-    const ticket = await client.createAdminLiveTicket(accessToken)
+    const ticket = await client.createAdminLiveTicket(accessToken, { cafeId })
     const response = NextResponse.json({
       ok: true,
       expiresAt: ticket.expiresAt,
@@ -41,7 +43,7 @@ export async function POST() {
 
   try {
     const refreshed = await client.refreshAdminSession({ refreshToken })
-    const ticket = await client.createAdminLiveTicket(refreshed.session.accessToken)
+    const ticket = await client.createAdminLiveTicket(refreshed.session.accessToken, { cafeId })
     const response = NextResponse.json({
       ok: true,
       expiresAt: ticket.expiresAt,

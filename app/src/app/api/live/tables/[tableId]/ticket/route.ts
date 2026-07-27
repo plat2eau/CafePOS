@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { accessTokenCookieName } from '@/lib/admin-auth'
+import { accessTokenCookieName, activeCafeCookieName } from '@/lib/admin-auth'
 import { apiError } from '@/lib/api-errors'
 import { BackendHttpError, createBackendHttpClient } from '@/lib/backend/http/client'
 import { buildBackendWebSocketUrl } from '@/lib/backend/live-url'
@@ -11,15 +11,18 @@ type RouteProps = {
   }>
 }
 
-export async function POST(_request: Request, { params }: RouteProps) {
+export async function POST(request: Request, { params }: RouteProps) {
   const { tableId } = await params
+  const cafeSlug = new URL(request.url).searchParams.get('cafeSlug')?.trim() || null
   const cookieStore = await import('next/headers').then(({ cookies }) => cookies())
   const accessToken = cookieStore.get(accessTokenCookieName)?.value
-  const sessionId = cookieStore.get(getTableSessionCookieName(tableId))?.value
+  const cafeId = cookieStore.get(activeCafeCookieName)?.value
+  const sessionId = cookieStore.get(getTableSessionCookieName(tableId, cafeSlug))?.value
 
   try {
     const ticket = await createBackendHttpClient().createTableLiveTicket({
       accessToken,
+      cafeId,
       sessionId,
       tableId
     })

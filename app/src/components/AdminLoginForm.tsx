@@ -43,7 +43,7 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
     }
 
     startTransition(() => {
-      router.replace('/admin/sessions')
+      router.replace(result.redirectPath)
       router.refresh()
     })
   }

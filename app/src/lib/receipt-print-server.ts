@@ -2,8 +2,13 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { isReceiptPayload, type ReceiptPayload } from '@/lib/receipt-print'
 
 type ReceiptTokenEnvelope = {
+  cafeId: string
   exp: number
   payload: ReceiptPayload
+}
+
+type ReceiptTokenOptions = {
+  cafeId: string
 }
 
 const receiptTokenLifetimeMs = 1000 * 60 * 10
@@ -30,8 +35,9 @@ function sign(value: string) {
   return createHmac('sha256', getReceiptSigningSecret()).update(value).digest('base64url')
 }
 
-export function createReceiptToken(payload: ReceiptPayload) {
+export function createReceiptToken(payload: ReceiptPayload, options: ReceiptTokenOptions) {
   const envelope: ReceiptTokenEnvelope = {
+    cafeId: options.cafeId,
     exp: Date.now() + receiptTokenLifetimeMs,
     payload
   }
@@ -62,7 +68,12 @@ export function verifyReceiptToken(token: string) {
   try {
     const parsed = JSON.parse(fromBase64Url(encodedEnvelope)) as ReceiptTokenEnvelope
 
-    if (parsed.exp < Date.now() || !isReceiptPayload(parsed.payload)) {
+    if (
+      typeof parsed.cafeId !== 'string' ||
+      parsed.cafeId.trim().length === 0 ||
+      parsed.exp < Date.now() ||
+      !isReceiptPayload(parsed.payload)
+    ) {
       return null
     }
 

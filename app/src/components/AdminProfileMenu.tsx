@@ -1,62 +1,63 @@
 'use client'
 
 import Image from 'next/image'
-import { usePathname } from 'next/navigation'
-import { useEffect, useId, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { ButtonSpinner } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { signOutAdmin } from '@/lib/admin-session-client'
+import {
+  colorSchemeStorageKey,
+  defaultColorScheme,
+  type ColorSchemeId
+} from '@/lib/color-schemes'
 
 export type AdminProfileMenuAuth = {
+  canSwitchCafe?: boolean
   displayName: string | null
   email: string | null
 }
 
 type AdminProfileMenuProps = {
   auth: AdminProfileMenuAuth | null
+  canSwitchCafe?: boolean
+  currentCafeName?: string | null
 }
 
-export default function AdminProfileMenu({ auth }: AdminProfileMenuProps) {
-  const menuId = useId()
-  const pathname = usePathname()
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [isOpen, setIsOpen] = useState(false)
+export default function AdminProfileMenu({
+  auth,
+  canSwitchCafe = false,
+  currentCafeName = null
+}: AdminProfileMenuProps) {
   const [isPending, setIsPending] = useState(false)
+  const [selectedScheme, setSelectedScheme] = useState<ColorSchemeId>(defaultColorScheme)
   const userName = auth?.displayName?.trim() || auth?.email?.trim() || 'Staff'
+  const isDarkMode = selectedScheme === 'dark'
 
   useEffect(() => {
-    setIsOpen(false)
-  }, [pathname])
-
-  useEffect(() => {
-    if (!isOpen) {
-      return
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setIsOpen(false)
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setIsOpen(false)
-      }
-    }
-
-    document.addEventListener('pointerdown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isOpen])
+    setSelectedScheme(
+      (document.documentElement.dataset.colorScheme as ColorSchemeId | undefined) ??
+        defaultColorScheme
+    )
+  }, [])
 
   async function handleLogout() {
-    setIsOpen(false)
     setIsPending(true)
     await signOutAdmin()
+  }
+
+  function toggleColorScheme() {
+    const nextScheme: ColorSchemeId = isDarkMode ? 'light' : 'dark'
+
+    document.documentElement.dataset.colorScheme = nextScheme
+    window.localStorage.setItem(colorSchemeStorageKey, nextScheme)
+    setSelectedScheme(nextScheme)
   }
 
   if (!auth) {
@@ -64,16 +65,8 @@ export default function AdminProfileMenu({ auth }: AdminProfileMenuProps) {
   }
 
   return (
-    <div className="adminProfileMenu" ref={containerRef}>
-      <button
-        className="adminProfileMenuTrigger"
-        type="button"
-        aria-label={`Open profile menu for ${userName}`}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-controls={menuId}
-        onClick={() => setIsOpen((current) => !current)}
-      >
+    <DropdownMenu>
+      <DropdownMenuTrigger className="adminProfileMenuTrigger" aria-label={`Open profile menu for ${userName}`}>
         <Image
           className="adminProfileMenuAvatar"
           src="/default-admin-avatar.svg"
@@ -82,33 +75,55 @@ export default function AdminProfileMenu({ auth }: AdminProfileMenuProps) {
           height={44}
           priority
         />
-      </button>
+      </DropdownMenuTrigger>
 
-      {isOpen ? (
-        <div className="adminProfileMenuPanel" id={menuId} role="menu" aria-label="Admin profile menu">
-          <p className="adminProfileMenuGreeting" role="none">
-            Hello, {userName}
+      <DropdownMenuContent align="end" className="adminProfileMenuPanel" aria-label="Admin profile menu">
+        <DropdownMenuLabel className="adminProfileMenuGreeting">
+          Hello, {userName}
+        </DropdownMenuLabel>
+        {currentCafeName ? (
+          <p className="adminProfileMenuCafe" role="none">
+            <span>Current cafe</span>
+            <strong>{currentCafeName}</strong>
           </p>
-          <button
-            className="adminProfileMenuSignOut"
-            type="button"
-            role="menuitem"
-            onClick={handleLogout}
-            disabled={isPending}
-            aria-busy={isPending}
-            data-loading={isPending ? 'true' : undefined}
-          >
-            {isPending ? (
-              <>
-                <ButtonSpinner />
-                Signing out...
-              </>
-            ) : (
-              'Sign out'
-            )}
-          </button>
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+        {canSwitchCafe ? (
+          <DropdownMenuItem asChild className="adminProfileMenuItem">
+            <Link href="/admin/cafe">Switch cafe</Link>
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem
+          className="adminProfileMenuItem"
+          onSelect={(event) => {
+            event.preventDefault()
+            toggleColorScheme()
+          }}
+        >
+          <span>App mode</span>
+          <span className="adminProfileMenuItemValue">
+            {isDarkMode ? 'Dark' : 'Light'}
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="adminProfileMenuSignOut"
+          onSelect={(event) => {
+            event.preventDefault()
+            void handleLogout()
+          }}
+          disabled={isPending}
+          aria-busy={isPending}
+          data-loading={isPending ? 'true' : undefined}
+        >
+          {isPending ? (
+            <>
+              <ButtonSpinner />
+              Signing out...
+            </>
+          ) : (
+            'Sign out'
+          )}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

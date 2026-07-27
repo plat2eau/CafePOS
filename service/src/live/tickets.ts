@@ -2,10 +2,12 @@ import { randomBytes } from 'node:crypto'
 
 type Ticket =
   | {
+      cafeId: string
       expiresAt: number
       kind: 'admin'
     }
   | {
+      cafeId: string
       expiresAt: number
       kind: 'table'
       tableId: string
@@ -13,18 +15,22 @@ type Ticket =
 
 type TicketInput =
   | {
+      cafeId: string
       kind: 'admin'
     }
   | {
+      cafeId: string
       kind: 'table'
       tableId: string
     }
 
 export type ConsumedLiveTicket =
   | {
+      cafeId: string
       kind: 'admin'
     }
   | {
+      cafeId: string
       kind: 'table'
       tableId: string
     }
@@ -34,12 +40,12 @@ const ticketTtlMs = 30_000
 export class LiveTicketStore {
   private readonly tickets = new Map<string, Ticket>()
 
-  createAdminTicket() {
-    return this.createTicket({ kind: 'admin' })
+  createAdminTicket(cafeId: string) {
+    return this.createTicket({ cafeId, kind: 'admin' })
   }
 
-  createTableTicket(tableId: string) {
-    return this.createTicket({ kind: 'table', tableId })
+  createTableTicket(input: { cafeId: string; tableId: string }) {
+    return this.createTicket({ cafeId: input.cafeId, kind: 'table', tableId: input.tableId })
   }
 
   consumeTicket(ticketValue: string): ConsumedLiveTicket | null {
@@ -54,10 +60,11 @@ export class LiveTicketStore {
     this.tickets.delete(ticketValue)
 
     if (ticket.kind === 'admin') {
-      return { kind: 'admin' }
+      return { cafeId: ticket.cafeId, kind: 'admin' }
     }
 
     return {
+      cafeId: ticket.cafeId,
       kind: 'table',
       tableId: ticket.tableId
     }

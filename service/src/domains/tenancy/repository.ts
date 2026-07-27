@@ -5,6 +5,13 @@ export const defaultCafeId = '11111111-1111-4111-8111-111111111111'
 
 export type CafeMembershipRole = 'owner' | 'admin' | 'staff'
 
+export type CafeTenant = {
+  id: string
+  name: string
+  slug: string
+  status: string
+}
+
 export function membershipRoleFromLegacyAdminRole(role: AdminRole): CafeMembershipRole {
   return role === 'admin' ? 'admin' : 'staff'
 }
@@ -27,4 +34,22 @@ export async function ensureDefaultCafeMembershipForAdmin(
     `,
     [defaultCafeId, input.userId, membershipRoleFromLegacyAdminRole(input.legacyRole)]
   )
+}
+
+export async function findCafeTenantBySlug(
+  pool: pg.Pool,
+  slug: string
+): Promise<CafeTenant | null> {
+  const result = await pool.query<CafeTenant>(
+    `
+      select id, slug, name, status
+      from public.cafes
+      where slug = $1
+        and status in ('setup', 'trialing', 'active', 'past_due')
+      limit 1
+    `,
+    [slug]
+  )
+
+  return result.rows[0] ?? null
 }

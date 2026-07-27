@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 
-import { createRequireAdmin } from '../../infra/http/admin-auth.js'
+import { createRequireAdmin, createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import { getAdminDashboard, getSchemaReadinessReport } from './repository.js'
 
@@ -13,15 +13,16 @@ export async function registerAdminReportingRoutes(
   options: AdminReportingRoutesOptions
 ): Promise<void> {
   const requireAdmin = createRequireAdmin(options.database)
+  const requireCafeContext = createRequireCafeContext(options.database)
 
-  app.get('/admin/dashboard', { preHandler: requireAdmin }, async (request) => {
+  app.get('/admin/dashboard', { preHandler: requireCafeContext }, async (request) => {
     const query = request.query as {
       from?: string
       timezone?: string
       to?: string
     }
 
-    return getAdminDashboard(options.database.pool, {
+    return getAdminDashboard(options.database.pool, request.cafe!, {
       fromTimestamp: query.from,
       toTimestamp: query.to,
       timezone: query.timezone

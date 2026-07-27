@@ -7,12 +7,14 @@ import { getTableSessionStorageKey } from '@/lib/table-session'
 
 type GuestSessionAutoResumeProps = {
   tableId: string
+  cafeSlug?: string
   activeSessionId: string | null
   canAccessOrdering: boolean
 }
 
 export default function GuestSessionAutoResume({
   tableId,
+  cafeSlug,
   activeSessionId,
   canAccessOrdering
 }: GuestSessionAutoResumeProps) {
@@ -21,7 +23,10 @@ export default function GuestSessionAutoResume({
   const [, startTransition] = useTransition()
 
   useEffect(() => {
-    const storageKey = getTableSessionStorageKey(tableId)
+    const storageKey = getTableSessionStorageKey(tableId, cafeSlug)
+    const restoreUrl = cafeSlug
+      ? `/api/c/${cafeSlug}/table/${tableId}/session/restore`
+      : `/api/table/${tableId}/session/restore`
 
     if (!activeSessionId) {
       window.localStorage.removeItem(storageKey)
@@ -50,7 +55,7 @@ export default function GuestSessionAutoResume({
 
     async function restoreGuestSession() {
       const result = await apiFetch<{ ok: boolean }>(
-        `/api/table/${tableId}/session/restore`,
+        restoreUrl,
         {
           method: 'POST',
           headers: {
@@ -80,7 +85,7 @@ export default function GuestSessionAutoResume({
     return () => {
       cancelled = true
     }
-  }, [activeSessionId, canAccessOrdering, router, startTransition, tableId])
+  }, [activeSessionId, cafeSlug, canAccessOrdering, router, startTransition, tableId])
 
   return null
 }

@@ -26,6 +26,7 @@ type MenuItem = {
 
 type GuestCustomerFlowProps = {
   tableId: string
+  cafeSlug?: string
   categories: MenuCategory[]
   items: MenuItem[]
   initialPlaced?: boolean
@@ -44,6 +45,7 @@ type GuestCustomerFlowProps = {
 
 export default function GuestCustomerFlow({
   tableId,
+  cafeSlug,
   categories,
   items,
   initialPlaced = false,
@@ -60,7 +62,11 @@ export default function GuestCustomerFlow({
 
   return (
     <div className="guestCustomerFlow">
-      <GuestOrderHistoryPoller active={customerTabs.activeTab === 'orders'} tableId={tableId} />
+      <GuestOrderHistoryPoller
+        active={customerTabs.activeTab === 'orders'}
+        cafeSlug={cafeSlug}
+        tableId={tableId}
+      />
 
       <div className={`guestCustomerTabPanel ${customerTabs.activeTab === 'menu' ? 'isActive' : ''}`}>
         <div className="sectionStack">

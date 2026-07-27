@@ -47,9 +47,9 @@ import { BackendHttpError, type HttpClientOptions, type RequestOptions } from '.
 
 export { BackendHttpError } from './types'
 
+const getGuestTenantPrefix = (cafeSlug?: string) => cafeSlug ? `/c/${encodeURIComponent(cafeSlug)}` : ''
 export class BackendHttpClient {
-  private readonly baseUrl: URL
-  private readonly timeoutMs: number
+  private readonly baseUrl: URL; private readonly timeoutMs: number
 
   constructor(options: HttpClientOptions) {
     this.baseUrl = new URL(options.baseUrl)
@@ -105,9 +105,13 @@ export class BackendHttpClient {
     })
   }
 
-  async createAdminLiveTicket(accessToken: string): Promise<LiveTicketResponse> {
+  async createAdminLiveTicket(
+    accessToken: string,
+    input: { cafeId?: string } = {}
+  ): Promise<LiveTicketResponse> {
     return this.request('/live/admin-ticket', {
       accessToken,
+      cafeId: input.cafeId,
       method: 'POST',
       schema: liveTicketResponseSchema
     })
@@ -115,11 +119,13 @@ export class BackendHttpClient {
 
   async createTableLiveTicket(input: {
     accessToken?: string
+    cafeId?: string
     sessionId?: string
     tableId: string
   }): Promise<LiveTicketResponse> {
     return this.request(`/live/tables/${encodeURIComponent(input.tableId)}/ticket`, {
       accessToken: input.accessToken,
+      cafeId: input.cafeId,
       method: 'POST',
       body: {
         sessionId: input.sessionId
@@ -129,6 +135,7 @@ export class BackendHttpClient {
   }
 
   async getTableOrderingPageData(input: {
+    cafeSlug?: string
     currentSessionId?: string
     isAdminPreview: boolean
     tableId: string
@@ -141,16 +148,16 @@ export class BackendHttpClient {
 
     params.set('isAdminPreview', String(input.isAdminPreview))
 
-    return this.request(`/tables/${encodeURIComponent(input.tableId)}/ordering-page?${params}`, {
+    return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/tables/${encodeURIComponent(input.tableId)}/ordering-page?${params}`, {
       schema: tableOrderingPageDataSchema
     })
   }
 
   async createOrRefreshTableSession(
     tableId: string,
-    input: CreateOrRefreshTableSessionRequest
+    input: CreateOrRefreshTableSessionRequest & { cafeSlug?: string }
   ): Promise<CreateOrRefreshTableSessionResponse> {
-    return this.request(`/tables/${encodeURIComponent(tableId)}/sessions`, {
+    return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/tables/${encodeURIComponent(tableId)}/sessions`, {
       method: 'POST',
       body: input,
       schema: createOrRefreshTableSessionResponseSchema
@@ -159,9 +166,9 @@ export class BackendHttpClient {
 
   async restoreTableSession(
     tableId: string,
-    input: RestoreTableSessionRequest
+    input: RestoreTableSessionRequest & { cafeSlug?: string }
   ): Promise<RestoreTableSessionResponse> {
-    return this.request(`/tables/${encodeURIComponent(tableId)}/sessions/restore`, {
+    return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/tables/${encodeURIComponent(tableId)}/sessions/restore`, {
       method: 'POST',
       body: input,
       schema: restoreTableSessionResponseSchema
@@ -170,26 +177,27 @@ export class BackendHttpClient {
 
   async createTableServiceRequest(
     tableId: string,
-    input: CreateTableServiceRequest
+    input: CreateTableServiceRequest & { cafeSlug?: string }
   ): Promise<CreateTableServiceRequestResponse> {
-    return this.request(`/tables/${encodeURIComponent(tableId)}/service-requests`, {
+    return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/tables/${encodeURIComponent(tableId)}/service-requests`, {
       method: 'POST',
       body: input,
       schema: createTableServiceRequestResponseSchema
     })
   }
 
-  async placeTableOrder(input: PlaceTableOrderRequest): Promise<PlaceTableOrderResponse> {
-    return this.request('/orders/table', {
+  async placeTableOrder(input: PlaceTableOrderRequest & { cafeSlug?: string }): Promise<PlaceTableOrderResponse> {
+    return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/orders/table`, {
       method: 'POST',
       body: input,
       schema: placeTableOrderResponseSchema
     })
   }
 
-  async getAdminOverview(accessToken: string): Promise<unknown> {
+  async getAdminOverview(accessToken: string, input: { cafeId?: string } = {}): Promise<unknown> {
     return this.request('/admin/overview', {
       accessToken,
+      cafeId: input.cafeId,
       schema: z.unknown()
     })
   }
@@ -197,6 +205,7 @@ export class BackendHttpClient {
   async getAdminDashboard(
     accessToken: string,
     input?: {
+      cafeId?: string
       fromTimestamp?: number | string | null
       timezone?: string
       toTimestamp?: number | string | null
@@ -218,6 +227,7 @@ export class BackendHttpClient {
 
     return this.request(`/admin/dashboard${params.size > 0 ? `?${params}` : ''}`, {
       accessToken,
+      cafeId: input?.cafeId,
       schema: z.unknown()
     })
   }
@@ -399,43 +409,34 @@ export class BackendHttpClient {
     })
   }
 
-  async getVendors(accessToken: string): Promise<unknown> {
-    return this.request('/admin/vendors', {
-      accessToken,
-      schema: z.unknown()
-    })
+  async getVendors(accessToken: string, input: { cafeId?: string } = {}): Promise<unknown> {
+    return this.request('/admin/vendors', { accessToken, cafeId: input.cafeId, schema: z.unknown() })
   }
 
-  async getPurchaseItems(accessToken: string): Promise<unknown> {
-    return this.request('/admin/purchase-items', {
-      accessToken,
-      schema: z.unknown()
-    })
+  async getPurchaseItems(accessToken: string, input: { cafeId?: string } = {}): Promise<unknown> {
+    return this.request('/admin/purchase-items', { accessToken, cafeId: input.cafeId, schema: z.unknown() })
   }
 
-  async getPurchases(accessToken: string, limit?: number): Promise<unknown> {
+  async getPurchases(accessToken: string, limit?: number, input: { cafeId?: string } = {}): Promise<unknown> {
     const params = new URLSearchParams()
 
-    if (limit !== undefined) {
-      params.set('limit', String(limit))
-    }
+    if (limit !== undefined) params.set('limit', String(limit))
 
     return this.request(`/admin/purchases${params.size > 0 ? `?${params}` : ''}`, {
       accessToken,
+      cafeId: input.cafeId,
       schema: z.unknown()
     })
   }
 
-  async getPurchasesData(accessToken: string): Promise<unknown> {
-    return this.request('/admin/purchases-data', {
-      accessToken,
-      schema: z.unknown()
-    })
+  async getPurchasesData(accessToken: string, input: { cafeId?: string } = {}): Promise<unknown> {
+    return this.request('/admin/purchases-data', { accessToken, cafeId: input.cafeId, schema: z.unknown() })
   }
 
-  async createVendor(accessToken: string, input: unknown): Promise<unknown> {
+  async createVendor(accessToken: string, input: unknown, options: { cafeId?: string } = {}): Promise<unknown> {
     return this.request('/admin/vendors', {
       accessToken,
+      cafeId: options.cafeId,
       method: 'POST',
       body: input,
       schema: z.unknown()
@@ -444,21 +445,22 @@ export class BackendHttpClient {
 
   async updateVendorStatus(
     accessToken: string,
-    input: { isActive: boolean; vendorId: string }
+    input: { isActive: boolean; vendorId: string },
+    options: { cafeId?: string } = {}
   ): Promise<unknown> {
     return this.request(`/admin/vendors/${encodeURIComponent(input.vendorId)}`, {
       accessToken,
+      cafeId: options.cafeId,
       method: 'PATCH',
-      body: {
-        isActive: input.isActive
-      },
+      body: { isActive: input.isActive },
       schema: z.unknown()
     })
   }
 
-  async createPurchaseItem(accessToken: string, input: unknown): Promise<unknown> {
+  async createPurchaseItem(accessToken: string, input: unknown, options: { cafeId?: string } = {}): Promise<unknown> {
     return this.request('/admin/purchase-items', {
       accessToken,
+      cafeId: options.cafeId,
       method: 'POST',
       body: input,
       schema: z.unknown()
@@ -467,21 +469,22 @@ export class BackendHttpClient {
 
   async updatePurchaseItemStatus(
     accessToken: string,
-    input: { isActive: boolean; itemId: string }
+    input: { isActive: boolean; itemId: string },
+    options: { cafeId?: string } = {}
   ): Promise<unknown> {
     return this.request(`/admin/purchase-items/${encodeURIComponent(input.itemId)}`, {
       accessToken,
+      cafeId: options.cafeId,
       method: 'PATCH',
-      body: {
-        isActive: input.isActive
-      },
+      body: { isActive: input.isActive },
       schema: z.unknown()
     })
   }
 
-  async createPurchase(accessToken: string, input: unknown): Promise<unknown> {
+  async createPurchase(accessToken: string, input: unknown, options: { cafeId?: string } = {}): Promise<unknown> {
     return this.request('/admin/purchases', {
       accessToken,
+      cafeId: options.cafeId,
       method: 'POST',
       body: input,
       schema: z.unknown()
@@ -490,21 +493,22 @@ export class BackendHttpClient {
 
   async updatePurchase(
     accessToken: string,
-    input: { payload: unknown; purchaseId: string }
+    input: { payload: unknown; purchaseId: string },
+    options: { cafeId?: string } = {}
   ): Promise<unknown> {
     return this.request(`/admin/purchases/${encodeURIComponent(input.purchaseId)}`, {
       accessToken,
+      cafeId: options.cafeId,
       method: 'PATCH',
-      body: {
-        payload: input.payload
-      },
+      body: { payload: input.payload },
       schema: z.unknown()
     })
   }
 
-  async deletePurchase(accessToken: string, input: { purchaseId: string }): Promise<unknown> {
+  async deletePurchase(accessToken: string, input: { purchaseId: string }, options: { cafeId?: string } = {}): Promise<unknown> {
     return this.request(`/admin/purchases/${encodeURIComponent(input.purchaseId)}`, {
       accessToken,
+      cafeId: options.cafeId,
       method: 'DELETE',
       schema: z.unknown()
     })
@@ -520,6 +524,10 @@ export class BackendHttpClient {
 
     if (options.accessToken) {
       headers.set('authorization', `Bearer ${options.accessToken}`)
+    }
+
+    if (options.cafeId) {
+      headers.set('x-cafepos-cafe-id', options.cafeId)
     }
 
     const response = await fetch(url, {

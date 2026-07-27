@@ -8,6 +8,7 @@ import type {
 } from '@cafepos/backend-contract'
 import type pg from 'pg'
 
+import { withActiveCafeMemberships } from './memberships.js'
 import { hashPassword, verifyPassword } from './passwords.js'
 import { createSessionToken, hashSessionToken } from './tokens.js'
 
@@ -33,12 +34,7 @@ type SessionAuthRow = {
   access_token_hash?: string
 }
 
-export type CreateAdminUserInput = {
-  email: string
-  password: string
-  role: AdminRole
-  displayName: string | null
-}
+export type CreateAdminUserInput = { email: string; password: string; role: AdminRole; displayName: string | null }
 const accessTokenTtlMs = 15 * 60 * 1000
 const refreshTokenTtlMs = 3 * 24 * 60 * 60 * 1000
 const lastUsedAtUpdateIntervalMs = 60 * 1000
@@ -72,11 +68,7 @@ function logDbTiming(_traceId: string | undefined, _label: string, _startedAt: n
   return undefined
 }
 
-async function timedQuery<T>(
-  traceId: string | undefined,
-  label: string,
-  query: Promise<T>
-): Promise<T> {
+async function timedQuery<T>(traceId: string | undefined, label: string, query: Promise<T>): Promise<T> {
   return query.finally(() => logDbTiming(traceId, label, performance.now()))
 }
 
@@ -168,12 +160,10 @@ export async function loginAdmin(pool: pg.Pool, input: AdminLoginRequest): Promi
     return null
   }
 
-  const session = await createSession(pool, user)
-
   return {
     ok: true,
-    auth: toAuthContext(user),
-    session
+    auth: await withActiveCafeMemberships(pool, toAuthContext(user)),
+    session: await createSession(pool, user)
   }
 }
 
@@ -197,7 +187,10 @@ export async function verifyAdminAccessToken(
   logDbTiming(traceId, 'verifyAdminAccessToken pool.connect', connectStartedAt)
 
   try {
-  const result = await timedQuery(traceId, 'verifyAdminAccessToken select admin session', client.query<SessionAuthRow>(
+    const result = await timedQuery(
+      traceId,
+      'verifyAdminAccessToken select admin session',
+      client.query<SessionAuthRow>(
       `
         select
           sessions.id,
@@ -216,40 +209,41 @@ export async function verifyAdminAccessToken(
           and users.is_active = true
         limit 1
       `,
-      [accessTokenHash]
-    ))
-  const session = result.rows[0]
-
-  if (!session) {
-    return null
-  }
-
-  const shouldUpdateLastUsedAt =
-    !session.last_used_at ||
-    Date.now() - session.last_used_at.getTime() >= lastUsedAtUpdateIntervalMs
-
-  if (shouldUpdateLastUsedAt) {
-    await timedQuery(
-      traceId,
-      'verifyAdminAccessToken update last_used_at',
-      client.query('update public.admin_sessions set last_used_at = now(), refresh_expires_at = $2 where id = $1', [
-        session.id,
-        new Date(Date.now() + refreshTokenTtlMs)
-      ])
+        [accessTokenHash]
+      )
     )
-  }
+    const session = result.rows[0]
 
-  const auth = toAuthContext(session)
-  accessTokenCache.set(accessTokenHash, {
-    auth,
-    expiresAt: Math.min(Date.now() + authCacheTtlMs, session.access_expires_at.getTime()),
-    sessionId: session.id
-  })
+    if (!session) {
+      return null
+    }
 
-  return {
-    ok: true,
-    auth
-  }
+    const shouldUpdateLastUsedAt =
+      !session.last_used_at ||
+      Date.now() - session.last_used_at.getTime() >= lastUsedAtUpdateIntervalMs
+
+    if (shouldUpdateLastUsedAt) {
+      await timedQuery(
+        traceId,
+        'verifyAdminAccessToken update last_used_at',
+        client.query('update public.admin_sessions set last_used_at = now(), refresh_expires_at = $2 where id = $1', [
+          session.id,
+          new Date(Date.now() + refreshTokenTtlMs)
+        ])
+      )
+    }
+
+    const auth = await withActiveCafeMemberships(client, toAuthContext(session))
+    accessTokenCache.set(accessTokenHash, {
+      auth,
+      expiresAt: Math.min(Date.now() + authCacheTtlMs, session.access_expires_at.getTime()),
+      sessionId: session.id
+    })
+
+    return {
+      ok: true,
+      auth
+    }
   } finally {
     client.release()
   }
@@ -311,7 +305,7 @@ export async function refreshAdminSession(
 
     return {
       ok: true,
-      auth: toAuthContext(session),
+      auth: await withActiveCafeMemberships(client, toAuthContext(session)),
       session: { accessToken, refreshToken }
     }
   } catch (error) {

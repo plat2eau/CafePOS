@@ -1,0 +1,19 @@
+'use server'
+
+import { redirect } from 'next/navigation'
+import { requireAdminAuth, setActiveCafeCookie } from '@/lib/admin-auth'
+
+export async function selectActiveCafe(formData: FormData) {
+  const auth = await requireAdminAuth()
+  const cafeId = String(formData.get('cafeId') ?? '')
+  const membership = (auth.memberships ?? []).find(
+    (item) => item.cafe.id === cafeId && item.status === 'active'
+  )
+
+  if (!membership) {
+    redirect('/admin/cafe?error=invalid-cafe')
+  }
+
+  await setActiveCafeCookie(membership.cafe.id)
+  redirect('/admin/sessions')
+}

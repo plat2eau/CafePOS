@@ -1,5 +1,9 @@
 import type pg from 'pg'
 
+export type TenantReadScope = {
+  cafeId: string
+}
+
 function logDbTiming(_traceId: string | undefined, _label: string, _startedAt: number) {
   return undefined
 }
@@ -12,7 +16,11 @@ async function timedQuery<T>(
   return query.finally(() => logDbTiming(traceId, label, performance.now()))
 }
 
-export async function getMenuCategories(pool: pg.Pool, traceId?: string) {
+export async function getMenuCategories(
+  pool: pg.Pool,
+  scope: TenantReadScope,
+  traceId?: string
+) {
   const result = await timedQuery(
     traceId,
     'getMenuCategories select menu_categories',
@@ -20,15 +28,17 @@ export async function getMenuCategories(pool: pg.Pool, traceId?: string) {
       `
         select id, name, sort_order
         from public.menu_categories
+        where cafe_id = $1
         order by sort_order asc
-      `
+      `,
+      [scope.cafeId]
     )
   )
 
   return result.rows
 }
 
-export async function getMenuItems(pool: pg.Pool, traceId?: string) {
+export async function getMenuItems(pool: pg.Pool, scope: TenantReadScope, traceId?: string) {
   const result = await timedQuery(
     traceId,
     'getMenuItems select menu_items',
@@ -44,16 +54,18 @@ export async function getMenuItems(pool: pg.Pool, traceId?: string) {
           full_price_cents,
           sort_order
         from public.menu_items
-        where is_available = true
+        where cafe_id = $1
+          and is_available = true
         order by sort_order asc
-      `
+      `,
+      [scope.cafeId]
     )
   )
 
   return result.rows
 }
 
-export async function getTables(pool: pg.Pool, traceId?: string) {
+export async function getTables(pool: pg.Pool, scope: TenantReadScope, traceId?: string) {
   const result = await timedQuery(
     traceId,
     'getTables select tables',
@@ -61,9 +73,11 @@ export async function getTables(pool: pg.Pool, traceId?: string) {
       `
         select id, label, is_active
         from public.tables
-        where is_active = true
+        where cafe_id = $1
+          and is_active = true
         order by label asc
-      `
+      `,
+      [scope.cafeId]
     )
   )
 

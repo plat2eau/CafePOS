@@ -8,14 +8,26 @@ export default async function AdminLayout({
   children
 }: Readonly<{ children: React.ReactNode }>) {
   const auth = await getAdminAuthContext()
-  const initialOverview = auth ? await backend.admin.getOverview() : null
+  const initialOverview = auth?.activeCafe ? await backend.admin.getOverview() : null
   const content = (
     <>
-      {auth ? <AdminGlobalNotifier /> : null}
+      {auth?.activeCafe ? <AdminGlobalNotifier /> : null}
       <AdminTopNavigator
+        activeCafe={
+          auth?.activeCafe
+            ? {
+                name: auth.activeCafe.name,
+                role: auth.activeCafe.role,
+                status: auth.activeCafe.status
+              }
+            : null
+        }
         auth={
           auth
             ? {
+                canSwitchCafe:
+                  (auth.memberships ?? []).filter((membership) => membership.status === 'active')
+                    .length > 1,
                 displayName: auth.profile.display_name,
                 email: auth.email
               }

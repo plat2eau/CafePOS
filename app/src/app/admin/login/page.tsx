@@ -15,7 +15,7 @@ export default async function AdminLoginPage({ searchParams }: AdminLoginPagePro
   const auth = await getAdminAuthContext()
 
   if (auth) {
-    redirect('/admin/sessions')
+    redirect(auth.activeCafe ? '/admin/sessions' : '/admin/cafe')
   }
 
   const { error } = await searchParams

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import {
   colorSchemeStorageKey,
   defaultColorScheme,
@@ -13,6 +14,7 @@ function applyColorScheme(nextScheme: ColorSchemeId) {
 }
 
 export default function ThemeToggle() {
+  const pathname = usePathname()
   const [selectedScheme, setSelectedScheme] = useState<ColorSchemeId>(defaultColorScheme)
 
   useEffect(() => {
@@ -24,6 +26,10 @@ export default function ThemeToggle() {
   }, [])
 
   const isDarkMode = selectedScheme === 'dark'
+
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return null
+  }
 
   return (
     <button

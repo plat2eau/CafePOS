@@ -33,7 +33,36 @@ export const readinessResponseSchema = z.object({
   timestamp: z.string().datetime()
 })
 
+export const forbiddenServiceErrorResponseSchema = serviceErrorResponseSchema.extend({
+  error: serviceErrorResponseSchema.shape.error.extend({
+    code: z.literal('forbidden')
+  })
+})
+
 export const adminRoleSchema = z.enum(['staff', 'admin'])
+export const cafeMembershipRoleSchema = z.enum(['owner', 'admin', 'staff'])
+export const cafeMembershipStatusSchema = z.enum(['invited', 'active', 'deactivated'])
+export const cafeStatusSchema = z.enum(['setup', 'trialing', 'active', 'past_due', 'disabled'])
+
+export const cafeSummarySchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  status: cafeStatusSchema
+})
+
+export const cafeMembershipSummarySchema = z.object({
+  membershipId: z.string().uuid(),
+  cafe: cafeSummarySchema,
+  role: cafeMembershipRoleSchema,
+  status: cafeMembershipStatusSchema
+})
+
+export const selectedCafeSummarySchema = cafeSummarySchema.extend({
+  membershipId: z.string().uuid(),
+  role: cafeMembershipRoleSchema,
+  membershipStatus: cafeMembershipStatusSchema
+})
 
 export const adminAuthContextSchema = z.object({
   userId: z.string().uuid(),
@@ -43,7 +72,15 @@ export const adminAuthContextSchema = z.object({
     role: adminRoleSchema,
     display_name: z.string().nullable(),
     created_at: z.string()
-  })
+  }),
+  memberships: z.array(cafeMembershipSummarySchema).optional(),
+  activeCafe: selectedCafeSummarySchema.nullable().optional()
+})
+
+export const authenticatedCafeContextResponseSchema = z.object({
+  ok: z.literal(true),
+  auth: adminAuthContextSchema,
+  cafe: selectedCafeSummarySchema
 })
 
 export const adminLoginRequestSchema = z.object({
@@ -350,6 +387,7 @@ export const liveEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('admin.overview.changed'),
     changedAt: z.string().datetime(),
+    cafeId: z.string().uuid().optional(),
     reason: z.string().min(1)
   }),
   z.object({
@@ -359,12 +397,14 @@ export const liveEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('table.orders.changed'),
     changedAt: z.string().datetime(),
+    cafeId: z.string().uuid().optional(),
     tableId: z.string().min(1),
     sessionId: z.string().uuid().nullable()
   }),
   z.object({
     type: z.literal('table.session.changed'),
     changedAt: z.string().datetime(),
+    cafeId: z.string().uuid().optional(),
     tableId: z.string().min(1),
     sessionId: z.string().uuid().nullable()
   }),
@@ -383,6 +423,16 @@ export type ServiceErrorResponse = z.infer<typeof serviceErrorResponseSchema>
 export type HealthResponse = z.infer<typeof healthResponseSchema>
 export type ReadinessResponse = z.infer<typeof readinessResponseSchema>
 export type AdminAuthContext = z.infer<typeof adminAuthContextSchema>
+export type AuthenticatedCafeContextResponse = z.infer<
+  typeof authenticatedCafeContextResponseSchema
+>
+export type CafeMembershipRole = z.infer<typeof cafeMembershipRoleSchema>
+export type CafeMembershipStatus = z.infer<typeof cafeMembershipStatusSchema>
+export type CafeMembershipSummary = z.infer<typeof cafeMembershipSummarySchema>
+export type CafeStatus = z.infer<typeof cafeStatusSchema>
+export type CafeSummary = z.infer<typeof cafeSummarySchema>
+export type ForbiddenServiceErrorResponse = z.infer<typeof forbiddenServiceErrorResponseSchema>
+export type SelectedCafeSummary = z.infer<typeof selectedCafeSummarySchema>
 export type AdminLoginRequest = z.infer<typeof adminLoginRequestSchema>
 export type AdminLoginResponse = z.infer<typeof adminLoginResponseSchema>
 export type AdminLogoutRequest = z.infer<typeof adminLogoutRequestSchema>

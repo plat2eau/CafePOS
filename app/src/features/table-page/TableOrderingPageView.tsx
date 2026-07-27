@@ -19,6 +19,7 @@ type AdminAuthContext = NonNullable<Awaited<ReturnType<typeof getAdminAuthContex
 type TableOrderingPageViewProps = {
   activeOrdererName: string
   adminAuth: AdminAuthContext | null
+  cafeSlug?: string
   canAccessOrdering: boolean
   isAdminPreview: boolean
   isCurrentGuestSession: boolean
@@ -35,6 +36,7 @@ export function TableOrderingPageView({
   activeOrdererName,
   activeSession,
   adminAuth,
+  cafeSlug,
   canAccessOrdering,
   categories,
   hasError,
@@ -59,6 +61,7 @@ export function TableOrderingPageView({
         {!isAdminPreview ? (
           <GuestSessionAutoResume
             tableId={tableId}
+            cafeSlug={cafeSlug}
             activeSessionId={activeSession?.id ?? null}
             canAccessOrdering={canAccessOrdering}
           />
@@ -78,6 +81,7 @@ export function TableOrderingPageView({
           <div className="sectionStack compact">
             <GuestTableMeta
               activeSession={activeSession}
+              cafeSlug={cafeSlug}
               isAdminPreview={isAdminPreview}
               tableId={tableId}
               tableLabel={table?.label ?? `Table ${tableId}`}
@@ -85,6 +89,7 @@ export function TableOrderingPageView({
 
             <GuestCustomerFlow
               tableId={tableId}
+              cafeSlug={cafeSlug}
               categories={categories ?? []}
               items={items ?? []}
               initialPlaced={placed === '1'}
@@ -210,14 +215,20 @@ function StartTableOrderCard({
 
 function GuestTableMeta({
   activeSession,
+  cafeSlug,
   isAdminPreview,
   tableId,
   tableLabel
 }: Pick<TableOrderingData, 'activeSession'> & {
+  cafeSlug?: string
   isAdminPreview: boolean
   tableId: string
   tableLabel: string
 }) {
+  const orderHistoryPath = cafeSlug
+    ? `/c/${cafeSlug}/table/${tableId}?tab=orders`
+    : `/table/${tableId}?tab=orders`
+
   return (
     <div className="metaPillRow guestDesktopTopMetaRow">
       <strong className="metaPill">{tableLabel}</strong>
@@ -228,7 +239,7 @@ function GuestTableMeta({
       ) : null}
       {isAdminPreview ? <span className="metaPill">Admin preview</span> : null}
       <Button asChild variant="secondary" size="sm" className="guestDesktopTopHistoryButton">
-        <Link href={`/table/${tableId}?tab=orders`}>View order history</Link>
+        <Link href={orderHistoryPath}>View order history</Link>
       </Button>
     </div>
   )

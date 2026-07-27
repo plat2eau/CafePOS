@@ -29,6 +29,7 @@ export type ServiceRequestActionState = ActionState
 
 export async function createOrRefreshTableSession(
   tableId: string,
+  cafeSlug: string | null,
   _prevState: GuestSessionActionState,
   formData: FormData
 ): Promise<GuestSessionActionState> {
@@ -45,9 +46,10 @@ export async function createOrRefreshTableSession(
   }
 
   const cookieStore = await cookies()
-  const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId))?.value
+  const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId, cafeSlug))?.value
 
   const result = await backend.tableSessions.createOrRefreshSession({
+    cafeSlug: cafeSlug ?? undefined,
     tableId,
     currentSessionId,
     orderIdentity,
@@ -63,13 +65,13 @@ export async function createOrRefreshTableSession(
   }
 
   cookieStore.set(
-    getTableSessionCookieName(tableId),
+    getTableSessionCookieName(tableId, cafeSlug),
     result.sessionId,
     getTableSessionCookieOptions()
   )
-  await setTableOrderIdentityCookie(tableId, orderIdentity)
+  await setTableOrderIdentityCookie(tableId, orderIdentity, cafeSlug)
 
-  revalidateTableWorkflow(tableId)
+  revalidateTableWorkflow(tableId, true, cafeSlug)
 
   return {
     status: 'success',
@@ -84,6 +86,7 @@ export async function createOrRefreshTableSession(
 
 export async function placeOrderForTable(
   tableId: string,
+  cafeSlug: string | null,
   _prevState: PlaceOrderActionState,
   formData: FormData
 ): Promise<PlaceOrderActionState> {
@@ -99,12 +102,13 @@ export async function placeOrderForTable(
   }
 
   const cookieStore = await cookies()
-  const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId))?.value
+  const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId, cafeSlug))?.value
   const storedIdentity = parseTableOrderIdentityCookie(
-    cookieStore.get(getTableOrderIdentityCookieName(tableId))?.value
+    cookieStore.get(getTableOrderIdentityCookieName(tableId, cafeSlug))?.value
   )
 
   const result = await backend.orders.placeTableOrder({
+    cafeSlug: cafeSlug ?? undefined,
     tableId,
     currentSessionId,
     storedIdentity,
@@ -120,10 +124,10 @@ export async function placeOrderForTable(
   }
 
   if (!storedIdentity) {
-    await setTableOrderIdentityCookie(tableId, result.orderIdentity)
+    await setTableOrderIdentityCookie(tableId, result.orderIdentity, cafeSlug)
   }
 
-  revalidateTableWorkflow(tableId)
+  revalidateTableWorkflow(tableId, true, cafeSlug)
 
   return {
     status: 'success',
@@ -133,6 +137,7 @@ export async function placeOrderForTable(
 
 export async function createServiceRequestForTable(
   tableId: string,
+  cafeSlug: string | null,
   _prevState: ServiceRequestActionState,
   formData: FormData
 ): Promise<ServiceRequestActionState> {
@@ -147,9 +152,10 @@ export async function createServiceRequestForTable(
   }
 
   const cookieStore = await cookies()
-  const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId))?.value
+  const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId, cafeSlug))?.value
 
   const result = await backend.tableSessions.createServiceRequest({
+    cafeSlug: cafeSlug ?? undefined,
     tableId,
     currentSessionId,
     requestType,
@@ -163,7 +169,7 @@ export async function createServiceRequestForTable(
     }
   }
 
-  revalidateTableWorkflow(tableId, false)
+  revalidateTableWorkflow(tableId, false, cafeSlug)
 
   return {
     status: 'success',

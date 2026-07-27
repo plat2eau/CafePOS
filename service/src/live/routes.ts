@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { AdminAuthContext } from '@cafepos/backend-contract'
 
 import type { Database } from '../infra/postgres/pool.js'
-import { createRequireAdmin } from '../infra/http/admin-auth.js'
+import { createRequireCafeContext } from '../infra/http/admin-auth.js'
 import { verifyAdminAccessToken } from '../domains/auth/repository.js'
 import type { LiveHub } from './hub.js'
 import type { LiveTicketStore } from './tickets.js'
@@ -16,22 +17,40 @@ async function canAccessTableLive(
   request: FastifyRequest,
   database: Database,
   input: { sessionId?: string; tableId: string }
-) {
+): Promise<{ cafeId: string; ok: true } | { ok: false }> {
   const authorization = request.headers.authorization ?? ''
   const [scheme, token] = authorization.split(' ')
 
   if (scheme === 'Bearer' && token) {
     const admin = await verifyAdminAccessToken(database.pool, token, request.id)
-    if (admin) return true
+    const cafeId = admin ? resolveLiveCafeId(admin.auth, request) : null
+
+    if (!cafeId) {
+      return { ok: false }
+    }
+
+    const table = await database.pool.query(
+      `
+        select id
+        from public.tables
+        where cafe_id = $1
+          and id = $2
+          and is_active = true
+        limit 1
+      `,
+      [cafeId, input.tableId]
+    )
+
+    return table.rows[0] ? { cafeId, ok: true } : { ok: false }
   }
 
   if (!input.sessionId) {
-    return false
+    return { ok: false }
   }
 
   const session = await database.pool.query(
     `
-      select id
+      select cafe_id
       from public.table_sessions
       where id = $1
         and table_id = $2
@@ -41,7 +60,26 @@ async function canAccessTableLive(
     [input.sessionId, input.tableId]
   )
 
-  return Boolean(session.rows[0])
+  const row = session.rows[0] as { cafe_id: string } | undefined
+  return row ? { cafeId: row.cafe_id, ok: true } : { ok: false }
+}
+
+function getHeaderValue(request: FastifyRequest, name: string) {
+  const value = request.headers[name]
+
+  return Array.isArray(value) ? value[0] : value
+}
+
+function resolveLiveCafeId(auth: AdminAuthContext, request: FastifyRequest) {
+  const requestedCafeId = getHeaderValue(request, 'x-cafepos-cafe-id')?.trim()
+  const selectedCafeId = requestedCafeId || auth.activeCafe?.id
+  const membership = selectedCafeId
+    ? (auth.memberships ?? []).find(
+        (item) => item.cafe.id === selectedCafeId && item.status === 'active'
+      )
+    : null
+
+  return membership?.cafe.id ?? null
 }
 
 function badRequest(reply: FastifyReply, message: string) {
@@ -58,12 +96,12 @@ export async function registerLiveRoutes(
   app: FastifyInstance,
   options: LiveRoutesOptions
 ): Promise<void> {
-  const requireAdmin = createRequireAdmin(options.database)
+  const requireCafeContext = createRequireCafeContext(options.database)
 
-  app.post('/live/admin-ticket', { preHandler: requireAdmin }, async () => {
+  app.post('/live/admin-ticket', { preHandler: requireCafeContext }, async (request) => {
     return {
       ok: true,
-      ...options.tickets.createAdminTicket()
+      ...options.tickets.createAdminTicket(request.cafe!.cafeId)
     }
   })
 
@@ -76,12 +114,12 @@ export async function registerLiveRoutes(
       return badRequest(reply, 'Missing table id.')
     }
 
-    if (
-      !(await canAccessTableLive(request, options.database, {
-        tableId,
-        sessionId: body?.sessionId
-      }))
-    ) {
+    const access = await canAccessTableLive(request, options.database, {
+      tableId,
+      sessionId: body?.sessionId
+    })
+
+    if (!access.ok) {
       return reply.status(401).send({
         error: {
           code: 'unauthorized',
@@ -93,7 +131,10 @@ export async function registerLiveRoutes(
 
     return {
       ok: true,
-      ...options.tickets.createTableTicket(tableId)
+      ...options.tickets.createTableTicket({
+        cafeId: access.cafeId,
+        tableId
+      })
     }
   })
 
@@ -106,7 +147,7 @@ export async function registerLiveRoutes(
       return
     }
 
-    options.hub.addAdminClient(socket)
+    options.hub.addAdminClient(socket, ticket.cafeId)
   })
 
   app.get('/live/tables/:tableId', { websocket: true }, (socket, request) => {
@@ -120,6 +161,9 @@ export async function registerLiveRoutes(
       return
     }
 
-    options.hub.addTableClient(socket, tableId)
+    options.hub.addTableClient(socket, {
+      cafeId: ticket.cafeId,
+      tableId
+    })
   })
 }

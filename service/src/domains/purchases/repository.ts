@@ -1,76 +1,18 @@
 import type pg from 'pg'
 
-type MutationResult =
-  | { ok: true; [key: string]: unknown }
-  | { ok: false; code: string; message: string; status: number }
-
-type PurchaseLineInput = {
-  purchase_item_id: string
-  item_name: string
-  quantity: number
-  unit: 'kg' | 'g' | 'litre' | 'ml' | 'pcs' | 'pack' | 'box'
-  unit_price_cents: number
-  line_total_cents: number
-}
-
-type PurchasePayload = {
-  purchase: {
-    vendor_id: string
-    purchase_date: string
-    invoice_number: string | null
-    payment_status: 'unpaid' | 'partial' | 'paid'
-    payment_method: 'cash' | 'upi' | 'card' | 'bank_transfer' | 'other' | null
-    notes: string | null
-    subtotal_cents: number
-    tax_cents: number
-    discount_cents: number
-    total_cents: number
-  }
-  lines: PurchaseLineInput[]
-}
-
-function mutationError(message: string, status: number, code: string): MutationResult {
-  return {
-    ok: false,
-    status,
-    code,
-    message
-  }
-}
-
-function toIso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : value
-}
-
-function toDateOnly(value: Date | string): string {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : value
-}
-
-function normalizeVendor(row: any) {
-  return {
-    id: row.id,
-    name: row.name,
-    phone: row.phone,
-    address: row.address,
-    notes: row.notes,
-    is_active: row.is_active,
-    created_at: toIso(row.created_at),
-    updated_at: toIso(row.updated_at)
-  }
-}
-
-function normalizePurchaseItem(row: any) {
-  return {
-    id: row.id,
-    name: row.name,
-    is_active: row.is_active,
-    created_at: toIso(row.created_at),
-    updated_at: toIso(row.updated_at)
-  }
-}
+import type { CafeRequestContext } from '../../infra/http/admin-auth.js'
+import {
+  mutationError,
+  normalizePurchaseItem,
+  normalizeVendor,
+  toDateOnly,
+  toIso
+} from './helpers.js'
+import type { MutationResult, PurchaseLineInput, PurchasePayload } from './types.js'
 
 async function validatePurchasePayload(
   client: pg.Pool | pg.PoolClient,
+  context: CafeRequestContext,
   payload: PurchasePayload
 ): Promise<
   | { ok: true; normalizedLines: PurchaseLineInput[] }
@@ -95,8 +37,8 @@ async function validatePurchasePayload(
   }
 
   const vendor = await client.query(
-    'select id, is_active from public.vendors where id = $1',
-    [payload.purchase.vendor_id]
+    'select id, is_active from public.vendors where cafe_id = $1 and id = $2',
+    [context.cafeId, payload.purchase.vendor_id]
   )
 
   if (!vendor.rows[0]) {
@@ -118,9 +60,10 @@ async function validatePurchasePayload(
     `
       select id, name, is_active
       from public.purchase_items
-      where id = any($1::uuid[])
+      where cafe_id = $1
+        and id = any($2::uuid[])
     `,
-    [itemIds]
+    [context.cafeId, itemIds]
   )
   const itemById = new Map(items.rows.map((item) => [item.id, item]))
   const normalizedLines: PurchaseLineInput[] = []
@@ -149,6 +92,7 @@ async function validatePurchasePayload(
 
 async function insertPurchaseLines(
   client: pg.PoolClient,
+  context: CafeRequestContext,
   purchaseId: string,
   lines: PurchaseLineInput[]
 ) {
@@ -156,6 +100,7 @@ async function insertPurchaseLines(
     await client.query(
       `
         insert into public.purchase_lines (
+          cafe_id,
           purchase_id,
           purchase_item_id,
           item_name,
@@ -164,9 +109,10 @@ async function insertPurchaseLines(
           unit_price_cents,
           line_total_cents
         )
-        values ($1, $2, $3, $4, $5, $6, $7)
+        values ($1, $2, $3, $4, $5, $6, $7, $8)
       `,
       [
+        context.cafeId,
         purchaseId,
         line.purchase_item_id,
         line.item_name,
@@ -179,31 +125,35 @@ async function insertPurchaseLines(
   }
 }
 
-export async function getVendors(pool: pg.Pool) {
+export async function getVendors(pool: pg.Pool, context: CafeRequestContext) {
   const result = await pool.query(
     `
       select id, name, phone, address, notes, is_active, created_at, updated_at
       from public.vendors
+      where cafe_id = $1
       order by is_active desc, name asc
-    `
+    `,
+    [context.cafeId]
   )
 
   return result.rows.map(normalizeVendor)
 }
 
-export async function getPurchaseItems(pool: pg.Pool) {
+export async function getPurchaseItems(pool: pg.Pool, context: CafeRequestContext) {
   const result = await pool.query(
     `
       select id, name, is_active, created_at, updated_at
       from public.purchase_items
+      where cafe_id = $1
       order by is_active desc, name asc
-    `
+    `,
+    [context.cafeId]
   )
 
   return result.rows.map(normalizePurchaseItem)
 }
 
-export async function getPurchases(pool: pg.Pool, limit = 50) {
+export async function getPurchases(pool: pg.Pool, context: CafeRequestContext, limit = 50) {
   const purchases = await pool.query(
     `
       select
@@ -222,11 +172,13 @@ export async function getPurchases(pool: pg.Pool, limit = 50) {
         purchases.created_at,
         purchases.updated_at
       from public.purchases
-      join public.vendors on vendors.id = purchases.vendor_id
+      join public.vendors on vendors.cafe_id = purchases.cafe_id
+        and vendors.id = purchases.vendor_id
+      where purchases.cafe_id = $1
       order by purchases.purchase_date desc, purchases.created_at desc
-      limit $1
+      limit $2
     `,
-    [limit]
+    [context.cafeId, limit]
   )
   const purchaseIds = purchases.rows.map((purchase) => purchase.id)
   const lines =
@@ -243,10 +195,11 @@ export async function getPurchases(pool: pg.Pool, limit = 50) {
               unit_price_cents,
               line_total_cents
             from public.purchase_lines
-            where purchase_id = any($1::uuid[])
+            where cafe_id = $1
+              and purchase_id = any($2::uuid[])
             order by created_at asc
           `,
-          [purchaseIds]
+          [context.cafeId, purchaseIds]
         )
       : { rows: [] }
   const linesByPurchaseId = new Map<string, unknown[]>()
@@ -284,11 +237,11 @@ export async function getPurchases(pool: pg.Pool, limit = 50) {
   }))
 }
 
-export async function getPurchasesData(pool: pg.Pool) {
+export async function getPurchasesData(pool: pg.Pool, context: CafeRequestContext) {
   const [vendors, purchaseItems, purchases] = await Promise.all([
-    getVendors(pool),
-    getPurchaseItems(pool),
-    getPurchases(pool)
+    getVendors(pool, context),
+    getPurchaseItems(pool, context),
+    getPurchases(pool, context)
   ])
 
   return {
@@ -301,15 +254,16 @@ export async function getPurchasesData(pool: pg.Pool) {
 
 export async function createVendor(
   pool: pg.Pool,
+  context: CafeRequestContext,
   input: { address: string | null; name: string; notes: string | null; phone: string | null }
 ): Promise<MutationResult> {
   const vendor = await pool.query(
     `
-      insert into public.vendors (name, phone, address, notes)
-      values ($1, $2, $3, $4)
+      insert into public.vendors (cafe_id, name, phone, address, notes)
+      values ($1, $2, $3, $4, $5)
       returning id, name, phone, address, notes, is_active, created_at, updated_at
     `,
-    [input.name.trim(), input.phone, input.address, input.notes]
+    [context.cafeId, input.name.trim(), input.phone, input.address, input.notes]
   )
 
   return {
@@ -320,6 +274,7 @@ export async function createVendor(
 
 export async function updateVendorStatus(
   pool: pg.Pool,
+  context: CafeRequestContext,
   input: { isActive: boolean; vendorId: string }
 ): Promise<MutationResult> {
   const vendor = await pool.query(
@@ -327,10 +282,11 @@ export async function updateVendorStatus(
       update public.vendors
       set is_active = $1,
           updated_at = now()
-      where id = $2
+      where cafe_id = $2
+        and id = $3
       returning id, name, phone, address, notes, is_active, created_at, updated_at
     `,
-    [input.isActive, input.vendorId]
+    [input.isActive, context.cafeId, input.vendorId]
   )
 
   if (!vendor.rows[0]) {
@@ -345,15 +301,16 @@ export async function updateVendorStatus(
 
 export async function createPurchaseItem(
   pool: pg.Pool,
+  context: CafeRequestContext,
   input: { name: string }
 ): Promise<MutationResult> {
   const purchaseItem = await pool.query(
     `
-      insert into public.purchase_items (name)
-      values ($1)
+      insert into public.purchase_items (cafe_id, name)
+      values ($1, $2)
       returning id, name, is_active, created_at, updated_at
     `,
-    [input.name.trim()]
+    [context.cafeId, input.name.trim()]
   )
 
   return {
@@ -364,6 +321,7 @@ export async function createPurchaseItem(
 
 export async function updatePurchaseItemStatus(
   pool: pg.Pool,
+  context: CafeRequestContext,
   input: { isActive: boolean; itemId: string }
 ): Promise<MutationResult> {
   const purchaseItem = await pool.query(
@@ -371,10 +329,11 @@ export async function updatePurchaseItemStatus(
       update public.purchase_items
       set is_active = $1,
           updated_at = now()
-      where id = $2
+      where cafe_id = $2
+        and id = $3
       returning id, name, is_active, created_at, updated_at
     `,
-    [input.isActive, input.itemId]
+    [input.isActive, context.cafeId, input.itemId]
   )
 
   if (!purchaseItem.rows[0]) {
@@ -389,13 +348,14 @@ export async function updatePurchaseItemStatus(
 
 export async function createPurchase(
   pool: pg.Pool,
+  context: CafeRequestContext,
   input: { createdBy: string; payload: PurchasePayload }
 ): Promise<MutationResult> {
   const client = await pool.connect()
 
   try {
     await client.query('begin')
-    const validation = await validatePurchasePayload(client, input.payload)
+    const validation = await validatePurchasePayload(client, context, input.payload)
 
     if (!validation.ok) {
       await client.query('rollback')
@@ -405,6 +365,7 @@ export async function createPurchase(
     const purchase = await client.query<{ id: string }>(
       `
         insert into public.purchases (
+          cafe_id,
           vendor_id,
           purchase_date,
           invoice_number,
@@ -417,10 +378,11 @@ export async function createPurchase(
           total_cents,
           created_by
         )
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         returning id
       `,
       [
+        context.cafeId,
         input.payload.purchase.vendor_id,
         input.payload.purchase.purchase_date,
         input.payload.purchase.invoice_number,
@@ -435,7 +397,7 @@ export async function createPurchase(
       ]
     )
 
-    await insertPurchaseLines(client, purchase.rows[0].id, validation.normalizedLines)
+    await insertPurchaseLines(client, context, purchase.rows[0].id, validation.normalizedLines)
     await client.query('commit')
 
     return {
@@ -452,22 +414,24 @@ export async function createPurchase(
 
 export async function updatePurchase(
   pool: pg.Pool,
+  context: CafeRequestContext,
   input: { payload: PurchasePayload; purchaseId: string }
 ): Promise<MutationResult> {
   const client = await pool.connect()
 
   try {
     await client.query('begin')
-    const existing = await client.query('select id from public.purchases where id = $1 for update', [
-      input.purchaseId
-    ])
+    const existing = await client.query(
+      'select id from public.purchases where cafe_id = $1 and id = $2 for update',
+      [context.cafeId, input.purchaseId]
+    )
 
     if (!existing.rows[0]) {
       await client.query('rollback')
       return mutationError('Could not update the purchase.', 404, 'purchase_not_found')
     }
 
-    const validation = await validatePurchasePayload(client, input.payload)
+    const validation = await validatePurchasePayload(client, context, input.payload)
 
     if (!validation.ok) {
       await client.query('rollback')
@@ -488,7 +452,8 @@ export async function updatePurchase(
             discount_cents = $9,
             total_cents = $10,
             updated_at = now()
-        where id = $11
+        where cafe_id = $11
+          and id = $12
       `,
       [
         input.payload.purchase.vendor_id,
@@ -501,11 +466,15 @@ export async function updatePurchase(
         input.payload.purchase.tax_cents,
         input.payload.purchase.discount_cents,
         input.payload.purchase.total_cents,
+        context.cafeId,
         input.purchaseId
       ]
     )
-    await client.query('delete from public.purchase_lines where purchase_id = $1', [input.purchaseId])
-    await insertPurchaseLines(client, input.purchaseId, validation.normalizedLines)
+    await client.query(
+      'delete from public.purchase_lines where cafe_id = $1 and purchase_id = $2',
+      [context.cafeId, input.purchaseId]
+    )
+    await insertPurchaseLines(client, context, input.purchaseId, validation.normalizedLines)
     await client.query('commit')
 
     return {
@@ -522,11 +491,13 @@ export async function updatePurchase(
 
 export async function deletePurchase(
   pool: pg.Pool,
+  context: CafeRequestContext,
   input: { purchaseId: string }
 ): Promise<MutationResult> {
-  const purchase = await pool.query('delete from public.purchases where id = $1 returning id', [
-    input.purchaseId
-  ])
+  const purchase = await pool.query(
+    'delete from public.purchases where cafe_id = $1 and id = $2 returning id',
+    [context.cafeId, input.purchaseId]
+  )
 
   if (!purchase.rows[0]) {
     return mutationError('Could not remove the purchase.', 404, 'purchase_not_found')
