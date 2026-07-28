@@ -63,7 +63,7 @@ export default function GuestCustomerFlow({
   return (
     <div className="guestCustomerFlow">
       <GuestOrderHistoryPoller
-        active={customerTabs.activeTab === 'orders'}
+        active
         cafeSlug={cafeSlug}
         tableId={tableId}
       />

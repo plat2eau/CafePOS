@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import type { ComponentProps } from 'react'
 import { EmptyStateCard } from '@/components/AppCards'
@@ -11,6 +10,7 @@ import GuestServiceRequestPanel from '@/components/GuestServiceRequestPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
+import { CustomerBrandLogo } from '@/features/table-page/CustomerBrandLogo'
 import type { getAdminAuthContext } from '@/lib/admin-auth'
 import type { backend } from '@/lib/backend'
 
@@ -135,26 +135,7 @@ function TableHero({
 }: Pick<TableOrderingData, 'hasError' | 'table'>) {
   return (
     <div className="heroHeader compact">
-      <div className="customerBrandBlink" aria-hidden="true">
-        <div className="customerBrandBlinkFrame">
-          <Image
-            src="/cheekoo-light.png"
-            alt=""
-            className="customerBrandBlinkAsset customerBrandBlinkAssetLight"
-            width={894}
-            height={144}
-            priority
-          />
-          <Image
-            src="/cheekoo-dark.png"
-            alt=""
-            className="customerBrandBlinkAsset customerBrandBlinkAssetDark"
-            width={894}
-            height={144}
-            priority
-          />
-        </div>
-      </div>
+      <CustomerBrandLogo />
       <div className="heroHeaderRow">
         <div className="sectionStack">
           {hasError ? (

@@ -33,7 +33,7 @@ export function GuestFloatingOrderBar({
         disabled={previewMode}
         onClick={onOpenOrderSheet}
       >
-        {previewMode ? 'Preview mode' : 'Place order'}
+        {previewMode ? 'Preview mode' : 'View Cart'}
       </Button>
     </div>
   )

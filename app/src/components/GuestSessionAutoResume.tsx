@@ -27,10 +27,25 @@ export default function GuestSessionAutoResume({
     const restoreUrl = cafeSlug
       ? `/api/c/${cafeSlug}/table/${tableId}/session/restore`
       : `/api/table/${tableId}/session/restore`
+    const logoutUrl = cafeSlug
+      ? `/api/c/${cafeSlug}/table/${tableId}/session/logout`
+      : `/api/table/${tableId}/session/logout`
+
+    async function logoutGuestSession() {
+      window.localStorage.removeItem(storageKey)
+      await apiFetch<{ ok: boolean }>(
+        logoutUrl,
+        {
+          method: 'POST',
+          cache: 'no-store'
+        },
+        'Could not clear the table session.'
+      )
+    }
 
     if (!activeSessionId) {
-      window.localStorage.removeItem(storageKey)
       restoreAttemptedRef.current = false
+      void logoutGuestSession()
       return
     }
 
@@ -47,6 +62,8 @@ export default function GuestSessionAutoResume({
     const storedSessionId = window.localStorage.getItem(storageKey)
 
     if (storedSessionId !== activeSessionId) {
+      restoreAttemptedRef.current = false
+      void logoutGuestSession()
       return
     }
 

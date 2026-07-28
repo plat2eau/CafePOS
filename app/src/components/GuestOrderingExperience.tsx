@@ -17,7 +17,12 @@ export default function GuestOrderingExperience(props: GuestOrderingExperiencePr
   const ordering = useGuestOrdering(props)
 
   return (
-    <form id={ordering.orderFormId} action={ordering.formAction} className="sectionStack">
+    <form
+      id={ordering.orderFormId}
+      action={ordering.formAction}
+      className="sectionStack"
+      onSubmit={ordering.handleOrderSubmit}
+    >
       <input
         type="hidden"
         name="items"
@@ -75,6 +80,7 @@ export default function GuestOrderingExperience(props: GuestOrderingExperiencePr
           note={ordering.note}
           state={ordering.state}
           previewMode={previewMode}
+          isSubmitting={ordering.isOrderSubmitting}
           onOpenChange={ordering.setIsOrderSheetOpen}
           onNoteChange={ordering.setNote}
           onAdjustQuantity={ordering.adjustQuantity}

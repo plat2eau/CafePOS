@@ -24,11 +24,15 @@ export default function GuestOrderHistoryPoller({
       router.refresh()
     }
   }, [router])
+  const handleUnauthorized = useCallback(() => {
+    router.refresh()
+  }, [router])
 
   useLiveSocket({
     active,
     ticketPath: getTableLiveTicketPath(tableId, cafeSlug),
-    onEvent: handleTableLiveEvent
+    onEvent: handleTableLiveEvent,
+    onUnauthorized: handleUnauthorized
   })
 
   return null

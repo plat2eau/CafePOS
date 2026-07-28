@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
@@ -24,18 +24,28 @@ export function useGuestOrdering({
   const [showSuccessCard, setShowSuccessCard] = useState(false)
   const [isOrderSheetOpen, setIsOrderSheetOpen] = useState(false)
   const [isNavigatorOpen, setIsNavigatorOpen] = useState(false)
+  const [isOrderSubmitting, setIsOrderSubmitting] = useState(false)
+  const isOrderSubmittingRef = useRef(false)
   const handleOrderAction = useCallback(
     async (previousState: PlaceOrderActionState, formData: FormData) => {
-      const nextState = await action(previousState, formData)
+      isOrderSubmittingRef.current = true
+      setIsOrderSubmitting(true)
 
-      if (nextState.status === 'success') {
-        setIsOrderSheetOpen(false)
-        setIsNavigatorOpen(false)
-      } else if (nextState.status === 'error') {
-        setIsOrderSheetOpen(true)
+      try {
+        const nextState = await action(previousState, formData)
+
+        if (nextState.status === 'success') {
+          setIsOrderSheetOpen(false)
+          setIsNavigatorOpen(false)
+        } else if (nextState.status === 'error') {
+          setIsOrderSheetOpen(true)
+        }
+
+        return nextState
+      } finally {
+        isOrderSubmittingRef.current = false
+        setIsOrderSubmitting(false)
       }
-
-      return nextState
     },
     [action]
   )
@@ -203,6 +213,16 @@ export function useGuestOrdering({
     setIsNavigatorOpen(false)
   }
 
+  function handleOrderSubmit(event: FormEvent<HTMLFormElement>) {
+    if (isOrderSubmittingRef.current) {
+      event.preventDefault()
+      return
+    }
+
+    isOrderSubmittingRef.current = true
+    setIsOrderSubmitting(true)
+  }
+
   return {
     activeCategoryId,
     adjustPortionQuantity,
@@ -212,11 +232,13 @@ export function useGuestOrdering({
     formAction,
     isNavigatorOpen,
     isOrderSheetOpen,
+    isOrderSubmitting,
     itemsByCategory,
     jumpToCategory,
     mobileNavigatorInnerRef,
     note,
     orderFormId,
+    handleOrderSubmit,
     orderLayoutStyle,
     quantities,
     searchBarWrapRef,

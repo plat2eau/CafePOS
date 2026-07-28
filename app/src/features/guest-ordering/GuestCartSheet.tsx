@@ -11,7 +11,7 @@ import { toPrice } from './helpers'
 import type { Portion, SelectedOrderItem } from './types'
 
 const reviewQuantityStepperClassName =
-  'gap-1 p-0.5 border [&_.quantityButton]:size-8 [&_.quantityButton]:text-base [&_.quantityValue]:min-w-[1.5ch] [&_.quantityValue]:text-sm'
+  'guestCartQuantityStepper gap-1 p-0.5 [&_.quantityButton]:size-8 [&_.quantityButton]:text-base [&_.quantityValue]:min-w-[1.5ch] [&_.quantityValue]:text-sm'
 
 type GuestCartSheetProps = {
   open: boolean
@@ -21,6 +21,7 @@ type GuestCartSheetProps = {
   note: string
   state: PlaceOrderActionState
   previewMode: boolean
+  isSubmitting: boolean
   onOpenChange: (open: boolean) => void
   onNoteChange: (value: string) => void
   onAdjustQuantity: (itemId: string, delta: number) => void
@@ -35,6 +36,7 @@ export function GuestCartSheet({
   note,
   state,
   previewMode,
+  isSubmitting,
   onOpenChange,
   onNoteChange,
   onAdjustQuantity,
@@ -47,19 +49,20 @@ export function GuestCartSheet({
       eyebrow="Your cart"
       title="Review your order"
       description="Confirm the selected items, add a note for the cafe, and place the order when you are ready."
+      contentClassName="guestCartSheetContent"
     >
       <div className="flex flex-col gap-3">
         {selectedItems.length === 0 ? (
           <p>No items selected yet.</p>
         ) : (
           selectedItems.map((item) => (
-            <SurfaceCard key={item.key} className="p-3">
+            <SurfaceCard key={item.key} className="guestCartReviewCard p-3">
               <SummaryRow>
                 <span>{item.name}</span>
                 <div className="flex flex-col items-end gap-2">
                   <QuantityStepper
                     value={item.quantity}
-                    disabled={previewMode}
+                    disabled={previewMode || isSubmitting}
                     className={reviewQuantityStepperClassName}
                     decrementLabel={`Remove one ${item.name}`}
                     incrementLabel={`Add one ${item.name}`}
@@ -82,7 +85,7 @@ export function GuestCartSheet({
         )}
       </div>
 
-      <SurfaceCard className="p-3">
+      <SurfaceCard className="guestCartReviewCard p-3">
         <SummaryRow variant="total">
           <span>Total</span>
           <strong>{toPrice(totalCents)}</strong>
@@ -96,6 +99,7 @@ export function GuestCartSheet({
           rows={4}
           placeholder="Extra hot, less sugar, no onions..."
           disabled={previewMode}
+          readOnly={isSubmitting}
           value={note}
           onChange={(event) => onNoteChange(event.target.value)}
         />
@@ -106,12 +110,12 @@ export function GuestCartSheet({
           form={orderFormId}
           label={previewMode ? 'Preview mode' : 'Place order'}
           loadingLabel="Placing order..."
-          disabled={previewMode || selectedItems.length === 0}
+          disabled={previewMode || selectedItems.length === 0 || isSubmitting}
         />
         <p className="finePrint">
           {previewMode
             ? 'Admin preview: ordering is disabled in guest view preview mode.'
-            : 'Your order will go straight to the cafe team.'}
+            : 'No payment is required to place an order.'}
         </p>
       </div>
 

@@ -5,9 +5,50 @@
 }
 
 .customerBrandBlinkFrame {
+  display: block;
   position: relative;
   width: min(420px, 82vw);
   aspect-ratio: 894 / 144;
+  transform-origin: center;
+}
+
+.customerBrandBlinkButton {
+  position: relative;
+  display: block;
+  width: min(420px, 82vw);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.customerBrandBlinkButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 8px;
+  border-radius: 12px;
+}
+
+.customerBrandSparkles {
+  position: absolute;
+  inset: -18px -24px;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 12% 48%, rgb(var(--accent-rgb) / 0.78) 0 4px, transparent 5px),
+    radial-gradient(circle at 27% 12%, rgb(255 255 255 / 0.9) 0 3px, transparent 4px),
+    radial-gradient(circle at 54% 8%, rgb(var(--accent-rgb) / 0.72) 0 5px, transparent 6px),
+    radial-gradient(circle at 73% 78%, rgb(255 255 255 / 0.9) 0 3px, transparent 4px),
+    radial-gradient(circle at 90% 35%, rgb(var(--accent-rgb) / 0.8) 0 4px, transparent 5px);
+}
+
+.customerBrandBlink.isCelebrating .customerBrandBlinkFrame {
+  animation: customerBrandLogoDance 850ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.customerBrandBlink.isCelebrating .customerBrandSparkles {
+  animation: customerBrandSparklePop 1200ms ease-out both;
 }
 
 .customerBrandBlinkAsset {
@@ -34,6 +75,47 @@ html[data-color-scheme='dark'] .customerBrandBlinkAssetLight {
 html[data-color-scheme='dark'] .customerBrandBlinkAssetDark {
   opacity: 0;
   animation: none;
+}
+
+@keyframes customerBrandLogoDance {
+
+  0%,
+  100% {
+    transform: translateY(0) rotate(0) scale(1);
+  }
+
+  18% {
+    transform: translateY(-8px) rotate(-2deg) scale(1.04);
+  }
+
+  38% {
+    transform: translateY(4px) rotate(2deg) scale(0.99);
+  }
+
+  58% {
+    transform: translateY(-5px) rotate(1deg) scale(1.03);
+  }
+
+  78% {
+    transform: translateY(2px) rotate(-1deg) scale(1.01);
+  }
+}
+
+@keyframes customerBrandSparklePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
 }
 
 .guestDesktopTopMetaRow {
@@ -72,6 +154,37 @@ html[data-color-scheme='dark'] .customerBrandBlinkAssetDark {
   height: 48px;
   min-height: 48px;
   padding: 0;
+}
+
+.guestCartSheetContent {
+  background:
+    linear-gradient(180deg, rgb(var(--accent-rgb) / 0.08), transparent 36%),
+    var(--panel-strong);
+  color: var(--text);
+}
+
+.guestCartReviewCard {
+  border-color: rgb(var(--accent-rgb) / 0.14);
+  background: var(--card-bg-strong);
+}
+
+.guestCartQuantityStepper {
+  border: 1px solid rgb(var(--accent-rgb) / 0.16);
+  border-radius: 999px;
+  background: rgb(var(--accent-rgb) / 0.06);
+}
+
+.guestCartQuantityStepper .quantityButton {
+  border-color: rgb(var(--accent-rgb) / 0.18);
+  background: var(--panel-strong);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+.guestCartQuantityStepper .quantityButton:hover {
+  border-color: rgb(var(--accent-rgb) / 0.38);
+  background: rgb(var(--accent-rgb) / 0.1);
+  color: var(--accent);
 }
 
 .requestTypeToggle {
@@ -180,7 +293,7 @@ html[data-color-scheme='dark'] .customerBrandBlinkAssetDark {
 
   .guestServiceWidgetTrigger {
     right: 12px;
-    bottom: calc(var(--guest-mobile-tab-bar-height, 52px) + env(safe-area-inset-bottom) + 74px);
+    bottom: calc(var(--guest-mobile-tab-bar-height, 52px) + env(safe-area-inset-bottom) + 100px);
     width: 44px;
     height: 44px;
     min-height: 44px;
