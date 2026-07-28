@@ -17,6 +17,6 @@ export async function selectActiveCafe(formData: FormData) {
 
   await setActiveCafeCookie(membership.cafe.id)
   revalidatePath('/admin', 'layout')
-  revalidatePath('/admin/sessions')
-  redirect('/admin/sessions')
+  revalidatePath('/admin/orders')
+  redirect('/admin/orders')
 }

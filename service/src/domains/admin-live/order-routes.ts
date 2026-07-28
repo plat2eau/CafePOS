@@ -98,6 +98,46 @@ export async function registerAdminOrderRoutes(
   )
 
   app.patch(
+    '/admin/orders/:orderId/status',
+    { preHandler: requireCafeContext },
+    async (request, reply) => {
+      const params = request.params as { orderId: string }
+      const body = request.body as { status?: string }
+      const status = body.status
+
+      if (!status || !['placed', 'preparing', 'served', 'cancelled'].includes(status)) {
+        return badRequest(reply, 'Invalid order status.')
+      }
+
+      const result = sendMutation(
+        reply,
+        await updateOrderStatus(options.database.pool, request.cafe!, {
+          orderId: params.orderId,
+          nextStatus: status
+        })
+      )
+
+      if (result?.ok) {
+        invalidateAdminOverviewCache({ cafeId: request.cafe!.cafeId })
+        options.liveHub.broadcastAdminOverviewChanged({
+          cafeId: request.cafe!.cafeId,
+          reason: 'order_status_updated'
+        })
+
+        if (typeof result.tableId === 'string') {
+          options.liveHub.broadcastTableOrdersChanged({
+            cafeId: request.cafe!.cafeId,
+            tableId: result.tableId,
+            sessionId: null
+          })
+        }
+      }
+
+      return result
+    }
+  )
+
+  app.patch(
     '/admin/orders/:orderId/items/:itemId',
     { preHandler: requireCafeContext },
     async (request, reply) => {

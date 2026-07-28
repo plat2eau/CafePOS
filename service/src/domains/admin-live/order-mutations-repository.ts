@@ -6,21 +6,26 @@ import { mutationError, type MutationResult, timedQuery } from './mutation-resul
 export async function updateOrderStatus(
   pool: pg.Pool,
   context: CafeRequestContext,
-  input: { nextStatus: string; orderId: string; tableId: string }
+  input: { nextStatus: string; orderId: string; tableId?: string | null }
 ): Promise<MutationResult> {
-  const order = await pool.query(
+  const order = await pool.query<{ id: string; table_id: string | null }>(
     `
-      select id
+      select id, table_id
       from public.orders
       where cafe_id = $1
         and id = $2
-        and table_id = $3
+        and archived_at is null
+        and ($3::text is null or table_id = $3)
     `,
-    [context.cafeId, input.orderId, input.tableId]
+    [context.cafeId, input.orderId, input.tableId ?? null]
   )
 
   if (!order.rows[0]) {
-    return mutationError('That order could not be found for this table.', 404, 'order_not_found')
+    return mutationError(
+      input.tableId ? 'That order could not be found for this table.' : 'That order could not be found.',
+      404,
+      'order_not_found'
+    )
   }
 
   await pool.query(
@@ -34,7 +39,7 @@ export async function updateOrderStatus(
     [input.nextStatus, context.cafeId, input.orderId]
   )
 
-  return { ok: true }
+  return { ok: true, tableId: order.rows[0].table_id }
 }
 
 export async function updateOrderItem(

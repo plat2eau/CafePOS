@@ -8,8 +8,12 @@ import AdminProfileMenu, { type AdminProfileMenuAuth } from '@/components/AdminP
 
 const adminTabs = [
   {
-    href: '/admin/sessions',
-    label: 'Active sessions'
+    href: '/admin/orders',
+    label: 'Orders'
+  },
+  {
+    href: '/admin/tables',
+    label: 'Sessions'
   },
   {
     href: '/admin/purchases',
@@ -63,7 +67,7 @@ export default function AdminTopNavigator({ activeCafe, auth }: AdminTopNavigato
       <div className="adminTopNavigatorBrandRow">
         <Link
           className="adminTopNavigatorLogo"
-          href={activeCafe ? '/admin/sessions' : '/admin/cafe'}
+          href={activeCafe ? '/admin/orders' : '/admin/cafe'}
           aria-label="CafePOS admin home"
         >
           <span className="adminTopNavigatorLogoFrame">

@@ -40,6 +40,6 @@ export async function signInAdminServiceClient(
 
   return {
     ok: true,
-    redirectPath: result.data.redirectPath ?? '/admin/sessions'
+    redirectPath: result.data.redirectPath ?? '/admin/orders'
   }
 }

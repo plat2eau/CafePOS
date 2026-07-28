@@ -21,9 +21,9 @@ const links = [
     description: 'Staff login backed by the CafePOS service.'
   },
   {
-    href: '/admin/sessions',
-    title: 'Admin Sessions',
-    description: 'List active table sessions and manage orders.'
+    href: '/admin/orders',
+    title: 'Daily Orders',
+    description: 'List active, processed, table, and out orders.'
   }
 ]
 

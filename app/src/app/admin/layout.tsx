@@ -1,4 +1,5 @@
 import './admin.css'
+import '@/features/admin-shell/admin-shell.css'
 
 export default async function AdminLayout({
   children

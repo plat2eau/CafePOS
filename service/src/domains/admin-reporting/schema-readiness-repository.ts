@@ -41,11 +41,12 @@ export async function getSchemaReadinessReport(pool: pg.Pool) {
       'Out checks schema',
       'select id, customer_name, customer_phone, status, closed_at from public.out_checks limit 1'
     ),
+    runSchemaCheck(pool, 'admin_users', 'Admin account schema', 'select id, email, display_name from public.admin_users limit 1'),
     runSchemaCheck(
       pool,
-      'staff_profiles',
-      'Admin staff profile schema',
-      'select user_id, role, display_name from public.staff_profiles limit 1'
+      'cafe_memberships',
+      'Cafe membership schema',
+      'select id, cafe_id, user_id, role, status from public.cafe_memberships limit 1'
     ),
     runSchemaCheck(
       pool,

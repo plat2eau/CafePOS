@@ -1,0 +1,259 @@
+.adminShell {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.adminShell:not([data-sidebar='true']) {
+  display: block;
+}
+
+.adminShellSidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  gap: 28px;
+  border-right: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel-strong) 92%, transparent);
+  padding: 22px 18px;
+  backdrop-filter: blur(18px);
+}
+
+.adminShellLogo {
+  display: inline-flex;
+  width: 100%;
+}
+
+.adminShellLogoFrame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 894 / 144;
+}
+
+.adminShellLogoAsset {
+  object-fit: contain;
+  object-position: left center;
+  opacity: 0;
+}
+
+.adminShellLogoAssetLight {
+  opacity: 1;
+}
+
+.adminShellLogoAssetDark {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .adminShellLogoAssetLight {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .adminShellLogoAssetDark {
+  opacity: 1;
+}
+
+.adminShellNav {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.adminShellNavGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adminShellNavGroup p {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.adminShellNavItem {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 750;
+  padding: 0 12px;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.adminShellNavItem:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.adminShellNavItem[data-active='true'] {
+  border-color: rgb(var(--accent-rgb) / 0.32);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.adminShellMain {
+  min-width: 0;
+  padding: 18px 0 32px;
+}
+
+.adminShellTopbar {
+  display: flex;
+  width: min(1100px, calc(100% - 40px));
+  min-height: 62px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 auto 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 8px 10px 8px 16px;
+  box-shadow: 0 12px 30px rgb(var(--shadow-rgb) / 0.07);
+}
+
+.adminShellCafeContext {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adminShellCafeContext strong,
+.adminShellCafeContext span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adminShellCafeContext strong {
+  font-size: 0.98rem;
+}
+
+.adminShellCafeContext span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.adminShellTopbarActions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.adminShellStatus {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-bg-strong);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0 10px;
+}
+
+.adminShellStatus::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.adminShellStatus[data-state='online'] {
+  color: #2d6b38;
+}
+
+.adminShellStatus[data-state='loading'] {
+  color: var(--accent);
+}
+
+.adminShellStatus[data-state='error'] {
+  color: var(--destructive);
+}
+
+.adminShellMobileNav {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .adminShell {
+    display: block;
+  }
+
+  .adminShellSidebar {
+    display: none;
+  }
+
+  .adminShellMain {
+    padding-top: 12px;
+  }
+
+  .adminShellTopbar {
+    width: min(1100px, calc(100% - 24px));
+    margin-bottom: 10px;
+  }
+
+  .adminShellMobileNav {
+    display: flex;
+    width: min(1100px, calc(100% - 24px));
+    gap: 8px;
+    margin: 0 auto 12px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .adminShellMobileNav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .adminShellMobileNavItem {
+    display: inline-flex;
+    min-height: 38px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 800;
+    padding: 0 13px;
+    white-space: nowrap;
+  }
+
+  .adminShellMobileNavItem[data-active='true'] {
+    border-color: rgb(var(--accent-rgb) / 0.35);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+}
+
+@media (max-width: 639px) {
+  .adminShellTopbar {
+    width: 100%;
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+
+  .adminShellStatus {
+    display: none;
+  }
+}

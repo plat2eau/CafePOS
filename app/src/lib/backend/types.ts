@@ -18,6 +18,22 @@ import type { AdminAuthContext } from '@/lib/admin-auth'
 import type { Database } from '@/lib/database.types'
 import type { SchemaReadinessReport } from '@/lib/schema-readiness'
 import type { TableOrderIdentity } from '@/lib/table-session'
+import type { CafeSettings, UpdateCafeSettingsRequest } from '@cafepos/backend-contract'
+import type {
+  AdminMenuCategory as ManagedMenuCategory,
+  AdminMenuItem as ManagedMenuItem,
+  AdminStaffMember,
+  MenuCategoryRequest,
+  MenuCategoryStatusRequest,
+  MenuItemAvailabilityRequest,
+  MenuItemRequest,
+  AdminTable as ManagedTable,
+  TableRequest,
+  TableStatusRequest,
+  StaffInviteRequest,
+  StaffRoleRequest,
+  StaffStatusRequest
+} from '@cafepos/backend-contract'
 
 export type DashboardRangeInput = {
   fromTimestamp?: number | string | null
@@ -47,6 +63,18 @@ export type AdminBackend = {
   getSchemaReadinessReport(): Promise<SchemaReadinessReport>
 }
 
+export type CafeSettingsBackend = {
+  getSettings(): Promise<CafeSettings>
+  updateSettings(input: UpdateCafeSettingsRequest): Promise<UpdateCafeSettingsResult>
+}
+
+export type UpdateCafeSettingsResult =
+  | {
+      ok: true
+      settings: CafeSettings
+    }
+  | BackendMutationError
+
 export type AuthBackend = {
   getAdminContext(options?: GetAdminAuthContextOptions): Promise<AdminAuthContext | null>
   requireAdmin(): Promise<AdminAuthContext>
@@ -57,6 +85,78 @@ export type MenuBackend = {
   getCategories(): Promise<AdminMenuCategory[]>
   getItems(): Promise<AdminMenuItem[]>
   getTables(): Promise<AdminTableOption[]>
+  getManagedTables(): Promise<ManagedTable[]>
+  createTable(input: TableRequest): Promise<TableMutationResult>
+  updateTable(input: UpdateManagedTableInput): Promise<TableMutationResult>
+  updateTableStatus(input: UpdateManagedTableStatusInput): Promise<TableMutationResult>
+  getManagedCategories(): Promise<ManagedMenuCategory[]>
+  createCategory(input: MenuCategoryRequest): Promise<MenuCategoryMutationResult>
+  updateCategory(input: UpdateMenuCategoryInput): Promise<MenuCategoryMutationResult>
+  updateCategoryStatus(input: UpdateMenuCategoryStatusInput): Promise<MenuCategoryMutationResult>
+  getManagedItems(): Promise<ManagedMenuItem[]>
+  createItem(input: MenuItemRequest): Promise<MenuItemMutationResult>
+  updateItem(input: UpdateMenuItemInput): Promise<MenuItemMutationResult>
+  updateItemAvailability(input: UpdateMenuItemAvailabilityInput): Promise<MenuItemMutationResult>
+}
+
+export type UpdateMenuCategoryInput = MenuCategoryRequest & {
+  categoryId: string
+}
+
+export type UpdateMenuCategoryStatusInput = MenuCategoryStatusRequest & {
+  categoryId: string
+}
+
+export type MenuCategoryMutationResult =
+  | {
+      ok: true
+      category: ManagedMenuCategory
+    }
+  | BackendMutationError
+
+export type UpdateMenuItemInput = MenuItemRequest & {
+  itemId: string
+}
+
+export type UpdateMenuItemAvailabilityInput = MenuItemAvailabilityRequest & {
+  itemId: string
+}
+
+export type MenuItemMutationResult =
+  | {
+      ok: true
+      item: ManagedMenuItem
+    }
+  | BackendMutationError
+
+export type UpdateManagedTableInput = TableRequest & {
+  tableId: string
+}
+
+export type UpdateManagedTableStatusInput = TableStatusRequest & {
+  tableId: string
+}
+
+export type TableMutationResult =
+  | {
+      ok: true
+      table: ManagedTable
+    }
+  | BackendMutationError
+
+export type StaffMembershipMutationResult =
+  | {
+      ok: true
+      staffMember: AdminStaffMember
+    }
+  | BackendMutationError
+
+export type UpdateStaffRoleInput = StaffRoleRequest & {
+  membershipId: string
+}
+
+export type UpdateStaffStatusInput = StaffStatusRequest & {
+  membershipId: string
 }
 
 export type TabsBackend = {
@@ -81,6 +181,13 @@ export type PurchasesBackend = {
   createPurchase(input: CreatePurchaseInput): Promise<PurchaseMutationResult>
   updatePurchase(input: UpdatePurchaseInput): Promise<PurchaseMutationResult>
   deletePurchase(input: DeletePurchaseInput): Promise<PurchaseMutationResult>
+}
+
+export type StaffBackend = {
+  getStaff(): Promise<AdminStaffMember[]>
+  inviteStaff(input: StaffInviteRequest): Promise<StaffMembershipMutationResult>
+  updateRole(input: UpdateStaffRoleInput): Promise<StaffMembershipMutationResult>
+  updateStatus(input: UpdateStaffStatusInput): Promise<StaffMembershipMutationResult>
 }
 
 export type RequestedTableOrderItem = {
@@ -264,7 +371,7 @@ export type BackendMutationError = {
 }
 
 export type UpdateOrderStatusInput = {
-  tableId: string
+  tableId?: string | null
   orderId: string
   nextStatus: OrderStatus
   now?: string
@@ -474,10 +581,12 @@ export type OutChecksBackend = {
 export type Backend = {
   admin: AdminBackend
   auth: AuthBackend
+  cafeSettings: CafeSettingsBackend
   orders: OrdersBackend
   tableSessions: TableSessionsBackend
   outChecks: OutChecksBackend
   tabs: TabsBackend
   menu: MenuBackend
   purchases: PurchasesBackend
+  staff: StaffBackend
 }

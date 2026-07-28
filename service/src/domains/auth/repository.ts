@@ -3,7 +3,6 @@ import type {
   AdminLoginRequest,
   AdminLoginResponse,
   AdminRefreshSessionResponse,
-  AdminRole,
   AdminVerifySessionResponse
 } from '@cafepos/backend-contract'
 import type pg from 'pg'
@@ -17,7 +16,6 @@ type AdminUserRow = {
   email: string
   password_hash: string
   password_salt: string
-  role: AdminRole
   display_name: string | null
   created_at: Date
 }
@@ -26,7 +24,6 @@ type SessionAuthRow = {
   id: string
   user_id: string
   email: string
-  role: AdminRole
   display_name: string | null
   created_at: Date
   last_used_at: Date | null
@@ -34,7 +31,7 @@ type SessionAuthRow = {
   access_token_hash?: string
 }
 
-export type CreateAdminUserInput = { email: string; password: string; role: AdminRole; displayName: string | null }
+export type CreateAdminUserInput = { email: string; password: string; displayName: string | null }
 const accessTokenTtlMs = 15 * 60 * 1000
 const refreshTokenTtlMs = 3 * 24 * 60 * 60 * 1000
 const lastUsedAtUpdateIntervalMs = 60 * 1000
@@ -57,7 +54,6 @@ function toAuthContext(row: SessionAuthRow | AdminUserRow): AdminAuthContext {
     email: row.email,
     profile: {
       user_id: userId,
-      role: row.role,
       display_name: row.display_name,
       created_at: row.created_at.toISOString()
     }
@@ -109,40 +105,56 @@ async function createSession(
 export async function createAdminUser(pool: pg.Pool, input: CreateAdminUserInput): Promise<AdminAuthContext> {
   const email = input.email.trim().toLowerCase()
   const { hash, salt } = await hashPassword(input.password)
-  const result = await pool.query<AdminUserRow>(
-    `
-      insert into public.admin_users (
-        email,
-        password_hash,
-        password_salt,
-        role,
-        display_name
-      )
-      values ($1, $2, $3, $4, $5)
-      on conflict (email) do update
-      set
-        password_hash = excluded.password_hash,
-        password_salt = excluded.password_salt,
-        role = excluded.role,
-        display_name = excluded.display_name,
-        is_active = true,
-        updated_at = now()
-      returning id, email, password_hash, password_salt, role, display_name, created_at
-    `,
-    [email, hash, salt, input.role, input.displayName]
-  )
+  const client = await pool.connect()
 
-  return toAuthContext(result.rows[0])
+  try {
+    await client.query('begin')
+    const userResult = await client.query<AdminUserRow>(
+      `
+        insert into public.admin_users (
+          email,
+          password_hash,
+          password_salt,
+          display_name
+        )
+        values ($1, $2, $3, $4)
+        on conflict (email) do update
+        set
+          password_hash = excluded.password_hash,
+          password_salt = excluded.password_salt,
+          display_name = excluded.display_name,
+          is_active = true,
+          updated_at = now()
+        returning id, email, password_hash, password_salt, display_name, created_at
+      `,
+      [email, hash, salt, input.displayName]
+    )
+    const user = userResult.rows[0]
+    await client.query('commit')
+
+    return toAuthContext(user)
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 export async function loginAdmin(pool: pg.Pool, input: AdminLoginRequest): Promise<AdminLoginResponse | null> {
   const email = input.email.trim().toLowerCase()
   const result = await pool.query<AdminUserRow>(
     `
-      select id, email, password_hash, password_salt, role, display_name, created_at
-      from public.admin_users
-      where email = $1
-        and is_active = true
+      select
+        users.id,
+        users.email,
+        users.password_hash,
+        users.password_salt,
+        users.display_name,
+        users.created_at
+      from public.admin_users as users
+      where users.email = $1
+        and users.is_active = true
       limit 1
     `,
     [email]
@@ -196,9 +208,8 @@ export async function verifyAdminAccessToken(
           sessions.id,
           sessions.user_id,
           users.email,
-        users.role,
-        users.display_name,
-        users.created_at,
+          users.display_name,
+          users.created_at,
         sessions.last_used_at,
         sessions.access_expires_at
         from public.admin_sessions as sessions
@@ -263,7 +274,6 @@ export async function refreshAdminSession(
           sessions.id,
           sessions.user_id,
           users.email,
-          users.role,
           users.display_name,
           users.created_at,
           sessions.last_used_at,

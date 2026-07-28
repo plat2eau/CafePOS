@@ -7,11 +7,11 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { SummaryRow } from '@/components/ui/summary-row'
-import type { AdminOrder, AdminSession } from '@/lib/admin-data'
+import type { AdminOrder } from '@/lib/admin-data'
 import { formatTimestamp } from './helpers'
 
 type KotPrintDialogProps = {
-  session: AdminSession | null
+  guestName: string | null
   orders: AdminOrder[]
   tableLabel: string
   pendingTableId: string | null
@@ -24,7 +24,7 @@ type KotPrintDialogProps = {
 }
 
 export function KotPrintDialog({
-  session,
+  guestName,
   orders,
   tableLabel,
   pendingTableId,
@@ -38,7 +38,7 @@ export function KotPrintDialog({
   return (
     <>
       <Dialog
-        open={Boolean(session)}
+        open={Boolean(guestName)}
         onOpenChange={(open) => {
           if (!open && !pendingTableId) {
             onClose()
@@ -57,7 +57,7 @@ export function KotPrintDialog({
             }
           }}
         >
-          {session ? (
+          {guestName ? (
             <>
               <DialogHeader>
                 <p className="eyebrow">Kitchen order ticket</p>
@@ -70,7 +70,7 @@ export function KotPrintDialog({
               <div className="dialogSummary">
                 <SummaryRow>
                   <span>Guest</span>
-                  <strong>{session.guest_name}</strong>
+                  <strong>{guestName}</strong>
                 </SummaryRow>
                 <SummaryRow>
                   <span>Orders</span>
@@ -160,4 +160,3 @@ export function KotPrintDialog({
     </>
   )
 }
-

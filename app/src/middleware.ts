@@ -12,7 +12,7 @@ export function middleware(request: NextRequest) {
   const refreshToken = request.cookies.get(refreshTokenCookieName)?.value
   const hasAdminSession = Boolean(accessToken && refreshToken)
 
-  if (pathname.startsWith('/admin/sessions') && !hasAdminSession) {
+  if (pathname.startsWith('/admin') && pathname !== '/admin/login' && !hasAdminSession) {
     const loginUrl = new URL('/admin/login', request.url)
     loginUrl.searchParams.set('error', 'unauthorized')
     return NextResponse.redirect(loginUrl)

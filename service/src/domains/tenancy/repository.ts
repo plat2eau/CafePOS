@@ -1,9 +1,7 @@
-import type { AdminRole } from '@cafepos/backend-contract'
+import type { CafeMembershipRole } from '@cafepos/backend-contract'
 import type pg from 'pg'
 
 export const defaultCafeId = '11111111-1111-4111-8111-111111111111'
-
-export type CafeMembershipRole = 'owner' | 'admin' | 'staff'
 
 export type CafeTenant = {
   id: string
@@ -12,14 +10,10 @@ export type CafeTenant = {
   status: string
 }
 
-export function membershipRoleFromLegacyAdminRole(role: AdminRole): CafeMembershipRole {
-  return role === 'admin' ? 'admin' : 'staff'
-}
-
 export async function ensureDefaultCafeMembershipForAdmin(
   pool: pg.Pool,
   input: {
-    legacyRole: AdminRole
+    role: CafeMembershipRole
     userId: string
   }
 ): Promise<void> {
@@ -32,7 +26,7 @@ export async function ensureDefaultCafeMembershipForAdmin(
           status = 'active',
           updated_at = now()
     `,
-    [defaultCafeId, input.userId, membershipRoleFromLegacyAdminRole(input.legacyRole)]
+    [defaultCafeId, input.userId, input.role]
   )
 }
 

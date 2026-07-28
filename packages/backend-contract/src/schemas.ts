@@ -39,7 +39,6 @@ export const forbiddenServiceErrorResponseSchema = serviceErrorResponseSchema.ex
   })
 })
 
-export const adminRoleSchema = z.enum(['staff', 'admin'])
 export const cafeMembershipRoleSchema = z.enum(['owner', 'admin', 'staff'])
 export const cafeMembershipStatusSchema = z.enum(['invited', 'active', 'deactivated'])
 export const cafeStatusSchema = z.enum(['setup', 'trialing', 'active', 'past_due', 'disabled'])
@@ -64,12 +63,177 @@ export const selectedCafeSummarySchema = cafeSummarySchema.extend({
   membershipStatus: cafeMembershipStatusSchema
 })
 
+export const cafeSettingsSchema = z.object({
+  cafeId: z.string().uuid(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  status: cafeStatusSchema,
+  displayName: z.string().nullable(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  receiptHeader: z.string().nullable(),
+  receiptFooter: z.string().nullable(),
+  upiId: z.string().nullable(),
+  taxRegistrationLabel: z.string().nullable(),
+  taxRegistrationNumber: z.string().nullable(),
+  currencyCode: z.string().regex(/^[A-Z]{3}$/),
+  timezone: z.string().min(1),
+  updatedAt: z.string()
+})
+
+export const cafeSettingsResponseSchema = z.object({
+  ok: z.literal(true),
+  settings: cafeSettingsSchema
+})
+
+export const updateCafeSettingsRequestSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  displayName: z.string().trim().max(120).nullable(),
+  address: z.string().trim().max(500).nullable(),
+  phone: z.string().trim().max(40).nullable(),
+  receiptHeader: z.string().trim().max(240).nullable(),
+  receiptFooter: z.string().trim().max(500).nullable(),
+  upiId: z.string().trim().max(120).nullable(),
+  taxRegistrationLabel: z.string().trim().max(80).nullable(),
+  taxRegistrationNumber: z.string().trim().max(80).nullable(),
+  currencyCode: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
+  timezone: z.string().trim().min(1).max(80)
+})
+
+export const adminMenuCategorySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  sortOrder: z.number().int(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export const adminMenuCategoriesResponseSchema = z.object({
+  ok: z.literal(true),
+  categories: z.array(adminMenuCategorySchema)
+})
+
+export const menuCategoryMutationResponseSchema = z.object({
+  ok: z.literal(true),
+  category: adminMenuCategorySchema
+})
+
+export const menuCategoryRequestSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  sortOrder: z.number().int().min(0).max(100000)
+})
+
+export const menuCategoryStatusRequestSchema = z.object({
+  isActive: z.boolean()
+})
+
+export const adminMenuItemSchema = z.object({
+  id: z.string().min(1),
+  categoryId: z.string().min(1),
+  categoryName: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().nullable(),
+  priceCents: z.number().int().nonnegative(),
+  halfPriceCents: z.number().int().nonnegative().nullable(),
+  fullPriceCents: z.number().int().nonnegative().nullable(),
+  sortOrder: z.number().int(),
+  isAvailable: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export const adminMenuItemsResponseSchema = z.object({
+  ok: z.literal(true),
+  items: z.array(adminMenuItemSchema)
+})
+
+export const menuItemMutationResponseSchema = z.object({
+  ok: z.literal(true),
+  item: adminMenuItemSchema
+})
+
+export const menuItemRequestSchema = z.object({
+  categoryId: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(500).nullable(),
+  priceCents: z.number().int().nonnegative().max(10000000),
+  halfPriceCents: z.number().int().nonnegative().max(10000000).nullable(),
+  fullPriceCents: z.number().int().nonnegative().max(10000000).nullable(),
+  sortOrder: z.number().int().min(0).max(100000),
+  isAvailable: z.boolean()
+})
+
+export const menuItemAvailabilityRequestSchema = z.object({
+  isAvailable: z.boolean()
+})
+
+export const adminTableSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  isActive: z.boolean(),
+  qrPath: z.string().min(1),
+  createdAt: z.string()
+})
+
+export const adminTablesResponseSchema = z.object({
+  ok: z.literal(true),
+  tables: z.array(adminTableSchema)
+})
+
+export const tableMutationResponseSchema = z.object({
+  ok: z.literal(true),
+  table: adminTableSchema
+})
+
+export const tableRequestSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  label: z.string().trim().min(1).max(120)
+})
+
+export const tableStatusRequestSchema = z.object({
+  isActive: z.boolean()
+})
+
+export const adminStaffMemberSchema = z.object({
+  membershipId: z.string().uuid(),
+  userId: z.string().uuid(),
+  email: z.string().email(),
+  displayName: z.string().nullable(),
+  role: cafeMembershipRoleSchema,
+  status: cafeMembershipStatusSchema,
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export const adminStaffMembersResponseSchema = z.object({
+  ok: z.literal(true),
+  staff: z.array(adminStaffMemberSchema)
+})
+
+export const staffMembershipMutationResponseSchema = z.object({
+  ok: z.literal(true),
+  staffMember: adminStaffMemberSchema
+})
+
+export const staffInviteRequestSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(320),
+  role: z.enum(['admin', 'staff'])
+})
+
+export const staffRoleRequestSchema = z.object({
+  role: z.enum(['admin', 'staff'])
+})
+
+export const staffStatusRequestSchema = z.object({
+  status: z.enum(['active', 'deactivated'])
+})
+
 export const adminAuthContextSchema = z.object({
   userId: z.string().uuid(),
   email: z.string().email(),
   profile: z.object({
     user_id: z.string().uuid(),
-    role: adminRoleSchema,
     display_name: z.string().nullable(),
     created_at: z.string()
   }),
@@ -423,12 +587,22 @@ export type ServiceErrorResponse = z.infer<typeof serviceErrorResponseSchema>
 export type HealthResponse = z.infer<typeof healthResponseSchema>
 export type ReadinessResponse = z.infer<typeof readinessResponseSchema>
 export type AdminAuthContext = z.infer<typeof adminAuthContextSchema>
+export type AdminMenuCategory = z.infer<typeof adminMenuCategorySchema>
+export type AdminMenuCategoriesResponse = z.infer<typeof adminMenuCategoriesResponseSchema>
 export type AuthenticatedCafeContextResponse = z.infer<
   typeof authenticatedCafeContextResponseSchema
 >
+export type AdminMenuItem = z.infer<typeof adminMenuItemSchema>
+export type AdminMenuItemsResponse = z.infer<typeof adminMenuItemsResponseSchema>
+export type AdminTable = z.infer<typeof adminTableSchema>
+export type AdminTablesResponse = z.infer<typeof adminTablesResponseSchema>
+export type AdminStaffMember = z.infer<typeof adminStaffMemberSchema>
+export type AdminStaffMembersResponse = z.infer<typeof adminStaffMembersResponseSchema>
 export type CafeMembershipRole = z.infer<typeof cafeMembershipRoleSchema>
 export type CafeMembershipStatus = z.infer<typeof cafeMembershipStatusSchema>
 export type CafeMembershipSummary = z.infer<typeof cafeMembershipSummarySchema>
+export type CafeSettings = z.infer<typeof cafeSettingsSchema>
+export type CafeSettingsResponse = z.infer<typeof cafeSettingsResponseSchema>
 export type CafeStatus = z.infer<typeof cafeStatusSchema>
 export type CafeSummary = z.infer<typeof cafeSummarySchema>
 export type ForbiddenServiceErrorResponse = z.infer<typeof forbiddenServiceErrorResponseSchema>
@@ -439,7 +613,6 @@ export type AdminLogoutRequest = z.infer<typeof adminLogoutRequestSchema>
 export type AdminLogoutResponse = z.infer<typeof adminLogoutResponseSchema>
 export type AdminRefreshSessionRequest = z.infer<typeof adminRefreshSessionRequestSchema>
 export type AdminRefreshSessionResponse = z.infer<typeof adminRefreshSessionResponseSchema>
-export type AdminRole = z.infer<typeof adminRoleSchema>
 export type AdminTokenPair = z.infer<typeof adminTokenPairSchema>
 export type AdminVerifySessionRequest = z.infer<typeof adminVerifySessionRequestSchema>
 export type AdminVerifySessionResponse = z.infer<typeof adminVerifySessionResponseSchema>
@@ -473,7 +646,21 @@ export type AdminTabSummary = z.infer<typeof adminTabSummarySchema>
 export type CreateTabRequest = z.infer<typeof createTabRequestSchema>
 export type CreateTabResponse = z.infer<typeof createTabResponseSchema>
 export type MutationOkResponse = z.infer<typeof mutationOkResponseSchema>
+export type MenuCategoryMutationResponse = z.infer<typeof menuCategoryMutationResponseSchema>
+export type MenuCategoryRequest = z.infer<typeof menuCategoryRequestSchema>
+export type MenuCategoryStatusRequest = z.infer<typeof menuCategoryStatusRequestSchema>
+export type MenuItemAvailabilityRequest = z.infer<typeof menuItemAvailabilityRequestSchema>
+export type MenuItemMutationResponse = z.infer<typeof menuItemMutationResponseSchema>
+export type MenuItemRequest = z.infer<typeof menuItemRequestSchema>
 export type OutCheckReceiptResponse = z.infer<typeof outCheckReceiptResponseSchema>
+export type TableMutationResponse = z.infer<typeof tableMutationResponseSchema>
+export type TableRequest = z.infer<typeof tableRequestSchema>
+export type TableStatusRequest = z.infer<typeof tableStatusRequestSchema>
+export type StaffInviteRequest = z.infer<typeof staffInviteRequestSchema>
+export type StaffMembershipMutationResponse = z.infer<typeof staffMembershipMutationResponseSchema>
+export type StaffRoleRequest = z.infer<typeof staffRoleRequestSchema>
+export type StaffStatusRequest = z.infer<typeof staffStatusRequestSchema>
 export type TransferToTabRequest = z.infer<typeof transferToTabRequestSchema>
+export type UpdateCafeSettingsRequest = z.infer<typeof updateCafeSettingsRequestSchema>
 export type LiveEvent = z.infer<typeof liveEventSchema>
 export type LiveTicketResponse = z.infer<typeof liveTicketResponseSchema>

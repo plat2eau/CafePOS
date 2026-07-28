@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { apiFetch } from '@/lib/api-client'
 import { buildKotPayloadForOrders } from '@/lib/kot-print'
 import type {
+  AdminOutCheck,
   AdminOrder,
   AdminOverviewData
 } from '@/lib/admin-data'
@@ -25,16 +26,21 @@ export function useKotPrintWorkflow({
 }: UseKotPrintWorkflowOptions) {
   const [pendingTableId, setPendingTableId] = useState<string | null>(null)
   const [dialogTableId, setDialogTableId] = useState<string | null>(null)
+  const [dialogOutCheck, setDialogOutCheck] = useState<AdminOutCheck | null>(null)
   const [launchMessage, setLaunchMessage] = useState<string | null>(null)
   const [printFrameUrl, setPrintFrameUrl] = useState<string | null>(null)
   const targetSession = sessions.find((session) => session.table_id === dialogTableId) ?? null
-  const targetOrders = dialogTableId ? ordersByTable.get(dialogTableId) ?? [] : []
-  const targetTableLabel = dialogTableId
-    ? tableLabelById.get(dialogTableId) ?? `Table ${dialogTableId}`
-    : ''
+  const targetOrders = dialogOutCheck
+    ? dialogOutCheck.orders
+    : dialogTableId ? ordersByTable.get(dialogTableId) ?? [] : []
+  const targetTableLabel = dialogOutCheck
+    ? `Out check ${dialogOutCheck.id.slice(0, 8)}`
+    : dialogTableId ? tableLabelById.get(dialogTableId) ?? `Table ${dialogTableId}` : ''
+  const targetGuestName = dialogOutCheck?.customer_name ?? targetSession?.guest_name ?? null
 
   function closeDialog() {
     setDialogTableId(null)
+    setDialogOutCheck(null)
     setLaunchMessage(null)
     setPrintFrameUrl(null)
   }
@@ -53,21 +59,37 @@ export function useKotPrintWorkflow({
 
     setFlash(null)
     setLaunchMessage(null)
+    setDialogOutCheck(null)
     setDialogTableId(tableId)
   }
 
-  async function createPrintToken() {
-    if (!dialogTableId || !targetSession || targetOrders.length === 0) {
+  function openOutCheckDialog(outCheck: AdminOutCheck) {
+    if (outCheck.orders.length === 0) {
       setFlash({
         tone: 'error',
-        message: 'No orders found for this table.'
+        message: 'No orders found for this out check.'
+      })
+      return
+    }
+
+    setFlash(null)
+    setLaunchMessage(null)
+    setDialogTableId(null)
+    setDialogOutCheck(outCheck)
+  }
+
+  async function createPrintToken() {
+    if (!targetGuestName || targetOrders.length === 0) {
+      setFlash({
+        tone: 'error',
+        message: 'No orders found for this KOT.'
       })
       return null
     }
 
     const payload = buildKotPayloadForOrders({
       tableLabel: targetTableLabel,
-      guestName: targetSession.guest_name,
+      guestName: targetGuestName,
       orders: targetOrders
     })
 
@@ -117,11 +139,11 @@ export function useKotPrintWorkflow({
   }
 
   async function launchPrint(platform: 'android' | 'ios') {
-    if (!dialogTableId) {
+    if (!dialogTableId && !dialogOutCheck) {
       return
     }
 
-    setPendingTableId(dialogTableId)
+    setPendingTableId(dialogTableId ?? dialogOutCheck?.id ?? null)
     setLaunchMessage(
       platform === 'android'
         ? 'If nothing opens, try this page in Android Chrome instead of the installed app.'
@@ -148,11 +170,11 @@ export function useKotPrintWorkflow({
   }
 
   async function printOnWindows() {
-    if (!dialogTableId) {
+    if (!dialogTableId && !dialogOutCheck) {
       return
     }
 
-    setPendingTableId(dialogTableId)
+    setPendingTableId(dialogTableId ?? dialogOutCheck?.id ?? null)
     setLaunchMessage('Opening Windows print dialog...')
 
     const result = await createPrintToken()
@@ -182,11 +204,13 @@ export function useKotPrintWorkflow({
   return {
     pendingTableId,
     targetSession,
+    targetGuestName,
     targetOrders,
     targetTableLabel,
     launchMessage,
     printFrameUrl,
     openDialog,
+    openOutCheckDialog,
     closeDialog,
     launchPrint,
     printOnWindows,

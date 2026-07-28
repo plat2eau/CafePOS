@@ -63,6 +63,86 @@ html[data-color-scheme='dark'] .customerBrandBlinkAssetDark {
   display: none;
 }
 
+.guestServiceWidgetTrigger {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 18px));
+  z-index: 40;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+
+.requestTypeToggle {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+}
+
+.requestTypeToggleThumb {
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  z-index: 0;
+  width: calc(50% - 4.5px);
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 6px 14px rgb(var(--accent-rgb) / 0.22);
+  transform: translateX(0);
+  transition: transform 180ms ease;
+}
+
+.requestTypeToggle.isAssistance .requestTypeToggleThumb {
+  transform: translateX(calc(100% + 3px));
+}
+
+.requestTypeToggle button {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.requestTypeToggle button:hover {
+  color: var(--text);
+  background: rgb(var(--accent-rgb) / 0.07);
+}
+
+.requestTypeToggle button.isActive {
+  color: var(--primary-foreground);
+  background: transparent;
+  box-shadow: none;
+}
+
+.guestServicePopoverClose {
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--muted);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+.guestServicePopoverClose:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .guestDesktopHistoryAction {
   margin-bottom: 20px;
 }
@@ -96,6 +176,14 @@ html[data-color-scheme='dark'] .customerBrandBlinkAssetDark {
     border-radius: 999px;
     font-size: 0.88rem;
     white-space: nowrap;
+  }
+
+  .guestServiceWidgetTrigger {
+    right: 12px;
+    bottom: calc(var(--guest-mobile-tab-bar-height, 52px) + env(safe-area-inset-bottom) + 74px);
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .guestMobileTabBar {

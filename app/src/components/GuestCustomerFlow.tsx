@@ -38,7 +38,7 @@ type GuestCustomerFlowProps = {
   guestName: string
   previewMode?: boolean
   menuIntro: ReactNode
-  desktopServicePanel: ReactNode
+  serviceRequestWidget: ReactNode
   orderHistory: ReactNode
   paymentTab: ReactNode
 }
@@ -54,7 +54,7 @@ export default function GuestCustomerFlow({
   guestName,
   previewMode = false,
   menuIntro,
-  desktopServicePanel,
+  serviceRequestWidget,
   orderHistory,
   paymentTab
 }: GuestCustomerFlowProps) {
@@ -71,7 +71,6 @@ export default function GuestCustomerFlow({
       <div className={`guestCustomerTabPanel ${customerTabs.activeTab === 'menu' ? 'isActive' : ''}`}>
         <div className="sectionStack">
           {menuIntro}
-          <div className="guestDesktopOnly">{desktopServicePanel}</div>
           <GuestOrderingExperience
             tableId={tableId}
             categories={categories}
@@ -118,6 +117,7 @@ export default function GuestCustomerFlow({
           </Button>
         ))}
       </nav>
+      {serviceRequestWidget}
     </div>
   )
 }

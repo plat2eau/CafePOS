@@ -6,8 +6,10 @@ import type {
 } from '@/lib/admin-data'
 
 export type AdminConsoleProps = {
+  activeCafeSlug?: string
   menuCategories: AdminMenuCategory[]
   menuItems: AdminMenuItem[]
+  mode?: 'orders' | 'tables'
   tables: AdminTableOption[]
 }
 

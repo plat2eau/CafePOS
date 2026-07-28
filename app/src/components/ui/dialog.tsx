@@ -42,14 +42,14 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-[71] flex w-[min(92vw,540px)] max-h-[calc(100vh-40px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-[22px] border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none data-[state=closed]:animate-out data-[state=open]:animate-in sm:p-7',
+          'fixed top-1/2 left-1/2 z-[71] flex w-[min(92vw,540px)] max-h-[calc(100vh-40px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-[22px] border border-border bg-[var(--panel-strong)] p-6 text-[var(--text)] shadow-[0_24px_70px_rgb(var(--shadow-rgb)/0.28)] outline-none backdrop-blur-xl data-[state=closed]:animate-out data-[state=open]:animate-in sm:p-7',
           className
         )}
         {...props}
       >
         {children}
         <DialogPrimitive.Close
-          className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-full border border-border bg-background/85 text-muted-foreground shadow-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-full border border-border bg-[var(--card-bg-strong)] text-muted-foreground shadow-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
           aria-label="Close dialog"
         >
           <span aria-hidden="true" className="relative size-4">

@@ -1,0 +1,77 @@
+export type AdminShellRole = 'owner' | 'admin' | 'staff' | string
+
+export type AdminShellNavItem = {
+  href: string
+  label: string
+  roles: AdminShellRole[]
+}
+
+export type AdminShellNavGroup = {
+  label: string
+  items: AdminShellNavItem[]
+}
+
+const dailyRoles = ['owner', 'admin', 'staff']
+const managementRoles = ['owner', 'admin']
+
+export const adminShellNavGroups: AdminShellNavGroup[] = [
+  {
+    label: 'Daily operations',
+    items: [
+      {
+        href: '/admin/orders',
+        label: 'Orders',
+        roles: dailyRoles
+      },
+      {
+        href: '/admin/tables',
+        label: 'Sessions',
+        roles: dailyRoles
+      },
+      {
+        href: '/admin/tabs',
+        label: 'Tabs',
+        roles: dailyRoles
+      }
+    ]
+  },
+  {
+    label: 'Management',
+    items: [
+      {
+        href: '/admin/menu/categories',
+        label: 'Categories',
+        roles: managementRoles
+      },
+      {
+        href: '/admin/menu/items',
+        label: 'Items',
+        roles: managementRoles
+      },
+      {
+        href: '/admin/purchases',
+        label: 'Purchases',
+        roles: managementRoles
+      },
+      {
+        href: '/admin/dashboard',
+        label: 'Reports',
+        roles: managementRoles
+      },
+      {
+        href: '/admin/settings',
+        label: 'Settings',
+        roles: managementRoles
+      },
+      {
+        href: '/admin/staff',
+        label: 'Staff',
+        roles: managementRoles
+      }
+    ]
+  }
+]
+
+export function canSeeAdminShellItem(role: AdminShellRole, item: AdminShellNavItem) {
+  return item.roles.includes(role)
+}

@@ -103,7 +103,7 @@ export function TableOrderingPageView({
               }
               previewMode={isAdminPreview}
               menuIntro={null}
-              desktopServicePanel={
+              serviceRequestWidget={
                 <GuestServiceRequestPanel action={serviceRequestAction} previewMode={isAdminPreview} />
               }
               orderHistory={

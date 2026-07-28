@@ -1,7 +1,67 @@
 import type pg from 'pg'
+import type {
+  AdminMenuCategory,
+  MenuCategoryRequest,
+  MenuCategoryStatusRequest
+} from '@cafepos/backend-contract'
 
 export type TenantReadScope = {
   cafeId: string
+}
+
+type MenuCategoryRow = {
+  id: string
+  name: string
+  sort_order: number
+  is_active: boolean
+  created_at: Date | string
+  updated_at: Date | string
+}
+
+function toIso(value: Date | string) {
+  return value instanceof Date ? value.toISOString() : value
+}
+
+function toAdminMenuCategory(row: MenuCategoryRow): AdminMenuCategory {
+  return {
+    id: row.id,
+    name: row.name,
+    sortOrder: row.sort_order,
+    isActive: row.is_active,
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at)
+  }
+}
+
+function toCategoryId(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'category'
+}
+
+async function getAvailableCategoryId(
+  client: pg.Pool | pg.PoolClient,
+  scope: TenantReadScope,
+  name: string
+) {
+  const baseId = toCategoryId(name)
+
+  for (let suffix = 0; suffix < 100; suffix += 1) {
+    const id = suffix === 0 ? baseId : `${baseId}-${suffix + 1}`
+    const existing = await client.query(
+      'select 1 from public.menu_categories where cafe_id = $1 and id = $2',
+      [scope.cafeId, id]
+    )
+
+    if (!existing.rows[0]) {
+      return id
+    }
+  }
+
+  return `${baseId}-${Date.now()}`
 }
 
 function logDbTiming(_traceId: string | undefined, _label: string, _startedAt: number) {
@@ -16,26 +76,138 @@ async function timedQuery<T>(
   return query.finally(() => logDbTiming(traceId, label, performance.now()))
 }
 
+function isUndefinedColumnError(error: unknown) {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === '42703'
+}
+
 export async function getMenuCategories(
   pool: pg.Pool,
   scope: TenantReadScope,
   traceId?: string
 ) {
-  const result = await timedQuery(
-    traceId,
-    'getMenuCategories select menu_categories',
-    pool.query(
-      `
-        select id, name, sort_order
-        from public.menu_categories
-        where cafe_id = $1
-        order by sort_order asc
-      `,
-      [scope.cafeId]
+  try {
+    const result = await timedQuery(
+      traceId,
+      'getMenuCategories select active menu_categories',
+      pool.query(
+        `
+          select id, name, sort_order
+          from public.menu_categories
+          where cafe_id = $1
+            and is_active = true
+          order by sort_order asc
+        `,
+        [scope.cafeId]
+      )
     )
+
+    return result.rows
+  } catch (error) {
+    if (!isUndefinedColumnError(error)) {
+      throw error
+    }
+
+    const result = await timedQuery(
+      traceId,
+      'getMenuCategories select menu_categories legacy schema',
+      pool.query(
+        `
+          select id, name, sort_order
+          from public.menu_categories
+          where cafe_id = $1
+          order by sort_order asc
+        `,
+        [scope.cafeId]
+      )
+    )
+
+    return result.rows
+  }
+}
+
+export async function getAdminMenuCategories(pool: pg.Pool, scope: TenantReadScope) {
+  const result = await pool.query<MenuCategoryRow>(
+    `
+      select id, name, sort_order, is_active, created_at, updated_at
+      from public.menu_categories
+      where cafe_id = $1
+      order by is_active desc, sort_order asc, name asc
+    `,
+    [scope.cafeId]
   )
 
-  return result.rows
+  return {
+    ok: true,
+    categories: result.rows.map(toAdminMenuCategory)
+  }
+}
+
+export async function createMenuCategory(
+  pool: pg.Pool,
+  scope: TenantReadScope,
+  input: MenuCategoryRequest
+) {
+  const id = await getAvailableCategoryId(pool, scope, input.name)
+  const result = await pool.query<MenuCategoryRow>(
+    `
+      insert into public.menu_categories (cafe_id, id, name, sort_order)
+      values ($1, $2, $3, $4)
+      returning id, name, sort_order, is_active, created_at, updated_at
+    `,
+    [scope.cafeId, id, input.name, input.sortOrder]
+  )
+
+  return {
+    ok: true,
+    category: toAdminMenuCategory(result.rows[0])
+  }
+}
+
+export async function updateMenuCategory(
+  pool: pg.Pool,
+  scope: TenantReadScope,
+  categoryId: string,
+  input: MenuCategoryRequest
+) {
+  const result = await pool.query<MenuCategoryRow>(
+    `
+      update public.menu_categories
+      set name = $3,
+          sort_order = $4,
+          updated_at = now()
+      where cafe_id = $1
+        and id = $2
+      returning id, name, sort_order, is_active, created_at, updated_at
+    `,
+    [scope.cafeId, categoryId, input.name, input.sortOrder]
+  )
+
+  return result.rows[0]
+    ? { ok: true, category: toAdminMenuCategory(result.rows[0]) }
+    : null
+}
+
+export async function updateMenuCategoryStatus(
+  pool: pg.Pool,
+  scope: TenantReadScope,
+  categoryId: string,
+  input: MenuCategoryStatusRequest
+) {
+  const result = await pool.query<MenuCategoryRow>(
+    `
+      update public.menu_categories
+      set is_active = $3,
+          updated_at = now()
+      where cafe_id = $1
+        and id = $2
+      returning id, name, sort_order, is_active, created_at, updated_at
+    `,
+    [scope.cafeId, categoryId, input.isActive]
+  )
+
+  return result.rows[0]
+    ? { ok: true, category: toAdminMenuCategory(result.rows[0]) }
+    : null
 }
 
 export async function getMenuItems(pool: pg.Pool, scope: TenantReadScope, traceId?: string) {

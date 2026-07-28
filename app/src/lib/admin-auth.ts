@@ -6,18 +6,20 @@ import {
   refreshTokenCookieName
 } from '@/lib/admin-session-cookies'
 import { loadAdminContextFromServiceTokens } from '@/lib/backend/http/admin-auth'
-import type { Database } from '@/lib/database.types'
 import type { CafeMembershipSummary, SelectedCafeSummary } from '@cafepos/backend-contract'
 
 export { accessTokenCookieName, getAdminCookieOptions, refreshTokenCookieName }
 
-type StaffProfile = Database['public']['Tables']['staff_profiles']['Row']
 export const activeCafeCookieName = 'cafepos-admin-active-cafe-id'
 
 export type AdminAuthContext = {
   userId: string
   email: string | null
-  profile: StaffProfile
+  profile: {
+    user_id: string
+    display_name: string | null
+    created_at: string
+  }
   memberships?: CafeMembershipSummary[]
   activeCafe?: SelectedCafeSummary | null
 }
@@ -135,4 +137,17 @@ export async function requireAdminAuth() {
   }
 
   return auth
+}
+
+export async function requireActiveAdminCafe() {
+  const auth = await requireAdminAuth()
+
+  if (!auth.activeCafe) {
+    redirect('/admin/cafe')
+  }
+
+  return {
+    ...auth,
+    activeCafe: auth.activeCafe
+  }
 }

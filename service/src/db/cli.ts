@@ -8,8 +8,8 @@ import { z } from 'zod'
 
 import {
   adminLoginRequestSchema,
-  adminRoleSchema,
-  type AdminRole
+  cafeMembershipRoleSchema,
+  type CafeMembershipRole
 } from '@cafepos/backend-contract'
 import {
   loadMenuTablesConfig,
@@ -186,21 +186,20 @@ async function createAdmin(): Promise<void> {
     ADMIN_DISPLAY_NAME: z.string().trim().max(120).optional(),
     ADMIN_EMAIL: adminLoginRequestSchema.shape.email,
     ADMIN_PASSWORD: adminLoginRequestSchema.shape.password,
-    ADMIN_ROLE: adminRoleSchema.default('admin')
+    ADMIN_ROLE: cafeMembershipRoleSchema.default('admin')
   })
   const parsed = envSchema.parse(process.env)
   const auth = await createAdminUser(pool, {
     email: parsed.ADMIN_EMAIL,
     password: parsed.ADMIN_PASSWORD,
-    role: parsed.ADMIN_ROLE as AdminRole,
     displayName: parsed.ADMIN_DISPLAY_NAME?.trim() || null
   })
   await ensureDefaultCafeMembershipForAdmin(pool, {
-    legacyRole: auth.profile.role,
+    role: parsed.ADMIN_ROLE as CafeMembershipRole,
     userId: auth.userId
   })
 
-  console.log(`created admin ${auth.email} (${auth.profile.role})`)
+  console.log(`created admin ${auth.email} (${parsed.ADMIN_ROLE})`)
 }
 
 async function reset(): Promise<void> {

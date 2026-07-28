@@ -4,18 +4,27 @@ import {
   adminRefreshSessionResponseSchema,
   addTabPaymentResponseSchema,
   adminVerifySessionResponseSchema,
+  cafeSettingsResponseSchema,
   adminTabDetailDataSchema,
   adminTabsDataSchema,
   createTabResponseSchema,
   createOrRefreshTableSessionResponseSchema,
   createTableServiceRequestResponseSchema,
   liveTicketResponseSchema,
+  adminMenuCategoriesResponseSchema,
+  adminMenuItemsResponseSchema,
+  adminTablesResponseSchema,
+  adminStaffMembersResponseSchema,
+  menuCategoryMutationResponseSchema,
+  menuItemMutationResponseSchema,
   mutationOkResponseSchema,
   outCheckReceiptResponseSchema,
   placeTableOrderResponseSchema,
   restoreTableSessionResponseSchema,
   serviceErrorResponseSchema,
   tableOrderingPageDataSchema,
+  tableMutationResponseSchema,
+  staffMembershipMutationResponseSchema,
   type CreateOrRefreshTableSessionRequest,
   type CreateOrRefreshTableSessionResponse,
   type CreateTableServiceRequest,
@@ -27,12 +36,23 @@ import {
   type AdminRefreshSessionRequest,
   type AdminRefreshSessionResponse,
   type AdminVerifySessionResponse,
+  type CafeSettingsResponse,
   type AddTabPaymentResponse,
   type AdminTabDetailData,
   type AdminTabsData,
   type CreateTabResponse,
   type HealthResponse,
   type LiveTicketResponse,
+  type AdminMenuCategoriesResponse,
+  type AdminMenuItemsResponse,
+  type AdminTablesResponse,
+  type AdminStaffMembersResponse,
+  type MenuCategoryMutationResponse,
+  type MenuCategoryRequest,
+  type MenuCategoryStatusRequest,
+  type MenuItemAvailabilityRequest,
+  type MenuItemMutationResponse,
+  type MenuItemRequest,
   type MutationOkResponse,
   type OutCheckReceiptResponse,
   type PlaceTableOrderRequest,
@@ -40,7 +60,15 @@ import {
   type ReadinessResponse,
   type RestoreTableSessionRequest,
   type RestoreTableSessionResponse,
-  type TableOrderingPageData
+  type TableOrderingPageData,
+  type TableMutationResponse,
+  type StaffInviteRequest,
+  type StaffMembershipMutationResponse,
+  type StaffRoleRequest,
+  type StaffStatusRequest,
+  type TableRequest,
+  type TableStatusRequest,
+  type UpdateCafeSettingsRequest
 } from '@cafepos/backend-contract'
 import { z } from 'zod'
 import { BackendHttpError, type HttpClientOptions, type RequestOptions } from './types'
@@ -233,6 +261,31 @@ export class BackendHttpClient {
     })
   }
 
+  async getCafeSettings(
+    accessToken: string,
+    options: CafeHeaderOptions = {}
+  ): Promise<CafeSettingsResponse> {
+    return this.request('/admin/cafe-settings', {
+      accessToken,
+      cafeId: options.cafeId,
+      schema: cafeSettingsResponseSchema
+    })
+  }
+
+  async updateCafeSettings(
+    accessToken: string,
+    input: UpdateCafeSettingsRequest,
+    options: CafeHeaderOptions = {}
+  ): Promise<CafeSettingsResponse> {
+    return this.request('/admin/cafe-settings', {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: input,
+      schema: cafeSettingsResponseSchema
+    })
+  }
+
   async getSchemaReadinessReport(accessToken: string): Promise<unknown> {
     return this.request('/admin/schema-readiness', {
       accessToken,
@@ -250,9 +303,11 @@ export class BackendHttpClient {
     })
   }
 
-  async updateAdminOrderStatus(accessToken: string, input: { nextStatus: string; orderId: string; tableId: string }, options: CafeHeaderOptions = {}): Promise<unknown> {
+  async updateAdminOrderStatus(accessToken: string, input: { nextStatus: string; orderId: string; tableId?: string | null }, options: CafeHeaderOptions = {}): Promise<unknown> {
     return this.request(
-      `/admin/tables/${encodeURIComponent(input.tableId)}/orders/${encodeURIComponent(input.orderId)}`,
+      input.tableId
+        ? `/admin/tables/${encodeURIComponent(input.tableId)}/orders/${encodeURIComponent(input.orderId)}`
+        : `/admin/orders/${encodeURIComponent(input.orderId)}/status`,
       {
         accessToken,
         cafeId: options.cafeId,
@@ -316,6 +371,246 @@ export class BackendHttpClient {
 
     return this.request(`/menu/tables${params.size > 0 ? `?${params}` : ''}`, {
       schema: z.unknown()
+    })
+  }
+
+  async getAdminTables(
+    accessToken: string,
+    options: CafeHeaderOptions = {}
+  ): Promise<AdminTablesResponse> {
+    return this.request('/admin/tables', {
+      accessToken,
+      cafeId: options.cafeId,
+      schema: adminTablesResponseSchema
+    })
+  }
+
+  async createTable(
+    accessToken: string,
+    input: TableRequest,
+    options: CafeHeaderOptions = {}
+  ): Promise<TableMutationResponse> {
+    return this.request('/admin/tables', {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'POST',
+      body: input,
+      schema: tableMutationResponseSchema
+    })
+  }
+
+  async updateTable(
+    accessToken: string,
+    input: TableRequest & { tableId: string },
+    options: CafeHeaderOptions = {}
+  ): Promise<TableMutationResponse> {
+    return this.request(`/admin/tables/${encodeURIComponent(input.tableId)}`, {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: {
+        id: input.id,
+        label: input.label
+      },
+      schema: tableMutationResponseSchema
+    })
+  }
+
+  async updateTableStatus(
+    accessToken: string,
+    input: TableStatusRequest & { tableId: string },
+    options: CafeHeaderOptions = {}
+  ): Promise<TableMutationResponse> {
+    return this.request(`/admin/tables/${encodeURIComponent(input.tableId)}/status`, {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: {
+        isActive: input.isActive
+      },
+      schema: tableMutationResponseSchema
+    })
+  }
+
+  async getAdminStaff(
+    accessToken: string,
+    options: CafeHeaderOptions = {}
+  ): Promise<AdminStaffMembersResponse> {
+    return this.request('/admin/staff', {
+      accessToken,
+      cafeId: options.cafeId,
+      schema: adminStaffMembersResponseSchema
+    })
+  }
+
+  async inviteStaff(
+    accessToken: string,
+    input: StaffInviteRequest,
+    options: CafeHeaderOptions = {}
+  ): Promise<StaffMembershipMutationResponse> {
+    return this.request('/admin/staff', {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'POST',
+      body: input,
+      schema: staffMembershipMutationResponseSchema
+    })
+  }
+
+  async updateStaffRole(
+    accessToken: string,
+    input: StaffRoleRequest & { membershipId: string },
+    options: CafeHeaderOptions = {}
+  ): Promise<StaffMembershipMutationResponse> {
+    return this.request(`/admin/staff/${encodeURIComponent(input.membershipId)}/role`, {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: {
+        role: input.role
+      },
+      schema: staffMembershipMutationResponseSchema
+    })
+  }
+
+  async updateStaffStatus(
+    accessToken: string,
+    input: StaffStatusRequest & { membershipId: string },
+    options: CafeHeaderOptions = {}
+  ): Promise<StaffMembershipMutationResponse> {
+    return this.request(`/admin/staff/${encodeURIComponent(input.membershipId)}/status`, {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: {
+        status: input.status
+      },
+      schema: staffMembershipMutationResponseSchema
+    })
+  }
+
+  async getAdminMenuCategories(
+    accessToken: string,
+    options: CafeHeaderOptions = {}
+  ): Promise<AdminMenuCategoriesResponse> {
+    return this.request('/admin/menu/categories', {
+      accessToken,
+      cafeId: options.cafeId,
+      schema: adminMenuCategoriesResponseSchema
+    })
+  }
+
+  async createMenuCategory(
+    accessToken: string,
+    input: MenuCategoryRequest,
+    options: CafeHeaderOptions = {}
+  ): Promise<MenuCategoryMutationResponse> {
+    return this.request('/admin/menu/categories', {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'POST',
+      body: input,
+      schema: menuCategoryMutationResponseSchema
+    })
+  }
+
+  async updateMenuCategory(
+    accessToken: string,
+    input: MenuCategoryRequest & { categoryId: string },
+    options: CafeHeaderOptions = {}
+  ): Promise<MenuCategoryMutationResponse> {
+    return this.request(`/admin/menu/categories/${encodeURIComponent(input.categoryId)}`, {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: {
+        name: input.name,
+        sortOrder: input.sortOrder
+      },
+      schema: menuCategoryMutationResponseSchema
+    })
+  }
+
+  async updateMenuCategoryStatus(
+    accessToken: string,
+    input: MenuCategoryStatusRequest & { categoryId: string },
+    options: CafeHeaderOptions = {}
+  ): Promise<MenuCategoryMutationResponse> {
+    return this.request(
+      `/admin/menu/categories/${encodeURIComponent(input.categoryId)}/status`,
+      {
+        accessToken,
+        cafeId: options.cafeId,
+        method: 'PATCH',
+        body: {
+          isActive: input.isActive
+        },
+        schema: menuCategoryMutationResponseSchema
+      }
+    )
+  }
+
+  async getAdminMenuItems(
+    accessToken: string,
+    options: CafeHeaderOptions = {}
+  ): Promise<AdminMenuItemsResponse> {
+    return this.request('/admin/menu/items', {
+      accessToken,
+      cafeId: options.cafeId,
+      schema: adminMenuItemsResponseSchema
+    })
+  }
+
+  async createMenuItem(
+    accessToken: string,
+    input: MenuItemRequest,
+    options: CafeHeaderOptions = {}
+  ): Promise<MenuItemMutationResponse> {
+    return this.request('/admin/menu/items', {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'POST',
+      body: input,
+      schema: menuItemMutationResponseSchema
+    })
+  }
+
+  async updateMenuItem(
+    accessToken: string,
+    input: MenuItemRequest & { itemId: string },
+    options: CafeHeaderOptions = {}
+  ): Promise<MenuItemMutationResponse> {
+    return this.request(`/admin/menu/items/${encodeURIComponent(input.itemId)}`, {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: {
+        categoryId: input.categoryId,
+        name: input.name,
+        description: input.description,
+        priceCents: input.priceCents,
+        halfPriceCents: input.halfPriceCents,
+        fullPriceCents: input.fullPriceCents,
+        sortOrder: input.sortOrder,
+        isAvailable: input.isAvailable
+      },
+      schema: menuItemMutationResponseSchema
+    })
+  }
+
+  async updateMenuItemAvailability(
+    accessToken: string,
+    input: MenuItemAvailabilityRequest & { itemId: string },
+    options: CafeHeaderOptions = {}
+  ): Promise<MenuItemMutationResponse> {
+    return this.request(`/admin/menu/items/${encodeURIComponent(input.itemId)}/availability`, {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: {
+        isAvailable: input.isAvailable
+      },
+      schema: menuItemMutationResponseSchema
     })
   }
 

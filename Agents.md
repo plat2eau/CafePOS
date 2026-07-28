@@ -145,49 +145,54 @@ Routes, actions, and backend
     Do not change endpoint paths, response shapes, cookie names, token semantics, or public type exports unless the request explicitly includes that product/API change.
     When moving implementation, keep compatibility re-exports where callers already depend on them.
 
+23. Never edit an existing migration file after it may have been applied.
+    Treat files in `service/migrations/` as immutable once created or shared.
+    Any correction, rollback, cleanup, or follow-up schema/data change must be a new forward migration with the next sequence number.
+    This avoids checksum drift and keeps local, staging, and production migration history reproducible.
+
 Styling and UI consistency
 
-23. Global CSS may contain only tokens, resets, app shell, and truly shared primitives.
+24. Global CSS may contain only tokens, resets, app shell, and truly shared primitives.
     Feature-specific CSS must move next to the feature/component or become reusable UI primitives.
 
-24. When creating a new UI component, first check whether the component already exists in
+25. When creating a new UI component, first check whether the component already exists in
     the shadcn/ui library or in `app/src/components/ui`.
     Use the existing shadcn-style primitive when it exists.
     If it does not exist, create the smallest reasonable component by composing existing
     shadcn-style primitives before adding custom markup or CSS.
 
-25. When working near code for a component that could migrate to an existing shadcn/ui
+26. When working near code for a component that could migrate to an existing shadcn/ui
     primitive with minimal changes, ask the user whether they want that migration included.
     Keep the current task focused unless the user approves the nearby migration.
 
-26. Every large refactor must preserve behavior.
+27. Every large refactor must preserve behavior.
     No visual redesign, no product behavior changes, no endpoint changes, unless explicitly requested.
 
-27. Preserve public imports when extracting.
+28. Preserve public imports when extracting.
     If callers import `BackendHttpError` from `client.ts`, keep a re-export there after moving the implementation.
 
-28. UI extraction must preserve the current product experience.
+29. UI extraction must preserve the current product experience.
     Do not rename labels, rearrange workflows, alter button priority, change empty/loading/error states, or redesign spacing/color while doing structural work unless the user asked for it.
 
 Verification
 
-29. After refactors, run:
+30. After refactors, run:
    `npm run typecheck`
    `npm run lint`
 
-30. After refactors, run a budget/principle scan:
+31. After refactors, run a budget/principle scan:
    - note files materially over 500 LOC
    - note `page.tsx`, `layout.tsx`, `route.ts`, or `actions.ts` materially over 150 LOC
    - explain whether remaining exceptions are cohesive or should be future refactor targets
 
-31. Add tests around extracted pure logic or high-risk workflows when practical.
+32. Add tests around extracted pure logic or high-risk workflows when practical.
     Refactors should make behavior easier to test, not just move lines around.
 
-32. Never change product code only to accommodate tests.
+33. Never change product code only to accommodate tests.
     Tests must reflect real product behavior, production constraints, and user workflows.
     If tests fail because their setup is unrealistic, fix the test or test environment.
     Do not weaken security, persistence, validation, timing, routing, or business logic to make a test pass.
 
-33. Report remaining exceptions explicitly.
+34. Report remaining exceptions explicitly.
     A file with `useState` and `useEffect` is acceptable only when it is a focused hook/provider/orchestrator, not a mixed UI + mutation + dialog blob.
     Mention when a LOC exception is intentionally left because the file remains cohesive.

@@ -14,8 +14,8 @@ export function useGuestCustomerTabs({ initialPlaced, initialTab }: UseGuestCust
   const tabs = useMemo<Array<{ id: CustomerTab; label: string }>>(
     () => [
       { id: 'menu', label: 'Menu' },
-      { id: 'orders', label: 'Past orders' },
-      { id: 'payment', label: 'Payment' }
+      { id: 'orders', label: 'Orders' },
+      { id: 'payment', label: 'Pay' }
     ],
     []
   )

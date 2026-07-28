@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     const activeCafe = result.auth.activeCafe
     const response = NextResponse.json({
       ok: true,
-      redirectPath: activeCafe ? '/admin/sessions' : '/admin/cafe'
+      redirectPath: activeCafe ? '/admin/orders' : '/admin/cafe'
     })
     const cookieOptions = getAdminCookieOptions()
 
@@ -97,7 +97,7 @@ export async function GET() {
 
   return NextResponse.json({
     authenticated: true,
-    role: auth.profile.role,
+    role: auth.activeCafe?.role ?? null,
     activeCafe: auth.activeCafe,
     memberships: auth.memberships ?? [],
     displayName: auth.profile.display_name,

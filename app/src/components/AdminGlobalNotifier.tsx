@@ -31,7 +31,7 @@ export default function AdminGlobalNotifier() {
 
   function openSessions(id: string) {
     dismissWithSoundStop(id)
-    router.push('/admin/sessions')
+    router.push('/admin/orders')
   }
 
   if (notices.length === 0 && (sound.isSoundReady || sound.isSoundPromptDismissed)) {

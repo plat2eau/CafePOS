@@ -118,7 +118,6 @@ export async function resetTwoCafeTenantFixture(pool: pg.Pool): Promise<void> {
   )
   await pool.query('delete from public.cafe_settings where cafe_id = any($1::uuid[])', [cafeIds])
   await pool.query('delete from public.cafes where id = any($1::uuid[])', [cafeIds])
-  await pool.query('delete from public.staff_profiles where user_id = any($1::uuid[])', [userIds])
   await pool.query('delete from public.admin_users where id = any($1::uuid[])', [userIds])
 }
 
@@ -178,13 +177,12 @@ async function createFixtureCafe(
           email,
           password_hash,
           password_salt,
-          role,
           display_name,
           is_active
         )
-        values ($1, $2, 'fixture-hash', 'fixture-salt', $3, $4, true)
+        values ($1, $2, 'fixture-hash', 'fixture-salt', $3, true)
       `,
-      [user.id, user.email, user.role === 'owner' ? 'admin' : user.role, user.email]
+      [user.id, user.email, user.email]
     )
     await pool.query(
       `
@@ -192,13 +190,6 @@ async function createFixtureCafe(
         values ($1, $2, $3, 'active')
       `,
       [cafeId, user.id, user.role]
-    )
-    await pool.query(
-      `
-        insert into public.staff_profiles (user_id, role, display_name)
-        values ($1, $2, $3)
-      `,
-      [user.id, user.role === 'owner' ? 'admin' : user.role, user.email]
     )
   }
 }
