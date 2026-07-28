@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Figtree } from 'next/font/google'
 import ThemeToggle from '@/components/ThemeToggle'
+import { Toaster } from '@/components/ui/sonner'
 import { defaultColorScheme, getColorSchemeBootScript } from '@/lib/color-schemes'
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import './globals.css'
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: getColorSchemeBootScript() }} />
         <ThemeToggle />
         {children}
+        <Toaster />
       </body>
       <SpeedInsights />
     </html>

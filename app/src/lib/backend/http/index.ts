@@ -14,6 +14,7 @@ import type {
   ClearTableSessionResult,
   DashboardRangeInput,
   DeletePurchaseInput,
+  MenuCategoryOrderMutationResult,
   MenuCategoryMutationResult,
   MenuItemMutationResult,
   PurchaseItemMutationResult,
@@ -524,6 +525,19 @@ export function createHttpBackend(): Backend {
         try {
           const context = await getAdminRequestContext()
           return await client.updateMenuCategory(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateCategoryOrder: async (input): Promise<MenuCategoryOrderMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateMenuCategoryOrder(
             context.accessToken,
             input,
             { cafeId: context.cafeId }

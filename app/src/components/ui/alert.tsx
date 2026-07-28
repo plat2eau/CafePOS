@@ -6,7 +6,7 @@ const alertVariants = cva('relative w-full rounded-[14px] border px-4 py-3 text-
   variants: {
     variant: {
       default: 'border-border bg-card text-card-foreground',
-      success: 'border-transparent bg-[var(--success-glow)] text-[#2d6b38]',
+      success: 'border-transparent bg-[var(--success-glow)] text-[#9affac]',
       destructive: 'border-transparent bg-destructive/15 text-destructive'
     }
   },

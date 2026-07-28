@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
+import { ManagementActionBar, ManagementRowSelector } from '@/features/management-ui'
 import {
   Table,
   TableBody,
@@ -47,14 +48,14 @@ export function TabsListView({ data, totalDue, onOpenCreate }: TabsListViewProps
       </div>
 
       <SectionCard>
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <Button type="button" onClick={onOpenCreate}>
-            New tab
-          </Button>
-          <span className="ml-auto text-sm text-muted-foreground">
-            {selectedTab ? `Selected: ${selectedTab.name}` : 'Select a tab'}
-          </span>
-        </div>
+        <ManagementActionBar
+          actions={
+            <Button type="button" onClick={onOpenCreate}>
+              New tab
+            </Button>
+          }
+          className="mb-4"
+        />
         {data?.tabs.length === 0 ? (
           <p className="finePrint">No tab accounts yet.</p>
         ) : (
@@ -75,12 +76,11 @@ export function TabsListView({ data, totalDue, onOpenCreate }: TabsListViewProps
                 {data?.tabs.map((tab) => (
                   <TableRow key={tab.id} data-state={selectedId === tab.id ? 'selected' : undefined}>
                     <TableCell>
-                      <input
-                        type="radio"
-                        name="selectedTab"
+                      <ManagementRowSelector
                         checked={selectedId === tab.id}
-                        aria-label={`Select ${tab.name}`}
-                        onChange={() => setSelectedId(tab.id)}
+                        value={tab.id}
+                        ariaLabel={`Select ${tab.name}`}
+                        onSelect={() => setSelectedId(tab.id)}
                       />
                     </TableCell>
                     <TableCell>

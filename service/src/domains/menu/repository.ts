@@ -1,6 +1,7 @@
 import type pg from 'pg'
 import type {
   AdminMenuCategory,
+  MenuCategoryOrderRequest,
   MenuCategoryRequest,
   MenuCategoryStatusRequest
 } from '@cafepos/backend-contract'
@@ -131,7 +132,7 @@ export async function getAdminMenuCategories(pool: pg.Pool, scope: TenantReadSco
       select id, name, sort_order, is_active, created_at, updated_at
       from public.menu_categories
       where cafe_id = $1
-      order by is_active desc, sort_order asc, name asc
+      order by sort_order asc, name asc
     `,
     [scope.cafeId]
   )
@@ -139,6 +140,56 @@ export async function getAdminMenuCategories(pool: pg.Pool, scope: TenantReadSco
   return {
     ok: true,
     categories: result.rows.map(toAdminMenuCategory)
+  }
+}
+
+export async function updateMenuCategoryOrder(
+  pool: pg.Pool,
+  scope: TenantReadScope,
+  input: MenuCategoryOrderRequest
+) {
+  const client = await pool.connect()
+
+  try {
+    await client.query('begin')
+
+    const existing = await client.query<{ id: string }>(
+      `
+        select id
+        from public.menu_categories
+        where cafe_id = $1
+          and id = any($2::text[])
+      `,
+      [scope.cafeId, input.categoryIds]
+    )
+    const existingIds = new Set(existing.rows.map((row) => row.id))
+    const hasUnknownCategory = input.categoryIds.some((categoryId) => !existingIds.has(categoryId))
+
+    if (hasUnknownCategory) {
+      await client.query('rollback')
+      return null
+    }
+
+    for (const [index, categoryId] of input.categoryIds.entries()) {
+      await client.query(
+        `
+          update public.menu_categories
+          set sort_order = $3,
+              updated_at = now()
+          where cafe_id = $1
+            and id = $2
+        `,
+        [scope.cafeId, categoryId, index * 10]
+      )
+    }
+
+    await client.query('commit')
+    return { ok: true as const }
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    client.release()
   }
 }
 

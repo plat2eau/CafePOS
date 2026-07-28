@@ -176,7 +176,7 @@ html[data-color-scheme='dark'] .adminShellLogoAssetDark {
 }
 
 .adminShellStatus[data-state='online'] {
-  color: #2d6b38;
+  color: #9affac;
 }
 
 .adminShellStatus[data-state='loading'] {

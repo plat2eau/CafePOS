@@ -49,7 +49,14 @@ export function PurchaseRemoveDialog({
           <Button type="button" variant="secondary" disabled={isRemoving} onClick={() => onTargetChange(null)}>
             Cancel
           </Button>
-          <LoadingButton type="button" loading={isRemoving} loadingLabel="Removing..." onClick={onConfirm}>
+          <LoadingButton
+            type="button"
+            variant="outline"
+            className="border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/25"
+            loading={isRemoving}
+            loadingLabel="Removing..."
+            onClick={onConfirm}
+          >
             Remove
           </LoadingButton>
         </AlertDialogFooter>

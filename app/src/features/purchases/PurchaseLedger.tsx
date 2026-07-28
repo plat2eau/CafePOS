@@ -5,6 +5,11 @@ import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { StatusBadge } from '@/components/ui/status-badge'
 import {
+  ManagementActionBar,
+  ManagementRowEditButton,
+  ManagementRowSelector
+} from '@/features/management-ui'
+import {
   Table,
   TableBody,
   TableCell,
@@ -47,33 +52,34 @@ export function PurchaseLedger({
   return (
     <div className="grid gap-4">
       <SectionCard>
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <p className="eyebrow">Purchase Ledger</p>
-            <h2>Purchases</h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={onCreatePurchase}>
-              Add purchase
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!selectedPurchase}
-              onClick={() => selectedPurchase ? onEditPurchase(selectedPurchase) : undefined}
-            >
-              Edit
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!selectedPurchase}
-              onClick={removeSelectedPurchase}
-            >
-              Delete
-            </Button>
-          </div>
-        </div>
+        <ManagementActionBar
+          className="mb-4"
+          subtitle="Purchase Ledger"
+          title="Purchases"
+          actions={
+            <>
+              <Button type="button" onClick={onCreatePurchase}>
+                Add purchase
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!selectedPurchase}
+                onClick={() => selectedPurchase ? onEditPurchase(selectedPurchase) : undefined}
+              >
+                Edit
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!selectedPurchase}
+                onClick={removeSelectedPurchase}
+              >
+                Delete
+              </Button>
+            </>
+          }
+        />
 
         {purchases.length === 0 ? (
           <p className="finePrint">No purchases recorded yet.</p>
@@ -88,18 +94,18 @@ export function PurchaseLedger({
                   <TableHead>Status</TableHead>
                   <TableHead>Items</TableHead>
                   <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="w-10" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {purchases.map((purchase) => (
                   <TableRow key={purchase.id} data-state={selectedId === purchase.id ? 'selected' : undefined}>
                     <TableCell>
-                      <input
-                        type="radio"
-                        name="selectedPurchase"
+                      <ManagementRowSelector
                         checked={selectedId === purchase.id}
-                        aria-label={`Select purchase from ${purchase.vendor_name}`}
-                        onChange={() => setSelectedId(purchase.id)}
+                        value={purchase.id}
+                        ariaLabel={`Select purchase from ${purchase.vendor_name}`}
+                        onSelect={() => setSelectedId(purchase.id)}
                       />
                     </TableCell>
                     <TableCell>
@@ -118,6 +124,15 @@ export function PurchaseLedger({
                     </TableCell>
                     <TableCell>{purchase.lines.length}</TableCell>
                     <TableCell className="text-right font-semibold">{toPrice(purchase.total_cents)}</TableCell>
+                    <TableCell className="text-right">
+                      <ManagementRowEditButton
+                        label={`Edit purchase from ${purchase.vendor_name}`}
+                        onClick={() => {
+                          setSelectedId(purchase.id)
+                          onEditPurchase(purchase)
+                        }}
+                      />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -11,14 +11,16 @@ const SheetClose = DialogPrimitive.Close
 const SheetPortal = DialogPrimitive.Portal
 
 const sheetVariants = cva(
-  'fixed z-[71] gap-4 bg-card p-6 text-card-foreground shadow-2xl outline-none transition ease-in-out',
+  'fixed z-[71] gap-4 bg-card p-6 text-card-foreground shadow-2xl outline-none',
   {
     variants: {
       side: {
-        top: 'inset-x-0 top-0 border-b border-border',
-        bottom: 'inset-x-0 bottom-0 rounded-t-[22px] border-t border-border',
-        left: 'inset-y-0 left-0 h-full w-3/4 border-r border-border sm:max-w-sm',
-        right: 'inset-y-0 right-0 h-full w-3/4 border-l border-border sm:max-w-sm'
+        top: 'inset-x-0 top-0 border-b border-border data-[state=closed]:animate-[sheetSlideOutToTop_160ms_ease-in] data-[state=open]:animate-[sheetSlideInFromTop_220ms_cubic-bezier(0.16,1,0.3,1)]',
+        bottom:
+          'inset-x-0 bottom-0 rounded-t-[22px] border-t border-border data-[state=closed]:animate-[sheetSlideOutToBottom_160ms_ease-in] data-[state=open]:animate-[sheetSlideInFromBottom_220ms_cubic-bezier(0.16,1,0.3,1)]',
+        left: 'inset-y-0 left-0 h-full w-3/4 border-r border-border data-[state=closed]:animate-[sheetSlideOutToLeft_160ms_ease-in] data-[state=open]:animate-[sheetSlideInFromLeft_220ms_cubic-bezier(0.16,1,0.3,1)] sm:max-w-sm',
+        right:
+          'inset-y-0 right-0 h-full w-3/4 border-l border-border data-[state=closed]:animate-[sheetSlideOutToRight_160ms_ease-in] data-[state=open]:animate-[sheetSlideInFromRight_220ms_cubic-bezier(0.16,1,0.3,1)] sm:max-w-sm'
       }
     },
     defaultVariants: {
@@ -31,7 +33,10 @@ function SheetOverlay({ className, ...props }: React.ComponentProps<typeof Dialo
   return (
     <DialogPrimitive.Overlay
       data-slot="sheet-overlay"
-      className={cn('fixed inset-0 z-[70] bg-black/45 backdrop-blur-sm', className)}
+      className={cn(
+        'fixed inset-0 z-[70] bg-black/45 backdrop-blur-sm data-[state=closed]:animate-[sheetOverlayHide_160ms_ease-in] data-[state=open]:animate-[sheetOverlayShow_180ms_ease-out]',
+        className
+      )}
       {...props}
     />
   )

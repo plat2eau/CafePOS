@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect } from 'react'
+import { toast } from 'sonner'
 import { FlashMessage } from '@/components/ui/flash-message'
 import { PurchaseAdminPanels } from '@/features/purchases/PurchaseAdminPanels'
 import { PurchaseFormDialog } from '@/features/purchases/PurchaseFormDialog'
@@ -13,6 +15,12 @@ import { VendorDialog } from '@/features/purchases/VendorDialog'
 export default function AdminPurchasesClient({ initialData }: AdminPurchasesClientProps) {
   const purchases = usePurchasesWorkflow(initialData)
 
+  useEffect(() => {
+    if (purchases.flash?.tone === 'success') {
+      toast.success(purchases.flash.message)
+    }
+  }, [purchases.flash])
+
   return (
     <div className="stack">
       <div className="adminConsoleHeader">
@@ -22,7 +30,7 @@ export default function AdminPurchasesClient({ initialData }: AdminPurchasesClie
         </div>
       </div>
 
-      {purchases.flash ? (
+      {purchases.flash?.tone === 'error' ? (
         <FlashMessage tone={purchases.flash.tone}>
           {purchases.flash.message}
         </FlashMessage>

@@ -1,7 +1,47 @@
 import {
+  type AdminMenuCategory,
+  type AdminMenuItem,
   menuCategoryRequestSchema,
   menuItemRequestSchema
 } from '@cafepos/backend-contract'
+
+export type MenuItemGroup = {
+  key: string
+  title: string
+  items: AdminMenuItem[]
+}
+
+export function groupMenuItemsByCategory(
+  categories: AdminMenuCategory[],
+  items: AdminMenuItem[]
+): MenuItemGroup[] {
+  const groupsByCategory = new Map(
+    categories.map((category) => [
+      category.id,
+      {
+        key: category.id,
+        title: category.name,
+        items: [] as AdminMenuItem[]
+      }
+    ])
+  )
+
+  for (const item of items) {
+    const group = groupsByCategory.get(item.categoryId)
+
+    if (group) {
+      group.items.push(item)
+    } else {
+      groupsByCategory.set(item.categoryId, {
+        key: item.categoryId,
+        title: item.categoryName,
+        items: [item]
+      })
+    }
+  }
+
+  return Array.from(groupsByCategory.values()).filter((group) => group.items.length > 0)
+}
 
 export function parseMenuCategoryForm(formData: FormData) {
   const sortOrder = Number(formData.get('sortOrder') ?? 0)

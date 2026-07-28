@@ -1,4 +1,5 @@
 import {
+  menuCategoryOrderRequestSchema,
   menuCategoryRequestSchema,
   menuCategoryStatusRequestSchema
 } from '@cafepos/backend-contract'
@@ -17,6 +18,7 @@ import {
   getMenuItems,
   getTables,
   updateMenuCategory,
+  updateMenuCategoryOrder,
   updateMenuCategoryStatus
 } from './repository.js'
 
@@ -105,6 +107,24 @@ export async function registerMenuRoutes(
 
     return createMenuCategory(options.database.pool, request.cafe!, parsed.data)
   })
+
+  app.patch(
+    '/admin/menu/categories/order',
+    { preHandler: requireOwnerOrAdmin },
+    async (request, reply) => {
+      const parsed = menuCategoryOrderRequestSchema.safeParse(request.body)
+
+      if (!parsed.success) return sendBadRequest(reply, 'Invalid menu category order payload.')
+
+      const result = await updateMenuCategoryOrder(
+        options.database.pool,
+        request.cafe!,
+        parsed.data
+      )
+
+      return result ?? sendNotFound(reply, 'Menu category was not found.')
+    }
+  )
 
   app.patch(
     '/admin/menu/categories/:categoryId',

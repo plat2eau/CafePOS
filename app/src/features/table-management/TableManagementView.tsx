@@ -6,7 +6,12 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ManagementDestructiveDialog, ManagementEmptyState, ManagementTable } from '@/features/management-ui'
+import {
+  ManagementDestructiveDialog,
+  ManagementEmptyState,
+  ManagementTable,
+  useSuccessToast
+} from '@/features/management-ui'
 import { initialTableFormState, type TableFormState } from '@/features/table-management/types'
 
 type TableAction = (
@@ -22,9 +27,9 @@ type TableManagementViewProps = {
 }
 
 function StateMessage({ state }: { state: TableFormState }) {
-  return state.message ? (
-    <Alert variant={state.ok ? 'success' : 'destructive'}>{state.message}</Alert>
-  ) : null
+  useSuccessToast(state)
+
+  return !state.ok && state.message ? <Alert variant="destructive">{state.message}</Alert> : null
 }
 
 function CreateTableForm({ action }: { action: TableAction }) {
@@ -71,9 +76,7 @@ function TableRowForm({
         </Button>
       </form>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <StateMessage state={state.message ? state : statusState} />
-        </div>
+        <div className="min-w-0 flex-1" />
         <form action={statusFormAction} ref={statusFormRef}>
           <input type="hidden" name="tableId" value={table.id} />
           <input type="hidden" name="isActive" value={String(!table.isActive)} />
@@ -95,6 +98,8 @@ function TableRowForm({
           )}
         </form>
       </div>
+      <StateMessage state={state} />
+      <StateMessage state={statusState} />
     </div>
   )
 }

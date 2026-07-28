@@ -48,6 +48,7 @@ import {
   type AdminTablesResponse,
   type AdminStaffMembersResponse,
   type MenuCategoryMutationResponse,
+  type MenuCategoryOrderRequest,
   type MenuCategoryRequest,
   type MenuCategoryStatusRequest,
   type MenuItemAvailabilityRequest,
@@ -528,6 +529,20 @@ export class BackendHttpClient {
         sortOrder: input.sortOrder
       },
       schema: menuCategoryMutationResponseSchema
+    })
+  }
+
+  async updateMenuCategoryOrder(
+    accessToken: string,
+    input: MenuCategoryOrderRequest,
+    options: CafeHeaderOptions = {}
+  ): Promise<MutationOkResponse> {
+    return this.request('/admin/menu/categories/order', {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: input,
+      schema: mutationOkResponseSchema
     })
   }
 

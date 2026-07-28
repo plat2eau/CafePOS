@@ -23,6 +23,7 @@ import type {
   AdminMenuCategory as ManagedMenuCategory,
   AdminMenuItem as ManagedMenuItem,
   AdminStaffMember,
+  MenuCategoryOrderRequest,
   MenuCategoryRequest,
   MenuCategoryStatusRequest,
   MenuItemAvailabilityRequest,
@@ -92,6 +93,7 @@ export type MenuBackend = {
   getManagedCategories(): Promise<ManagedMenuCategory[]>
   createCategory(input: MenuCategoryRequest): Promise<MenuCategoryMutationResult>
   updateCategory(input: UpdateMenuCategoryInput): Promise<MenuCategoryMutationResult>
+  updateCategoryOrder(input: MenuCategoryOrderRequest): Promise<MenuCategoryOrderMutationResult>
   updateCategoryStatus(input: UpdateMenuCategoryStatusInput): Promise<MenuCategoryMutationResult>
   getManagedItems(): Promise<ManagedMenuItem[]>
   createItem(input: MenuItemRequest): Promise<MenuItemMutationResult>
@@ -111,6 +113,12 @@ export type MenuCategoryMutationResult =
   | {
       ok: true
       category: ManagedMenuCategory
+    }
+  | BackendMutationError
+
+export type MenuCategoryOrderMutationResult =
+  | {
+      ok: true
     }
   | BackendMutationError
 

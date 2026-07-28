@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { signOutAdmin } from '@/lib/admin-session-client'
+import { selectedAdminCafeStorageKey } from '@/lib/admin-cafe-selection'
 import {
   colorSchemeStorageKey,
   defaultColorScheme,
@@ -60,6 +61,10 @@ export default function AdminProfileMenu({
     setSelectedScheme(nextScheme)
   }
 
+  function clearSelectedCafe() {
+    window.localStorage.removeItem(selectedAdminCafeStorageKey)
+  }
+
   if (!auth) {
     return null
   }
@@ -89,7 +94,9 @@ export default function AdminProfileMenu({
         ) : null}
         {canSwitchCafe ? (
           <DropdownMenuItem asChild className="adminProfileMenuItem">
-            <Link href="/admin/cafe">Switch cafe</Link>
+            <Link href="/admin/cafe" onClick={clearSelectedCafe}>
+              Switch cafe
+            </Link>
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem

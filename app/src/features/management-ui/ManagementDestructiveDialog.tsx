@@ -41,7 +41,10 @@ export function ManagementDestructiveDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            className={cn(buttonVariants({ variant: 'destructive' }))}
+            className={cn(
+              buttonVariants({ variant: 'outline' }),
+              'border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/25'
+            )}
             onClick={onConfirm}
           >
             {actionLabel}

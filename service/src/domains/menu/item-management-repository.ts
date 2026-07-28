@@ -104,7 +104,7 @@ export async function getAdminMenuItems(pool: pg.Pool, scope: TenantReadScope) {
     `
       ${menuItemSelect()}
       where items.cafe_id = $1
-      order by items.is_available desc, categories.sort_order asc, items.sort_order asc, items.name asc
+      order by categories.sort_order asc, items.sort_order asc, items.name asc
     `,
     [scope.cafeId]
   )

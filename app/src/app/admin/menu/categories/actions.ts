@@ -91,3 +91,21 @@ export async function updateMenuCategoryStatusAction(
 
   return { ok: true, message: isActive ? 'Category reactivated.' : 'Category deactivated.' }
 }
+
+export async function updateMenuCategoryOrderAction(
+  categoryIds: string[]
+): Promise<MenuCategoryFormState> {
+  const auth = await requireAdminAuth()
+  const denied = ensureManager(auth.activeCafe?.role)
+
+  if (denied) return denied
+
+  const result = await backend.menu.updateCategoryOrder({ categoryIds })
+
+  if (!result.ok) return { ok: false, message: result.message }
+
+  revalidatePath('/admin/menu/categories')
+  revalidatePath('/admin/menu/items')
+
+  return { ok: true, message: 'Category order updated.' }
+}

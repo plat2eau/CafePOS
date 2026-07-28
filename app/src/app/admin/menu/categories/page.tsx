@@ -6,6 +6,7 @@ import { backend } from '@/lib/backend'
 import {
   createMenuCategoryAction,
   updateMenuCategoryAction,
+  updateMenuCategoryOrderAction,
   updateMenuCategoryStatusAction
 } from './actions'
 
@@ -41,6 +42,7 @@ export default async function AdminMenuCategoriesPage() {
           categories={categories}
           createAction={createMenuCategoryAction}
           updateAction={updateMenuCategoryAction}
+          updateOrderAction={updateMenuCategoryOrderAction}
           updateStatusAction={updateMenuCategoryStatusAction}
         />
       </section>

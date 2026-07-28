@@ -1,11 +1,5 @@
-import PageLoadingState from '@/components/PageLoadingState'
+import { ConsolePageLoading } from '@/components/PageLoadingState'
 
 export default function Loading() {
-  return (
-    <PageLoadingState
-      title="Loading active sessions"
-      description="Fetching occupied tables and the live order feed."
-      cardCount={4}
-    />
-  )
+  return <ConsolePageLoading cardCount={4} rowCount={5} />
 }

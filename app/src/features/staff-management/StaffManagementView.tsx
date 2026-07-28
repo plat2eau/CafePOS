@@ -13,7 +13,16 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { ManagementDestructiveDialog, ManagementEmptyState, ManagementTable } from '@/features/management-ui'
+import {
+  ManagementActionBar,
+  ManagementDestructiveDialog,
+  ManagementDrawer,
+  ManagementDrawerFooter,
+  ManagementEmptyState,
+  ManagementFormField,
+  ManagementTable,
+  useSuccessToast
+} from '@/features/management-ui'
 import { initialStaffFormState, type StaffFormState } from './types'
 
 type StaffAction = (
@@ -30,34 +39,49 @@ type StaffManagementViewProps = {
 }
 
 function StateMessage({ state }: { state: StaffFormState }) {
-  return state.message ? (
-    <Alert variant={state.ok ? 'success' : 'destructive'}>{state.message}</Alert>
-  ) : null
+  useSuccessToast(state)
+
+  return !state.ok && state.message ? <Alert variant="destructive">{state.message}</Alert> : null
 }
 
-function InviteStaffForm({ action }: { action: StaffAction }) {
+function InviteStaffForm({ action, onCancel }: { action: StaffAction; onCancel: () => void }) {
   const [state, formAction, isPending] = useActionState(action, initialStaffFormState)
   const [role, setRole] = useState<'admin' | 'staff'>('staff')
 
   return (
-    <form action={formAction} className="grid gap-3 rounded-lg border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_160px_auto]">
-      <Input name="email" type="email" placeholder="staff@example.com" aria-label="Staff email" required />
+    <form action={formAction} className="flex min-h-full flex-col gap-4">
+      <ManagementFormField
+        htmlFor="staff-email"
+        label="Staff email"
+        description="Use the email tied to their admin account."
+      >
+        <Input id="staff-email" name="email" type="email" placeholder="staff@example.com" required />
+      </ManagementFormField>
       <input type="hidden" name="role" value={role} />
-      <Select value={role} onValueChange={(value) => setRole(value as 'admin' | 'staff')}>
-        <SelectTrigger aria-label="Staff role">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="staff">Staff</SelectItem>
-          <SelectItem value="admin">Admin</SelectItem>
-        </SelectContent>
-      </Select>
-      <Button type="submit" disabled={isPending} data-loading={isPending ? 'true' : undefined}>
-        {isPending ? 'Granting...' : 'Grant access'}
-      </Button>
-      <div className="sm:col-span-3">
-        <StateMessage state={state} />
-      </div>
+      <ManagementFormField
+        htmlFor="staff-role"
+        label="Role"
+        description="Choose what this person can manage."
+      >
+        <Select value={role} onValueChange={(value) => setRole(value as 'admin' | 'staff')}>
+          <SelectTrigger id="staff-role">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="staff">Staff</SelectItem>
+            <SelectItem value="admin">Admin</SelectItem>
+          </SelectContent>
+        </Select>
+      </ManagementFormField>
+      <StateMessage state={state} />
+      <ManagementDrawerFooter>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isPending} data-loading={isPending ? 'true' : undefined}>
+          {isPending ? 'Granting...' : 'Grant access'}
+        </Button>
+      </ManagementDrawerFooter>
     </form>
   )
 }
@@ -150,10 +174,28 @@ export function StaffManagementView({
   updateRoleAction,
   updateStatusAction
 }: StaffManagementViewProps) {
+  const [isInviteOpen, setIsInviteOpen] = useState(false)
+
   return (
     <div className="flex flex-col gap-4">
       {canManage ? (
-        <InviteStaffForm action={inviteAction} />
+        <>
+          <ManagementActionBar
+            actions={
+              <Button type="button" onClick={() => setIsInviteOpen(true)}>
+                Grant access
+              </Button>
+            }
+          />
+          <ManagementDrawer
+            open={isInviteOpen}
+            onOpenChange={setIsInviteOpen}
+            title="Grant staff access"
+            description="Invite an existing admin user to this cafe and choose their role."
+          >
+            <InviteStaffForm action={inviteAction} onCancel={() => setIsInviteOpen(false)} />
+          </ManagementDrawer>
+        </>
       ) : (
         <Alert>Admins can view staff access. Only owners can grant access or change roles.</Alert>
       )}

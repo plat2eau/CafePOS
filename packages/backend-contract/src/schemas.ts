@@ -128,6 +128,10 @@ export const menuCategoryStatusRequestSchema = z.object({
   isActive: z.boolean()
 })
 
+export const menuCategoryOrderRequestSchema = z.object({
+  categoryIds: z.array(z.string().trim().min(1).max(120)).min(1).max(500)
+})
+
 export const adminMenuItemSchema = z.object({
   id: z.string().min(1),
   categoryId: z.string().min(1),
@@ -649,6 +653,7 @@ export type MutationOkResponse = z.infer<typeof mutationOkResponseSchema>
 export type MenuCategoryMutationResponse = z.infer<typeof menuCategoryMutationResponseSchema>
 export type MenuCategoryRequest = z.infer<typeof menuCategoryRequestSchema>
 export type MenuCategoryStatusRequest = z.infer<typeof menuCategoryStatusRequestSchema>
+export type MenuCategoryOrderRequest = z.infer<typeof menuCategoryOrderRequestSchema>
 export type MenuItemAvailabilityRequest = z.infer<typeof menuItemAvailabilityRequestSchema>
 export type MenuItemMutationResponse = z.infer<typeof menuItemMutationResponseSchema>
 export type MenuItemRequest = z.infer<typeof menuItemRequestSchema>

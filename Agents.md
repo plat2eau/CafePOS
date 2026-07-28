@@ -160,6 +160,9 @@ Styling and UI consistency
     Use the existing shadcn-style primitive when it exists.
     If it does not exist, create the smallest reasonable component by composing existing
     shadcn-style primitives before adding custom markup or CSS.
+    When using any premade component, icon, or pattern from shadcn/ui or elsewhere,
+    review and adjust its styling as needed so it conforms to the CafePOS theme,
+    including color tokens, borders, hover states, focus rings, spacing, and density.
 
 26. When working near code for a component that could migrate to an existing shadcn/ui
     primitive with minimal changes, ask the user whether they want that migration included.
