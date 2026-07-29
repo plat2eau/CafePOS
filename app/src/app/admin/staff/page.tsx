@@ -4,7 +4,7 @@ import { StaffManagementView } from '@/features/staff-management/StaffManagement
 import { requireAdminAuth } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import {
-  inviteStaffAction,
+  createStaffAction,
   updateStaffRoleAction,
   updateStaffStatusAction
 } from './actions'
@@ -36,13 +36,13 @@ export default async function AdminStaffPage() {
         <ManagementPageHeader
           eyebrow="Staff"
           title="Staff access"
-          description="Grant existing admin users access, change roles, and deactivate cafe memberships."
+          description="Create staff users, change roles, and deactivate cafe memberships."
           statusLabel={`${staff.length} members`}
         />
         <StaffManagementView
           canManage={role === 'owner'}
           staff={staff}
-          inviteAction={inviteStaffAction}
+          createAction={createStaffAction}
           updateRoleAction={updateStaffRoleAction}
           updateStatusAction={updateStaffStatusAction}
         />

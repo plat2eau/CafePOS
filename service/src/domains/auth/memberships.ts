@@ -10,6 +10,9 @@ type CafeMembershipRow = {
   cafe_id: string
   cafe_slug: string
   cafe_name: string
+  plan_code: string | null
+  plan_is_active: boolean | null
+  plan_name: string | null
   cafe_status: CafeMembershipSummary['cafe']['status']
   role: CafeMembershipSummary['role']
   status: CafeMembershipSummary['status']
@@ -27,7 +30,10 @@ function toMembershipSummary(row: CafeMembershipRow): CafeMembershipSummary {
       id: row.cafe_id,
       slug: row.cafe_slug,
       name: row.cafe_name,
-      status: row.cafe_status
+      status: row.cafe_status,
+      planCode: row.plan_code,
+      planIsActive: row.plan_is_active,
+      planName: row.plan_name
     },
     role: row.role,
     status: row.status
@@ -57,10 +63,16 @@ export async function loadActiveCafeMemberships(
         cafes.slug as cafe_slug,
         cafes.name as cafe_name,
         cafes.status as cafe_status,
+        subscriptions.plan_code,
+        plans.is_active as plan_is_active,
+        plans.name as plan_name,
         memberships.role,
         memberships.status
       from public.cafe_memberships as memberships
       join public.cafes as cafes on cafes.id = memberships.cafe_id
+      left join public.cafe_subscriptions as subscriptions
+        on subscriptions.cafe_id = cafes.id
+      left join public.plans on plans.code = subscriptions.plan_code
       where memberships.user_id = $1
         and memberships.status = 'active'
       order by cafes.name asc, cafes.slug asc

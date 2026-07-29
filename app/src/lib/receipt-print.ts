@@ -1,10 +1,17 @@
 import type { AdminOrder, AdminSession } from '@/lib/admin-data'
+import {
+  cafeReceiptHeader,
+  getReceiptDisplaySettings,
+  getReceiptTaxRegistrationLine,
+  type ReceiptSettings
+} from '@/lib/receipt-settings'
 
-export const cafeReceiptHeader = {
-  name: "Cheekoo's Cafe",
-  address: 'Tanda, Kangra, HP',
-  phone: '8629822304'
-} as const
+export {
+  cafeReceiptHeader,
+  getReceiptDisplaySettings,
+  getReceiptTaxRegistrationLine,
+  type ReceiptSettings
+} from '@/lib/receipt-settings'
 
 export type ReceiptPayloadItem = {
   name: string
@@ -27,7 +34,10 @@ export type ReceiptPayload = {
   subtotalCents: number
   discountPercentage: number | null
   discountAmountCents: number | null
+  taxPercentage: number | null
+  taxAmountCents: number | null
   grandTotalCents: number
+  receiptSettings?: ReceiptSettings | null
 }
 
 type BuildReceiptPayloadOptions = {
@@ -35,6 +45,7 @@ type BuildReceiptPayloadOptions = {
   recentOrders: AdminOrder[]
   discountPercentage?: number | null
   discountAmountCents?: number | null
+  receiptSettings?: ReceiptSettings | null
 }
 
 type BuildReceiptPayloadForOrdersOptions = {
@@ -42,6 +53,7 @@ type BuildReceiptPayloadForOrdersOptions = {
   orders: AdminOrder[]
   discountPercentage?: number | null
   discountAmountCents?: number | null
+  receiptSettings?: ReceiptSettings | null
 }
 
 export function toReceiptPrice(priceCents: number) {
@@ -86,11 +98,12 @@ type BuildReceiptQrValueOptions = {
 }
 
 export function buildReceiptQrValue(payload: ReceiptPayload, options: BuildReceiptQrValueOptions = {}) {
+  const settings = getReceiptDisplaySettings(payload)
   const params = new URLSearchParams({
-    pa: 'SBIBHIM.INSTANT73394218716016620@sbipay',
-    pn: cafeReceiptHeader.name,
+    pa: settings.upiId ?? 'SBIBHIM.INSTANT73394218716016620@sbipay',
+    pn: settings.name,
     cu: 'INR',
-    tn: "Cheekoo's Bill"
+    tn: `${settings.name} Bill`
   })
 
   if (options.includeAmount !== false) {
@@ -104,7 +117,8 @@ export function buildReceiptPayload({
   activeSession,
   recentOrders,
   discountPercentage,
-  discountAmountCents
+  discountAmountCents,
+  receiptSettings
 }: BuildReceiptPayloadOptions): ReceiptPayload | null {
   if (!activeSession) {
     return null
@@ -114,7 +128,8 @@ export function buildReceiptPayload({
     guestName: activeSession.guest_name,
     orders: recentOrders,
     discountPercentage,
-    discountAmountCents
+    discountAmountCents,
+    receiptSettings
   })
 }
 
@@ -122,7 +137,8 @@ export function buildReceiptPayloadForOrders({
   guestName,
   orders,
   discountPercentage,
-  discountAmountCents
+  discountAmountCents,
+  receiptSettings
 }: BuildReceiptPayloadForOrdersOptions): ReceiptPayload {
   const normalizedGuestName = guestName.trim() || 'Guest'
 
@@ -142,6 +158,11 @@ export function buildReceiptPayloadForOrders({
   const resolvedDiscountAmountCents = normalizedDiscountPercentage
     ? Math.round((subtotalCents * normalizedDiscountPercentage) / 100)
     : normalizedDiscountAmountCents
+  const taxableAmountCents = subtotalCents - (resolvedDiscountAmountCents ?? 0)
+  const normalizedTaxPercentage = getReceiptDisplaySettings({ receiptSettings }).taxPercentage
+  const taxAmountCents = normalizedTaxPercentage
+    ? Math.round((taxableAmountCents * normalizedTaxPercentage) / 100)
+    : null
 
   return {
     generatedAt: new Date().toISOString(),
@@ -163,7 +184,10 @@ export function buildReceiptPayloadForOrders({
     subtotalCents,
     discountPercentage: normalizedDiscountPercentage,
     discountAmountCents: resolvedDiscountAmountCents,
-    grandTotalCents: subtotalCents - (resolvedDiscountAmountCents ?? 0)
+    taxPercentage: normalizedTaxPercentage,
+    taxAmountCents,
+    grandTotalCents: taxableAmountCents + (taxAmountCents ?? 0),
+    receiptSettings: receiptSettings ?? null
   }
 }
 
@@ -178,6 +202,8 @@ export function getReceiptDiscountLabel(payload: Pick<ReceiptPayload, 'discountP
 export function buildBluetoothPrintJson(payload: ReceiptPayload) {
   const separator = '--------------------------------'
   const qrValue = buildReceiptQrValue(payload)
+  const settings = getReceiptDisplaySettings(payload)
+  const taxRegistrationLine = getReceiptTaxRegistrationLine(payload)
   const itemNameColumnWidth = 16
   const quantityColumnWidth = 4
   const amountColumnWidth = 9
@@ -193,25 +219,47 @@ export function buildBluetoothPrintJson(payload: ReceiptPayload) {
   const lines: Array<Record<string, number | string>> = [
     {
       type: 0,
-      content: cafeReceiptHeader.name,
+      content: settings.name,
       bold: 1,
       align: 1,
       format: 2
     },
     {
       type: 0,
-      content: cafeReceiptHeader.address,
+      content: settings.address,
       bold: 0,
       align: 1,
       format: 0
     },
     {
       type: 0,
-      content: cafeReceiptHeader.phone,
+      content: settings.phone,
       bold: 0,
       align: 1,
       format: 0
     },
+    ...(settings.receiptHeader
+      ? [
+          {
+            type: 0,
+            content: settings.receiptHeader,
+            bold: 0,
+            align: 1,
+            format: 0
+          } satisfies Record<string, number | string>
+        ]
+      : []),
+    ...(taxRegistrationLine
+      ? [
+          {
+            type: 0,
+            content: taxRegistrationLine,
+            bold: 0,
+            align: 1,
+            format: 0
+          } satisfies Record<string, number | string>
+        ]
+      : []),
     {
       type: 0,
       content: separator,
@@ -329,6 +377,17 @@ export function buildBluetoothPrintJson(payload: ReceiptPayload) {
           } satisfies Record<string, number | string>
         ]
       : []),
+    ...(payload.taxPercentage && payload.taxAmountCents
+      ? [
+          {
+            type: 0,
+            content: `${settings.taxRegistrationLabel ?? 'Tax'} (${payload.taxPercentage}%)  ${toReceiptPrice(payload.taxAmountCents)}`,
+            bold: 0,
+            align: 2,
+            format: 0
+          } satisfies Record<string, number | string>
+        ]
+      : []),
     {
       type: 0,
       content: `Grand total  ${toReceiptPrice(payload.grandTotalCents)}`,
@@ -356,6 +415,17 @@ export function buildBluetoothPrintJson(payload: ReceiptPayload) {
       size: 200,
       align: 1
     },
+    ...(settings.receiptFooter
+      ? [
+          {
+            type: 0,
+            content: settings.receiptFooter,
+            bold: 0,
+            align: 1,
+            format: 0
+          } satisfies Record<string, number | string>
+        ]
+      : []),
     {
       type: 0,
       content: ' ',
@@ -388,7 +458,16 @@ export function isReceiptPayload(value: unknown): value is ReceiptPayload {
     typeof candidate.generatedAt === 'string' &&
     typeof candidate.guestName === 'string' &&
     typeof candidate.subtotalCents === 'number' &&
+    (candidate.taxPercentage === undefined ||
+      candidate.taxPercentage === null ||
+      typeof candidate.taxPercentage === 'number') &&
+    (candidate.taxAmountCents === undefined ||
+      candidate.taxAmountCents === null ||
+      typeof candidate.taxAmountCents === 'number') &&
     typeof candidate.grandTotalCents === 'number' &&
+    (candidate.receiptSettings === undefined ||
+      candidate.receiptSettings === null ||
+      typeof candidate.receiptSettings === 'object') &&
     Array.isArray(candidate.orders)
   )
 }

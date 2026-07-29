@@ -3,8 +3,9 @@ import { requireActiveAdminCafe } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 
 export default async function AdminOrdersPage() {
-  const [, menuCategories, menuItems, tables] = await Promise.all([
+  const [, settings, menuCategories, menuItems, tables] = await Promise.all([
     requireActiveAdminCafe(),
+    backend.cafeSettings.getSettings(),
     backend.menu.getCategories(),
     backend.menu.getItems(),
     backend.menu.getTables()
@@ -16,8 +17,10 @@ export default async function AdminOrdersPage() {
       <section className="hero heroShell adminSessionsShell">
         <AdminConsole
           mode="orders"
+          businessTimezone={settings.timezone}
           menuCategories={menuCategories}
           menuItems={menuItems}
+          receiptSettings={settings}
           tables={tables}
         />
       </section>

@@ -19,7 +19,8 @@ export function getTestConfig(): ServiceConfig {
     DATABASE_URL: testDatabaseUrl,
     FRONTEND_ORIGIN: 'http://127.0.0.1:3100',
     PORT: 4100,
-    SERVICE_HOST: '127.0.0.1'
+    SERVICE_HOST: '127.0.0.1',
+    SUPPORT_CONSOLE_KEY: 'integration-support-key'
   }
 }
 

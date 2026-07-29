@@ -4,12 +4,15 @@ import type {
   AdminOrder,
   AdminTableOption
 } from '@/lib/admin-data'
+import type { ReceiptSettings } from '@/lib/receipt-print'
 
 export type AdminConsoleProps = {
   activeCafeSlug?: string
+  businessTimezone?: string
   menuCategories: AdminMenuCategory[]
   menuItems: AdminMenuItem[]
   mode?: 'orders' | 'tables'
+  receiptSettings?: ReceiptSettings | null
   tables: AdminTableOption[]
 }
 

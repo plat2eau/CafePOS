@@ -1,35 +1,11 @@
 'use client'
 
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react'
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  type DragEndEvent,
-  useSensor,
-  useSensors
-} from '@dnd-kit/core'
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy
-} from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
+import { arrayMove } from '@dnd-kit/sortable'
 import type { AdminMenuCategory } from '@cafepos/backend-contract'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table'
 import {
   ManagementActionBar,
   ManagementAvailabilitySwitch,
@@ -39,6 +15,7 @@ import {
   ManagementFormField,
   ManagementRowEditButton,
   ManagementRowSelector,
+  ManagementTable,
   useSuccessToast
 } from '@/features/management-ui'
 import {
@@ -114,82 +91,6 @@ function CategoryEditorForm({
   )
 }
 
-function SortableCategoryRow({
-  category,
-  isSelected,
-  isReordering,
-  onEdit,
-  onSelect,
-  updateStatusAction
-}: {
-  category: AdminMenuCategory
-  isSelected: boolean
-  isReordering: boolean
-  onEdit: () => void
-  onSelect: () => void
-  updateStatusAction: CategoryAction
-}) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging
-  } = useSortable({ id: category.id, disabled: isReordering })
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition
-  }
-
-  return (
-    <TableRow
-      ref={setNodeRef}
-      style={style}
-      data-state={isSelected ? 'selected' : undefined}
-      className={isDragging ? 'relative z-10 bg-card shadow-lg' : undefined}
-    >
-      <TableCell className="w-10">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-9 cursor-grab rounded-none border-0 bg-transparent p-0 text-primary shadow-none outline-none ring-0 transition-colors hover:bg-transparent hover:text-[rgb(var(--accent-rgb))] focus-visible:ring-0 focus-visible:ring-offset-0 active:cursor-grabbing"
-          aria-label={`Reorder ${category.name}`}
-          disabled={isReordering}
-          {...attributes}
-          {...listeners}
-        >
-          <CategorySortHandleIcon />
-        </Button>
-      </TableCell>
-      <TableCell className="w-10">
-        <ManagementRowSelector
-          checked={isSelected}
-          value={category.id}
-          ariaLabel={`Select ${category.name}`}
-          onSelect={onSelect}
-        />
-      </TableCell>
-      <TableCell>
-        <div className="flex min-w-[180px] flex-col gap-1">
-          <strong>{category.name}</strong>
-          <span className="text-sm text-muted-foreground">{category.id}</span>
-        </div>
-      </TableCell>
-      <TableCell>
-        <CategoryAvailabilityToggle
-          category={category}
-          updateStatusAction={updateStatusAction}
-        />
-      </TableCell>
-      <TableCell className="w-10 text-right">
-        <ManagementRowEditButton label={`Edit ${category.name}`} onClick={onEdit} />
-      </TableCell>
-    </TableRow>
-  )
-}
-
 function CategoryAvailabilityToggle({
   category,
   updateStatusAction
@@ -228,106 +129,6 @@ function CategoryAvailabilityToggle({
       {!state.ok && state.message ? (
         <p className="m-0 text-sm text-destructive">{state.message}</p>
       ) : null}
-    </div>
-  )
-}
-
-function CategorySortHandleIcon() {
-  return (
-    <span className="relative block size-5" aria-hidden="true">
-      <span className="absolute left-1/2 top-0 h-1.5 w-px -translate-x-1/2 bg-current" />
-      <span className="absolute left-[7px] top-0 size-1.5 rotate-45 border-l border-t border-current" />
-      <span className="absolute left-[1px] top-[7px] h-px w-5 bg-current" />
-      <span className="absolute left-[1px] top-[11px] h-px w-5 bg-current" />
-      <span className="absolute bottom-0 left-1/2 h-1.5 w-px -translate-x-1/2 bg-current" />
-      <span className="absolute bottom-0 left-[7px] size-1.5 rotate-45 border-b border-r border-current" />
-    </span>
-  )
-}
-
-function SortableCategoryTable({
-  categories,
-  isReordering,
-  selectedId,
-  onEdit,
-  onReorder,
-  onSelect,
-  updateStatusAction
-}: {
-  categories: AdminMenuCategory[]
-  isReordering: boolean
-  selectedId: string | null
-  onEdit: (categoryId: string) => void
-  onReorder: (categories: AdminMenuCategory[]) => void
-  onSelect: (categoryId: string) => void
-  updateStatusAction: CategoryAction
-}) {
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates
-    })
-  )
-
-  function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event
-
-    if (!over || active.id === over.id) {
-      return
-    }
-
-    const oldIndex = categories.findIndex((category) => category.id === active.id)
-    const newIndex = categories.findIndex((category) => category.id === over.id)
-
-    if (oldIndex === -1 || newIndex === -1) {
-      return
-    }
-
-    onReorder(arrayMove(categories, oldIndex, newIndex))
-  }
-
-  if (categories.length === 0) {
-    return (
-      <ManagementEmptyState
-        title="No menu categories"
-        description="Create the first category to start organizing menu items."
-      />
-    )
-  }
-
-  return (
-    <div className="rounded-lg border border-border bg-card">
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-10" />
-              <TableHead className="w-10" />
-              <TableHead>Category</TableHead>
-              <TableHead>Availability</TableHead>
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <SortableContext
-              items={categories.map((category) => category.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              {categories.map((category) => (
-                <SortableCategoryRow
-                  key={category.id}
-                  category={category}
-                  isSelected={selectedId === category.id}
-                  isReordering={isReordering}
-                  onEdit={() => onEdit(category.id)}
-                  onSelect={() => onSelect(category.id)}
-                  updateStatusAction={updateStatusAction}
-                />
-              ))}
-            </SortableContext>
-          </TableBody>
-        </Table>
-      </DndContext>
     </div>
   )
 }
@@ -412,17 +213,70 @@ export function MenuCategoryManagementView({
         ) : null}
       </ManagementDrawer>
       <StateMessage state={orderState} />
-      <SortableCategoryTable
-        categories={orderedCategories}
-        isReordering={isReordering}
-        selectedId={selectedId}
-        onEdit={(categoryId) => {
-          setSelectedId(categoryId)
-          setFormMode('edit')
+      <ManagementTable
+        rows={orderedCategories}
+        getRowKey={(category) => category.id}
+        selectedRowKey={selectedId}
+        emptyState={
+          <ManagementEmptyState
+            title="No menu categories"
+            description="Create the first category to start organizing menu items."
+          />
+        }
+        sortable={{
+          disabled: isReordering,
+          label: (category) => `Reorder ${category.name}`,
+          onReorder: handleReorder
         }}
-        onReorder={handleReorder}
-        onSelect={setSelectedId}
-        updateStatusAction={updateStatusAction}
+        columns={[
+          {
+            key: 'select',
+            header: '',
+            className: 'w-10',
+            render: (category) => (
+              <ManagementRowSelector
+                checked={selectedId === category.id}
+                value={category.id}
+                ariaLabel={`Select ${category.name}`}
+                onSelect={() => setSelectedId(category.id)}
+              />
+            )
+          },
+          {
+            key: 'category',
+            header: 'Category',
+            render: (category) => (
+              <div className="flex min-w-[180px] flex-col gap-1">
+                <strong>{category.name}</strong>
+                <span className="text-sm text-muted-foreground">{category.id}</span>
+              </div>
+            )
+          },
+          {
+            key: 'availability',
+            header: 'Availability',
+            render: (category) => (
+              <CategoryAvailabilityToggle
+                category={category}
+                updateStatusAction={updateStatusAction}
+              />
+            )
+          },
+          {
+            key: 'edit',
+            header: '',
+            className: 'w-10 text-right',
+            render: (category) => (
+              <ManagementRowEditButton
+                label={`Edit ${category.name}`}
+                onClick={() => {
+                  setSelectedId(category.id)
+                  setFormMode('edit')
+                }}
+              />
+            )
+          }
+        ]}
       />
     </div>
   )

@@ -152,6 +152,12 @@ html[data-color-scheme='dark'] .adminShellLogoAssetDark {
   gap: 10px;
 }
 
+.adminShellLiveControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .adminShellStatus {
   display: inline-flex;
   min-height: 32px;
@@ -185,6 +191,42 @@ html[data-color-scheme='dark'] .adminShellLogoAssetDark {
 
 .adminShellStatus[data-state='error'] {
   color: var(--destructive);
+}
+
+.adminShellRefreshButton {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-bg-strong);
+  color: var(--accent);
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.adminShellRefreshButton:hover:not(:disabled) {
+  border-color: rgb(var(--accent-rgb) / 0.32);
+  background: var(--accent-soft);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.adminShellRefreshButton:focus-visible {
+  outline: 3px solid rgb(var(--accent-rgb) / 0.26);
+  outline-offset: 2px;
+}
+
+.adminShellRefreshButton:disabled {
+  cursor: wait;
+  opacity: 0.8;
 }
 
 .adminShellMobileNav {

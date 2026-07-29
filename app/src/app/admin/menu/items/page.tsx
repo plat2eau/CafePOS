@@ -8,7 +8,8 @@ import { redirect } from 'next/navigation'
 import {
   createMenuItemAction,
   updateMenuItemAction,
-  updateMenuItemAvailabilityAction
+  updateMenuItemAvailabilityAction,
+  updateMenuItemOrderAction
 } from './actions'
 
 async function getMenuItemsPageData() {
@@ -62,6 +63,7 @@ export default async function AdminMenuItemsPage() {
           createAction={createMenuItemAction}
           updateAction={updateMenuItemAction}
           updateAvailabilityAction={updateMenuItemAvailabilityAction}
+          updateOrderAction={updateMenuItemOrderAction}
         />
       </section>
     </main>

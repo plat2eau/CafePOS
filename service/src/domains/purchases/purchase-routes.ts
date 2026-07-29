@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 
 import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { createRequireCafeMutation } from '../entitlements/service.js'
 import {
   createPurchase,
   deletePurchase,
@@ -24,6 +25,7 @@ export async function registerPurchaseWorkflowRoutes(
   options: PurchaseRoutesOptions
 ): Promise<void> {
   const requireCafeContext = createRequireCafeContext(options.database)
+  const requireCafeMutation = createRequireCafeMutation(options.database)
 
   app.get('/admin/purchases', { preHandler: requireCafeContext }, async (request) => {
     const query = request.query as { limit?: string }
@@ -40,7 +42,7 @@ export async function registerPurchaseWorkflowRoutes(
     return getPurchasesData(options.database.pool, request.cafe!)
   })
 
-  app.post('/admin/purchases', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.post('/admin/purchases', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const parsed = createPurchaseRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid purchase payload.')
@@ -54,7 +56,7 @@ export async function registerPurchaseWorkflowRoutes(
     )
   })
 
-  app.patch('/admin/purchases/:purchaseId', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.patch('/admin/purchases/:purchaseId', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const params = request.params as { purchaseId: string }
     const parsed = updatePurchaseRequestSchema.safeParse(request.body)
 
@@ -69,7 +71,7 @@ export async function registerPurchaseWorkflowRoutes(
     )
   })
 
-  app.delete('/admin/purchases/:purchaseId', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.delete('/admin/purchases/:purchaseId', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const params = request.params as { purchaseId: string }
     return sendMutation(
       reply,

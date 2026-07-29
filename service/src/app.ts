@@ -15,6 +15,7 @@ import { registerMenuRoutes } from './domains/menu/routes.js'
 import { registerTableManagementRoutes } from './domains/menu/table-management-routes.js'
 import { registerPurchasesRoutes } from './domains/purchases/routes.js'
 import { registerStaffManagementRoutes } from './domains/staff-management/routes.js'
+import { registerSupportConsoleRoutes } from './domains/support-console/routes.js'
 import { registerTabsOutChecksRoutes } from './domains/tabs-out-checks/routes.js'
 import type { ServiceConfig } from './infra/config/env.js'
 import { registerErrorHandler } from './infra/http/errors.js'
@@ -93,6 +94,7 @@ export async function buildApp(config: ServiceConfig) {
   await app.register(registerTabsOutChecksRoutes, { database, liveHub })
   await app.register(registerPurchasesRoutes, { database })
   await app.register(registerAdminReportingRoutes, { database })
+  await app.register(registerSupportConsoleRoutes, { config, database })
 
   const warmupStartedAt = performance.now()
   await warmDatabasePool(database)

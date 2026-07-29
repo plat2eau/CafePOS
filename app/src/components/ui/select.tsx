@@ -47,7 +47,7 @@ function SelectContent({
         position={position}
         sideOffset={sideOffset}
         className={cn(
-          'relative z-50 max-h-80 min-w-32 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-xl data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
+          'relative z-[90] max-h-80 min-w-32 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-xl data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
           className
         )}
         {...props}

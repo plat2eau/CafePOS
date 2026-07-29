@@ -17,6 +17,7 @@ import {
   validateMenuTablesConfig
 } from '../config-sync/menu-tables.js'
 import { createAdminUser } from '../domains/auth/repository.js'
+import { provisionCafe } from '../domains/provisioning/service.js'
 import {
   defaultCafeId,
   ensureDefaultCafeMembershipForAdmin
@@ -30,6 +31,7 @@ type Command =
   | 'status'
   | 'tables'
   | 'create-admin'
+  | 'provision-cafe'
   | 'reset'
   | 'config:validate'
   | 'config:sync'
@@ -202,6 +204,68 @@ async function createAdmin(): Promise<void> {
   console.log(`created admin ${auth.email} (${parsed.ADMIN_ROLE})`)
 }
 
+async function provisionCafeCommand(): Promise<void> {
+  const envSchema = z.object({
+    PROVISION_CAFE_NAME: z.string().trim().min(1).max(160),
+    PROVISION_CAFE_SLUG: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/),
+    PROVISION_CAFE_STATUS: z.enum(['trialing', 'active', 'past_due', 'disabled']).default('trialing'),
+    PROVISION_OWNER_DISPLAY_NAME: z.string().trim().max(120).optional(),
+    PROVISION_OWNER_EMAIL: adminLoginRequestSchema.shape.email,
+    PROVISION_OWNER_PASSWORD: adminLoginRequestSchema.shape.password.optional(),
+    PROVISION_PLAN_CODE: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9]([a-z0-9_]*[a-z0-9])?$/)
+      .default('pilot_starter'),
+    PROVISION_ADDRESS: z.string().trim().max(500).optional(),
+    PROVISION_PHONE: z.string().trim().max(40).optional(),
+    PROVISION_RECEIPT_FOOTER: z.string().trim().max(500).optional(),
+    PROVISION_RECEIPT_HEADER: z.string().trim().max(160).optional(),
+    PROVISION_TIMEZONE: z.string().trim().min(1).default('Asia/Kolkata'),
+    PROVISION_UPI_ID: z.string().trim().max(120).optional(),
+    PROVISION_NOTES: z.string().trim().max(1000).optional()
+  })
+  const parsed = envSchema.parse(process.env)
+  const config = await loadMenuTablesConfig(serviceRoot)
+  const summary = await provisionCafe(pool, config, {
+    cafe: {
+      name: parsed.PROVISION_CAFE_NAME,
+      slug: parsed.PROVISION_CAFE_SLUG,
+      status: parsed.PROVISION_CAFE_STATUS
+    },
+    owner: {
+      displayName: parsed.PROVISION_OWNER_DISPLAY_NAME?.trim() || null,
+      email: parsed.PROVISION_OWNER_EMAIL,
+      password: parsed.PROVISION_OWNER_PASSWORD ?? null
+    },
+    settings: {
+      address: parsed.PROVISION_ADDRESS?.trim() || null,
+      phone: parsed.PROVISION_PHONE?.trim() || null,
+      receiptFooter: parsed.PROVISION_RECEIPT_FOOTER?.trim() || null,
+      receiptHeader: parsed.PROVISION_RECEIPT_HEADER?.trim() || parsed.PROVISION_CAFE_NAME,
+      timezone: parsed.PROVISION_TIMEZONE,
+      upiId: parsed.PROVISION_UPI_ID?.trim() || null
+    },
+    subscription: {
+      notes: parsed.PROVISION_NOTES?.trim() || 'Manual Phase 05 provisioning.',
+      planCode: parsed.PROVISION_PLAN_CODE
+    }
+  })
+
+  console.log(`provisioned cafe ${summary.cafeSlug} (${summary.cafeId})`)
+  console.log(`owner ${summary.ownerEmail} (${summary.ownerUserId})`)
+  console.log(`status ${summary.status}`)
+  console.log(`plan ${summary.planCode}`)
+  console.log(`upsert tables ${summary.tablesUpserted}`)
+  console.log(`upsert menu categories ${summary.menuCategoriesUpserted}`)
+  console.log(`upsert menu items ${summary.menuItemsUpserted}`)
+}
+
 async function reset(): Promise<void> {
   if (process.env.CONFIRM_DB_RESET !== 'cafepos') {
     throw new Error('Refusing to reset database. Set CONFIRM_DB_RESET=cafepos to continue.')
@@ -250,13 +314,14 @@ async function main(): Promise<void> {
       'status',
       'tables',
       'create-admin',
+      'provision-cafe',
       'reset',
       'config:validate',
       'config:sync'
     ].includes(command)
   ) {
     throw new Error(
-      'Usage: tsx src/db/cli.ts <migrate|seed|status|tables|create-admin|reset|config:validate|config:sync>'
+      'Usage: tsx src/db/cli.ts <migrate|seed|status|tables|create-admin|provision-cafe|reset|config:validate|config:sync>'
     )
   }
 
@@ -270,6 +335,8 @@ async function main(): Promise<void> {
     await tables()
   } else if (command === 'create-admin') {
     await createAdmin()
+  } else if (command === 'provision-cafe') {
+    await provisionCafeCommand()
   } else if (command === 'config:validate') {
     await validateConfig()
   } else if (command === 'config:sync') {

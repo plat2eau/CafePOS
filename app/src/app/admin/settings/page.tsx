@@ -30,7 +30,7 @@ export default async function AdminSettingsPage() {
         <ManagementPageHeader
           eyebrow="Settings"
           title="Cafe settings"
-          description="Manage cafe profile, receipt, payment, tax, timezone, and currency details."
+          description="Manage cafe profile, timezone, and currency details."
           statusLabel={settings.status}
         />
         <CafeSettingsForm settings={settings} action={updateCafeSettingsAction} />

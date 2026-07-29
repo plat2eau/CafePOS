@@ -18,6 +18,16 @@ function getRequiredText(formData: FormData, name: string) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+function getOptionalNumber(formData: FormData, name: string) {
+  const value = formData.get(name)
+
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    return null
+  }
+
+  return Number(value)
+}
+
 export function parseCafeSettingsForm(formData: FormData) {
   return updateCafeSettingsRequestSchema.safeParse({
     name: getRequiredText(formData, 'name'),
@@ -27,6 +37,7 @@ export function parseCafeSettingsForm(formData: FormData) {
     receiptHeader: getOptionalText(formData, 'receiptHeader'),
     receiptFooter: getOptionalText(formData, 'receiptFooter'),
     upiId: getOptionalText(formData, 'upiId'),
+    taxPercentage: getOptionalNumber(formData, 'taxPercentage'),
     taxRegistrationLabel: getOptionalText(formData, 'taxRegistrationLabel'),
     taxRegistrationNumber: getOptionalText(formData, 'taxRegistrationNumber'),
     currencyCode: getRequiredText(formData, 'currencyCode'),

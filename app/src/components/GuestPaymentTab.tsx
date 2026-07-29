@@ -5,9 +5,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   buildReceiptQrValue,
-  cafeReceiptHeader,
   formatReceiptTimestamp,
+  getReceiptDisplaySettings,
   getReceiptDiscountLabel,
+  getReceiptTaxRegistrationLine,
   toReceiptPrice,
   type ReceiptPayload
 } from '@/lib/receipt-print'
@@ -36,6 +37,8 @@ export default function GuestPaymentTab({
     }
   }
   const discountLabel = receiptPayload ? getReceiptDiscountLabel(receiptPayload) : null
+  const receiptSettings = receiptPayload ? getReceiptDisplaySettings(receiptPayload) : null
+  const taxRegistrationLine = receiptPayload ? getReceiptTaxRegistrationLine(receiptPayload) : null
 
   return (
     <div className="sectionStack gap-3.5">
@@ -76,11 +79,15 @@ export default function GuestPaymentTab({
           </div>
 
           <article className="receiptPaperCard w-[min(420px,100%)] px-[18px] py-[22px_24px] max-sm:px-4 max-sm:py-5">
-            <header className="receiptHeader">
-              <h1>{cafeReceiptHeader.name}</h1>
-              <p>{cafeReceiptHeader.address}</p>
-              <p>{cafeReceiptHeader.phone}</p>
-            </header>
+            {receiptSettings ? (
+              <header className="receiptHeader">
+                <h1>{receiptSettings.name}</h1>
+                {receiptSettings.address ? <p>{receiptSettings.address}</p> : null}
+                {receiptSettings.phone ? <p>{receiptSettings.phone}</p> : null}
+                {receiptSettings.receiptHeader ? <p>{receiptSettings.receiptHeader}</p> : null}
+                {taxRegistrationLine ? <p>{taxRegistrationLine}</p> : null}
+              </header>
+            ) : null}
 
             <div className="receiptRule" />
 
@@ -143,6 +150,15 @@ export default function GuestPaymentTab({
                 </div>
               </>
             ) : null}
+            {receiptPayload.taxPercentage && receiptPayload.taxAmountCents ? (
+              <>
+                <div className="receiptRule" />
+                <div className="summaryRow receiptDiscountRow">
+                  <span>{receiptSettings?.taxRegistrationLabel ?? 'Tax'} ({receiptPayload.taxPercentage}%)</span>
+                  <strong>{toReceiptPrice(receiptPayload.taxAmountCents)}</strong>
+                </div>
+              </>
+            ) : null}
 
             <div className="receiptRule" />
 
@@ -150,6 +166,14 @@ export default function GuestPaymentTab({
               <strong>Total</strong>
               <strong>{toReceiptPrice(receiptPayload.grandTotalCents)}</strong>
             </div>
+            {receiptSettings?.receiptFooter ? (
+              <>
+                <div className="receiptRule" />
+                <p className="m-0 text-center text-[0.9rem] text-[var(--muted)]">
+                  {receiptSettings.receiptFooter}
+                </p>
+              </>
+            ) : null}
           </article>
         </>
       )}

@@ -13,6 +13,7 @@ export type AdminShellNavGroup = {
 
 const dailyRoles = ['owner', 'admin', 'staff']
 const managementRoles = ['owner', 'admin']
+const ownerRoles = ['owner']
 
 export const adminShellNavGroups: AdminShellNavGroup[] = [
   {
@@ -49,6 +50,11 @@ export const adminShellNavGroups: AdminShellNavGroup[] = [
         roles: managementRoles
       },
       {
+        href: '/admin/menu/tables',
+        label: 'Tables',
+        roles: managementRoles
+      },
+      {
         href: '/admin/purchases',
         label: 'Purchases',
         roles: managementRoles
@@ -62,11 +68,21 @@ export const adminShellNavGroups: AdminShellNavGroup[] = [
         href: '/admin/settings',
         label: 'Settings',
         roles: managementRoles
+      }
+    ]
+  },
+  {
+    label: 'Owner',
+    items: [
+      {
+        href: '/admin/owner/account',
+        label: 'Account',
+        roles: ownerRoles
       },
       {
         href: '/admin/staff',
         label: 'Staff',
-        roles: managementRoles
+        roles: ownerRoles
       }
     ]
   }

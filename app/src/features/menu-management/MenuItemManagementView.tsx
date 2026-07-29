@@ -1,8 +1,9 @@
 'use client'
 
-import { useActionState, useEffect, useMemo, useRef, useState } from 'react'
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { AdminMenuCategory, AdminMenuItem } from '@cafepos/backend-contract'
 import { Alert } from '@/components/ui/alert'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -29,15 +30,34 @@ type ItemAction = (
   formData: FormData
 ) => Promise<MenuItemFormState>
 
+type ItemOrderAction = (input: {
+  itemIds: string[]
+  newCategory?: {
+    itemId: string
+    categoryId: string
+  }
+}) => Promise<MenuItemFormState>
+
 type MenuItemManagementViewProps = {
   categories: AdminMenuCategory[]
   createAction: ItemAction
   items: AdminMenuItem[]
   updateAction: ItemAction
   updateAvailabilityAction: ItemAction
+  updateOrderAction: ItemOrderAction
 }
 
 type ItemFormMode = 'create' | 'edit' | null
+
+type PendingCategoryMove = {
+  movedItem: AdminMenuItem
+  newCategory: {
+    itemId: string
+    categoryId: string
+  }
+  nextTargetRows: AdminMenuItem[]
+  targetCategory: AdminMenuCategory
+}
 
 function StateMessage({ state }: { state: MenuItemFormState }) {
   useSuccessToast(state)
@@ -193,97 +213,26 @@ function ItemAvailabilityToggle({
   )
 }
 
-function MenuItemGroupTable({
-  group,
-  selectedId,
-  updateAvailabilityAction,
-  onEdit,
-  onSelect
-}: {
-  group: { key: string; title: string; items: AdminMenuItem[] }
-  selectedId: string | null
-  updateAvailabilityAction: ItemAction
-  onEdit: (itemId: string) => void
-  onSelect: (itemId: string) => void
-}) {
-  return (
-    <section className="flex flex-col gap-3" aria-labelledby={`menu-category-group-${group.key}`}>
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 id={`menu-category-group-${group.key}`} className="m-0 text-lg font-semibold">
-          {group.title}
-        </h2>
-        <span className="text-sm text-muted-foreground">
-          {group.items.length} {group.items.length === 1 ? 'item' : 'items'}
-        </span>
-      </div>
-      <ManagementTable
-        rows={group.items}
-        getRowKey={(item) => item.id}
-        emptyState={null}
-        columns={[
-          {
-            key: 'select',
-            header: '',
-            className: 'w-10',
-            render: (item) => (
-              <ManagementRowSelector
-                checked={selectedId === item.id}
-                value={item.id}
-                ariaLabel={`Select ${item.name}`}
-                onSelect={() => onSelect(item.id)}
-              />
-            )
-          },
-          {
-            key: 'item',
-            header: 'Item',
-            render: (item) => (
-              <div className="flex min-w-[180px] flex-col gap-1">
-                <strong>{item.name}</strong>
-                <span className="text-sm text-muted-foreground">{item.categoryName}</span>
-              </div>
-            )
-          },
-          {
-            key: 'status',
-            header: 'Availability',
-            render: (item) => (
-              <ItemAvailabilityToggle
-                item={item}
-                updateAvailabilityAction={updateAvailabilityAction}
-              />
-            )
-          },
-          {
-            key: 'price',
-            header: 'Price',
-            render: (item) => toRupees(item.priceCents)
-          },
-          {
-            key: 'edit',
-            header: '',
-            className: 'w-10 text-right',
-            render: (item) => (
-              <ManagementRowEditButton label={`Edit ${item.name}`} onClick={() => onEdit(item.id)} />
-            )
-          }
-        ]}
-      />
-    </section>
-  )
-}
-
 export function MenuItemManagementView({
   categories,
   createAction,
   items,
   updateAction,
-  updateAvailabilityAction
+  updateAvailabilityAction,
+  updateOrderAction
 }: MenuItemManagementViewProps) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(items[0]?.id ?? null)
   const [formMode, setFormMode] = useState<ItemFormMode>(null)
   const [itemOrder, setItemOrder] = useState(() => items.map((item) => item.id))
+  const [categoryOverrides, setCategoryOverrides] = useState<Record<string, string>>({})
+  const [orderState, setOrderState] = useState<MenuItemFormState>(initialMenuItemFormState)
+  const [pendingCategoryMove, setPendingCategoryMove] = useState<PendingCategoryMove | null>(null)
+  const [isReordering, startReorderTransition] = useTransition()
+  const categoriesById = useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories]
+  )
   const activeCategories = categories.filter((category) => category.isActive)
   const orderedItems = useMemo(() => {
     const itemsById = new Map(items.map((item) => [item.id, item]))
@@ -297,7 +246,19 @@ export function MenuItemManagementView({
 
     return [...ordered, ...newItems]
   }, [itemOrder, items])
-  const selectedItem = orderedItems.find((item) => item.id === selectedId) ?? null
+  const displayItems = useMemo(
+    () =>
+      orderedItems.map((item) => {
+        const categoryId = categoryOverrides[item.id]
+        const category = categoryId ? categoriesById.get(categoryId) : null
+
+        return category
+          ? { ...item, categoryId: category.id, categoryName: category.name }
+          : item
+      }),
+    [categoriesById, categoryOverrides, orderedItems]
+  )
+  const selectedItem = displayItems.find((item) => item.id === selectedId) ?? null
   const editorAction = formMode === 'edit' ? updateAction : createAction
 
   useEffect(() => {
@@ -316,20 +277,98 @@ export function MenuItemManagementView({
     })
   }, [items])
 
+  useEffect(() => {
+    setCategoryOverrides((current) => {
+      const itemIds = new Set(items.map((item) => item.id))
+      const next = Object.fromEntries(
+        Object.entries(current).filter(([itemId, categoryId]) =>
+          itemIds.has(itemId) && categoriesById.has(categoryId)
+        )
+      )
+
+      return Object.keys(next).length === Object.keys(current).length ? current : next
+    })
+  }, [categoriesById, items])
+
   const filteredItems = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
 
     return normalizedQuery
-      ? orderedItems.filter((item) =>
+      ? displayItems.filter((item) =>
           `${item.name} ${item.categoryName}`.toLowerCase().includes(normalizedQuery)
         )
-      : orderedItems
-  }, [orderedItems, query])
+      : displayItems
+  }, [displayItems, query])
   const groupedItems = useMemo(
     () => groupMenuItemsByCategory(categories, filteredItems),
     [categories, filteredItems]
   )
   const drawerTitle = formMode === 'edit' ? 'Edit item' : 'Create item'
+  const canSort = query.trim().length === 0
+
+  function persistItemReorder(
+    nextTargetRows: AdminMenuItem[],
+    newCategory?: PendingCategoryMove['newCategory']
+  ) {
+    const previousOrder = itemOrder
+    const previousOverrides = categoryOverrides
+    const nextTargetIds = nextTargetRows.map((item) => item.id)
+
+    setOrderState(initialMenuItemFormState)
+    setItemOrder((currentOrder) => [
+      ...currentOrder.filter((itemId) => !nextTargetIds.includes(itemId)),
+      ...nextTargetIds
+    ])
+
+    if (newCategory) {
+      setCategoryOverrides((current) => ({
+        ...current,
+        [newCategory.itemId]: newCategory.categoryId
+      }))
+    }
+
+    startReorderTransition(async () => {
+      const result = await updateOrderAction({
+        itemIds: nextTargetIds,
+        newCategory
+      })
+
+      setOrderState(result)
+      if (!result.ok) {
+        setItemOrder(previousOrder)
+        setCategoryOverrides(previousOverrides)
+      }
+    })
+  }
+
+  function handleItemReorder(
+    nextTargetRows: AdminMenuItem[],
+    meta: {
+      activeRow: AdminMenuItem
+      sourceGroupKey?: string
+      targetGroupKey?: string
+    }
+  ) {
+    const targetCategory = meta.targetGroupKey ? categoriesById.get(meta.targetGroupKey) : null
+    const isCrossCategory = Boolean(
+      targetCategory && meta.sourceGroupKey && targetCategory.id !== meta.sourceGroupKey
+    )
+
+    if (isCrossCategory && targetCategory) {
+      setPendingCategoryMove({
+        movedItem: meta.activeRow,
+        newCategory: {
+          itemId: meta.activeRow.id,
+          categoryId: targetCategory.id
+        },
+        nextTargetRows,
+        targetCategory
+      })
+      return
+    }
+
+    persistItemReorder(nextTargetRows)
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -372,6 +411,39 @@ export function MenuItemManagementView({
           />
         ) : null}
       </ManagementDrawer>
+      <AlertDialog
+        open={Boolean(pendingCategoryMove)}
+        onOpenChange={(open) => {
+          if (!open) setPendingCategoryMove(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move item to another category?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingCategoryMove
+                ? `${pendingCategoryMove.movedItem.name} will be moved under ${pendingCategoryMove.targetCategory.name}.`
+                : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!pendingCategoryMove) return
+
+                persistItemReorder(
+                  pendingCategoryMove.nextTargetRows,
+                  pendingCategoryMove.newCategory
+                )
+                setPendingCategoryMove(null)
+              }}
+            >
+              Move item
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <ManagementToolbar>
         <Input
           type="search"
@@ -380,26 +452,80 @@ export function MenuItemManagementView({
           placeholder="Search menu items"
           aria-label="Search menu items"
         />
-      </ManagementToolbar>
-      {groupedItems.length === 0 ? (
-        <ManagementEmptyState title="No menu items" description="Create an item to start selling it." />
-      ) : (
-        <div className="flex flex-col gap-6">
-          {groupedItems.map((group) => (
-            <MenuItemGroupTable
-              key={group.key}
-              group={group}
-              selectedId={selectedId}
-              updateAvailabilityAction={updateAvailabilityAction}
-              onEdit={(itemId) => {
-                setSelectedId(itemId)
-                setFormMode('edit')
-              }}
-              onSelect={setSelectedId}
-            />
-          ))}
-        </div>
-      )}
+        </ManagementToolbar>
+      <StateMessage state={orderState} />
+      <ManagementTable
+        groups={groupedItems.map((group) => ({
+          key: group.key,
+          title: group.title,
+          rows: group.items,
+          description: `${group.items.length} ${group.items.length === 1 ? 'item' : 'items'}`
+        }))}
+        getRowKey={(item) => item.id}
+        selectedRowKey={selectedId}
+        emptyState={
+          <ManagementEmptyState title="No menu items" description="Create an item to start selling it." />
+        }
+        sortable={canSort ? {
+          disabled: isReordering,
+          label: (item) => `Reorder ${item.name}`,
+          onReorder: handleItemReorder
+        } : undefined}
+        columns={[
+          {
+            key: 'select',
+            header: '',
+            className: 'w-10',
+            render: (item) => (
+              <ManagementRowSelector
+                checked={selectedId === item.id}
+                value={item.id}
+                ariaLabel={`Select ${item.name}`}
+                onSelect={() => setSelectedId(item.id)}
+              />
+            )
+          },
+          {
+            key: 'item',
+            header: 'Item',
+            render: (item) => (
+              <div className="flex min-w-[180px] flex-col gap-1">
+                <strong>{item.name}</strong>
+                <span className="text-sm text-muted-foreground">{item.categoryName}</span>
+              </div>
+            )
+          },
+          {
+            key: 'status',
+            header: 'Availability',
+            render: (item) => (
+              <ItemAvailabilityToggle
+                item={item}
+                updateAvailabilityAction={updateAvailabilityAction}
+              />
+            )
+          },
+          {
+            key: 'price',
+            header: 'Price',
+            render: (item) => toRupees(item.priceCents)
+          },
+          {
+            key: 'edit',
+            header: '',
+            className: 'w-10 text-right',
+            render: (item) => (
+              <ManagementRowEditButton
+                label={`Edit ${item.name}`}
+                onClick={() => {
+                  setSelectedId(item.id)
+                  setFormMode('edit')
+                }}
+              />
+            )
+          }
+        ]}
+      />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import AdminGlobalNotifier from '@/components/AdminGlobalNotifier'
 import { AdminLiveSyncProvider } from '@/components/AdminLiveSyncProvider'
+import { EmptyStateCard } from '@/components/AppCards'
 import { AdminShell } from '@/features/admin-shell/AdminShell'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
@@ -28,14 +29,20 @@ export default async function AdminTemplate({
 }: Readonly<{ children: React.ReactNode }>) {
   const auth = await getAdminAuthContext()
   const activeCafeId = auth?.activeCafe?.id ?? null
-  const initialOverview = await getInitialOverview(activeCafeId)
   const activeCafe = auth?.activeCafe
     ? {
+        id: auth.activeCafe.id,
         name: auth.activeCafe.name,
+        planCode: auth.activeCafe.planCode,
+        planIsActive: auth.activeCafe.planIsActive,
+        planName: auth.activeCafe.planName,
         role: auth.activeCafe.role,
+        slug: auth.activeCafe.slug,
         status: auth.activeCafe.status
       }
     : null
+  const hasActivePlan = Boolean(activeCafe?.planCode && activeCafe.planIsActive)
+  const initialOverview = hasActivePlan ? await getInitialOverview(activeCafeId) : null
   const shellAuth = auth
     ? {
         canSwitchCafe:
@@ -48,6 +55,23 @@ export default async function AdminTemplate({
 
   if (!activeCafeId) {
     return <AdminShell activeCafe={activeCafe} auth={shellAuth}>{children}</AdminShell>
+  }
+
+  if (!hasActivePlan) {
+    return (
+      <AdminShell activeCafe={activeCafe} auth={shellAuth}>
+        <main>
+          <section className="hero heroShell">
+            <EmptyStateCard
+              eyebrow="Plan required"
+              title="This cafe does not have an active plan"
+              description="Contact support to activate a plan before opening this workspace."
+              density="default"
+            />
+          </section>
+        </main>
+      </AdminShell>
+    )
   }
 
   if (!initialOverview) {

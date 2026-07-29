@@ -121,60 +121,56 @@ export async function validateMenuTablesConfig(serviceRoot: string): Promise<Men
   return loadMenuTablesConfig(serviceRoot)
 }
 
-export async function syncMenuTablesConfig(
-  pool: pg.Pool,
+export async function syncMenuTablesConfigWithClient(
+  client: pg.PoolClient,
   config: MenuTablesConfig,
   input: {
     cafeId: string
   }
 ): Promise<SyncSummary> {
-  const client = await pool.connect()
   const cafeId = input.cafeId
 
-  try {
-    await client.query('begin')
-
-    for (const table of config.tables.tables) {
-      await client.query(
-        `
+  for (const table of config.tables.tables) {
+    await client.query(
+      `
           insert into public.tables (cafe_id, id, label, is_active)
           values ($1, $2, $3, $4)
           on conflict (cafe_id, id) do update
           set label = excluded.label,
               is_active = excluded.is_active
         `,
-        [cafeId, table.id, table.label, table.is_active]
-      )
-    }
+      [cafeId, table.id, table.label, table.is_active]
+    )
+  }
 
-    const tableIds = config.tables.tables.map((table) => table.id)
-    const deactivatedTables = await client.query(
-      `
+  const tableIds = config.tables.tables.map((table) => table.id)
+  const deactivatedTables = await client.query(
+    `
         update public.tables
         set is_active = false
         where cafe_id = $1
           and not (id = any($2::text[]))
           and is_active = true
-      `,
-      [cafeId, tableIds]
-    )
+    `,
+    [cafeId, tableIds]
+  )
 
-    for (const category of config.menu.categories) {
-      await client.query(
-        `
+  for (const category of config.menu.categories) {
+    await client.query(
+      `
           insert into public.menu_categories (cafe_id, id, name, sort_order)
           values ($1, $2, $3, $4)
           on conflict (cafe_id, id) do update
           set name = excluded.name,
               sort_order = excluded.sort_order
-        `,
-        [cafeId, category.id, category.name, category.sort_order]
-      )
-    }
+      `,
+      [cafeId, category.id, category.name, category.sort_order]
+    )
+  }
 
-    for (const item of config.menu.items) {
-      await client.query(
-        `
+  for (const item of config.menu.items) {
+    await client.query(
+      `
           insert into public.menu_items (
             cafe_id,
             id,
@@ -199,45 +195,60 @@ export async function syncMenuTablesConfig(
               is_available = excluded.is_available,
               sort_order = excluded.sort_order,
               updated_at = now()
-        `,
-        [
-          cafeId,
-          item.id,
-          item.category_id,
-          item.name,
-          item.description,
-          item.price_cents,
-          item.half_price_cents,
-          item.full_price_cents,
-          item.is_available,
-          item.sort_order
-        ]
-      )
-    }
+      `,
+      [
+        cafeId,
+        item.id,
+        item.category_id,
+        item.name,
+        item.description,
+        item.price_cents,
+        item.half_price_cents,
+        item.full_price_cents,
+        item.is_available,
+        item.sort_order
+      ]
+    )
+  }
 
-    const itemIds = config.menu.items.map((item) => item.id)
-    const deactivatedItems = await client.query(
-      `
+  const itemIds = config.menu.items.map((item) => item.id)
+  const deactivatedItems = await client.query(
+    `
         update public.menu_items
         set is_available = false,
             updated_at = now()
         where cafe_id = $1
           and not (id = any($2::text[]))
           and is_available = true
-      `,
-      [cafeId, itemIds]
-    )
+    `,
+    [cafeId, itemIds]
+  )
 
+  return {
+    cafeId,
+    categoriesUpserted: config.menu.categories.length,
+    itemsDeactivated: deactivatedItems.rowCount ?? 0,
+    itemsUpserted: config.menu.items.length,
+    tablesDeactivated: deactivatedTables.rowCount ?? 0,
+    tablesUpserted: config.tables.tables.length
+  }
+}
+
+export async function syncMenuTablesConfig(
+  pool: pg.Pool,
+  config: MenuTablesConfig,
+  input: {
+    cafeId: string
+  }
+): Promise<SyncSummary> {
+  const client = await pool.connect()
+
+  try {
+    await client.query('begin')
+    const summary = await syncMenuTablesConfigWithClient(client, config, input)
     await client.query('commit')
 
-    return {
-      cafeId,
-      categoriesUpserted: config.menu.categories.length,
-      itemsDeactivated: deactivatedItems.rowCount ?? 0,
-      itemsUpserted: config.menu.items.length,
-      tablesDeactivated: deactivatedTables.rowCount ?? 0,
-      tablesUpserted: config.tables.tables.length
-    }
+    return summary
   } catch (error) {
     await client.query('rollback')
     throw error

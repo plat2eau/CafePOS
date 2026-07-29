@@ -23,7 +23,10 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const { outCheckId } = await context.params
-  const receiptResult = await backend.outChecks.getReceipt({ outCheckId })
+  const [receiptResult, settings] = await Promise.all([
+    backend.outChecks.getReceipt({ outCheckId }),
+    backend.cafeSettings.getSettings()
+  ])
 
   if (!receiptResult.ok) {
     return NextResponse.json({ message: receiptResult.message }, { status: receiptResult.status })
@@ -31,7 +34,8 @@ export async function POST(request: Request, context: RouteContext) {
 
   const receiptPayload = buildReceiptPayloadForOrders({
     guestName: receiptResult.guestName,
-    orders: receiptResult.orders
+    orders: receiptResult.orders,
+    receiptSettings: settings
   })
   const token = createReceiptToken(receiptPayload, { cafeId: auth.activeCafe.id })
   const receiptUrl = new URL('/print/receipt', request.url)

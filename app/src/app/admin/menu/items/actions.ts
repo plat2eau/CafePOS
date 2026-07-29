@@ -88,3 +88,24 @@ export async function updateMenuItemAvailabilityAction(
 
   return { ok: true, message: isAvailable ? 'Menu item made available.' : 'Menu item hidden.' }
 }
+
+export async function updateMenuItemOrderAction(input: {
+  itemIds: string[]
+  newCategory?: {
+    itemId: string
+    categoryId: string
+  }
+}): Promise<MenuItemFormState> {
+  const auth = await requireAdminAuth()
+  const denied = ensureManager(auth.activeCafe?.role)
+
+  if (denied) return denied
+
+  const result = await backend.menu.updateItemOrder(input)
+
+  if (!result.ok) return { ok: false, message: result.message }
+
+  revalidatePath('/admin/menu/items')
+
+  return { ok: true, message: input.newCategory ? 'Menu item moved.' : 'Menu items sorted.' }
+}

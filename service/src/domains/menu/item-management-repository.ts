@@ -2,6 +2,7 @@ import type pg from 'pg'
 import type {
   AdminMenuItem,
   MenuItemAvailabilityRequest,
+  MenuItemOrderRequest,
   MenuItemRequest
 } from '@cafepos/backend-contract'
 
@@ -68,7 +69,11 @@ async function getAvailableItemId(client: pg.Pool, scope: TenantReadScope, name:
   return `${baseId}-${Date.now()}`
 }
 
-async function categoryExists(client: pg.Pool, scope: TenantReadScope, categoryId: string) {
+async function categoryExists(
+  client: pg.Pool | pg.PoolClient,
+  scope: TenantReadScope,
+  categoryId: string
+) {
   const result = await client.query(
     'select 1 from public.menu_categories where cafe_id = $1 and id = $2',
     [scope.cafeId, categoryId]
@@ -203,4 +208,73 @@ export async function updateMenuItemAvailability(
   )
 
   return result.rows[0] ? { ok: true, item: toMenuItem(result.rows[0]) } : null
+}
+
+export async function updateMenuItemOrder(
+  pool: pg.Pool,
+  scope: TenantReadScope,
+  input: MenuItemOrderRequest
+) {
+  const client = await pool.connect()
+
+  try {
+    await client.query('begin')
+
+    if (input.newCategory && !(await categoryExists(client, scope, input.newCategory.categoryId))) {
+      await client.query('rollback')
+      return null
+    }
+
+    const existingItems = await client.query<{ id: string }>(
+      `
+        select id
+        from public.menu_items
+        where cafe_id = $1 and id = any($2::text[])
+      `,
+      [scope.cafeId, input.itemIds]
+    )
+    const existingItemIds = new Set(existingItems.rows.map((row) => row.id))
+
+    if (input.itemIds.some((itemId) => !existingItemIds.has(itemId))) {
+      await client.query('rollback')
+      return null
+    }
+
+    if (input.newCategory) {
+      const moved = await client.query(
+        `
+          update public.menu_items
+          set category_id = $3,
+              updated_at = now()
+          where cafe_id = $1 and id = $2
+        `,
+        [scope.cafeId, input.newCategory.itemId, input.newCategory.categoryId]
+      )
+
+      if (moved.rowCount === 0) {
+        await client.query('rollback')
+        return null
+      }
+    }
+
+    for (const [index, itemId] of input.itemIds.entries()) {
+      await client.query(
+        `
+          update public.menu_items
+          set sort_order = $3,
+              updated_at = now()
+          where cafe_id = $1 and id = $2
+        `,
+        [scope.cafeId, itemId, index * 10]
+      )
+    }
+
+    await client.query('commit')
+    return { ok: true }
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    client.release()
+  }
 }

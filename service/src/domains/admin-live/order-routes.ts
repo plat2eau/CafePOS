@@ -4,6 +4,10 @@ import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
 import {
+  assertCafeCanPlaceOrder,
+  createRequireCafeMutation
+} from '../entitlements/service.js'
+import {
   createAdminOrder,
   invalidateAdminOverviewCache,
   updateOrderItem,
@@ -21,9 +25,22 @@ export async function registerAdminOrderRoutes(
   options: AdminOrderRoutesOptions
 ) {
   const requireCafeContext = createRequireCafeContext(options.database)
+  const requireCafeMutation = createRequireCafeMutation(options.database)
 
-  app.post('/admin/orders', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.post('/admin/orders', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const startedAt = performance.now()
+    const limitMessage = await assertCafeCanPlaceOrder(options.database.pool, request.cafe!)
+
+    if (limitMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: limitMessage,
+          requestId: request.id
+        }
+      })
+    }
+
     const result = sendMutation(
       reply,
       await createAdminOrder(options.database.pool, request.cafe!, request.body, request.id)
@@ -61,7 +78,7 @@ export async function registerAdminOrderRoutes(
 
   app.patch(
     '/admin/tables/:tableId/orders/:orderId',
-    { preHandler: requireCafeContext },
+    { preHandler: [requireCafeContext, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { orderId: string; tableId: string }
       const body = request.body as { status?: string }
@@ -99,7 +116,7 @@ export async function registerAdminOrderRoutes(
 
   app.patch(
     '/admin/orders/:orderId/status',
-    { preHandler: requireCafeContext },
+    { preHandler: [requireCafeContext, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { orderId: string }
       const body = request.body as { status?: string }
@@ -139,7 +156,7 @@ export async function registerAdminOrderRoutes(
 
   app.patch(
     '/admin/orders/:orderId/items/:itemId',
-    { preHandler: requireCafeContext },
+    { preHandler: [requireCafeContext, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { itemId: string; orderId: string }
       const body = request.body as { action?: 'decrement' | 'remove' }

@@ -1,9 +1,9 @@
 import { updateCafeSettingsRequestSchema } from '@cafepos/backend-contract'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 
-import { createRequireOwnerOrAdmin } from '../../infra/http/admin-auth.js'
+import { createRequireOwner, createRequireOwnerOrAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
-import { getCafeSettings, updateCafeSettings } from './repository.js'
+import { getCafeAccount, getCafeSettings, updateCafeSettings } from './repository.js'
 
 type CafeSettingsRoutesOptions = {
   database: Database
@@ -24,9 +24,14 @@ export async function registerCafeSettingsRoutes(
   options: CafeSettingsRoutesOptions
 ): Promise<void> {
   const requireOwnerOrAdmin = createRequireOwnerOrAdmin(options.database)
+  const requireOwner = createRequireOwner(options.database)
 
   app.get('/admin/cafe-settings', { preHandler: requireOwnerOrAdmin }, async (request) => {
     return getCafeSettings(options.database.pool, request.cafe!)
+  })
+
+  app.get('/admin/cafe-account', { preHandler: requireOwner }, async (request) => {
+    return getCafeAccount(options.database.pool, request.cafe!)
   })
 
   app.patch('/admin/cafe-settings', { preHandler: requireOwnerOrAdmin }, async (request, reply) => {
@@ -34,6 +39,20 @@ export async function registerCafeSettingsRoutes(
 
     if (!parsed.success) return sendBadRequest(reply)
 
-    return updateCafeSettings(options.database.pool, request.cafe!, parsed.data)
+    if (request.cafe!.role === 'owner') {
+      return updateCafeSettings(options.database.pool, request.cafe!, parsed.data)
+    }
+
+    const current = (await getCafeSettings(options.database.pool, request.cafe!)).settings
+
+    return updateCafeSettings(options.database.pool, request.cafe!, {
+      ...parsed.data,
+      receiptFooter: current.receiptFooter,
+      receiptHeader: current.receiptHeader,
+      taxPercentage: current.taxPercentage,
+      taxRegistrationLabel: current.taxRegistrationLabel,
+      taxRegistrationNumber: current.taxRegistrationNumber,
+      upiId: current.upiId
+    })
   })
 }

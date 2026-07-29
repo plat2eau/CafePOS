@@ -47,7 +47,10 @@ export const cafeSummarySchema = z.object({
   id: z.string().uuid(),
   slug: z.string().min(1),
   name: z.string().min(1),
-  status: cafeStatusSchema
+  status: cafeStatusSchema,
+  planCode: z.string().nullable().optional(),
+  planIsActive: z.boolean().nullable().optional(),
+  planName: z.string().nullable().optional()
 })
 
 export const cafeMembershipSummarySchema = z.object({
@@ -74,6 +77,7 @@ export const cafeSettingsSchema = z.object({
   receiptHeader: z.string().nullable(),
   receiptFooter: z.string().nullable(),
   upiId: z.string().nullable(),
+  taxPercentage: z.number().min(0).max(100).nullable(),
   taxRegistrationLabel: z.string().nullable(),
   taxRegistrationNumber: z.string().nullable(),
   currencyCode: z.string().regex(/^[A-Z]{3}$/),
@@ -86,6 +90,44 @@ export const cafeSettingsResponseSchema = z.object({
   settings: cafeSettingsSchema
 })
 
+export const publicReceiptSettingsSchema = z.object({
+  name: z.string().min(1),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  receiptHeader: z.string().nullable(),
+  receiptFooter: z.string().nullable(),
+  upiId: z.string().nullable(),
+  taxPercentage: z.number().min(0).max(100).nullable(),
+  taxRegistrationLabel: z.string().nullable(),
+  taxRegistrationNumber: z.string().nullable()
+})
+
+export const cafeAccountUsageMetricSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  limit: z.number().int().nonnegative().nullable(),
+  used: z.number().int().nonnegative()
+})
+
+export const cafeAccountSchema = z.object({
+  cafeId: z.string().uuid(),
+  cafeStatus: cafeStatusSchema,
+  planCode: z.string().nullable(),
+  planName: z.string().nullable(),
+  subscriptionStatus: z.enum(['trialing', 'active', 'past_due', 'disabled']).nullable(),
+  usage: z.array(cafeAccountUsageMetricSchema)
+})
+
+export const cafeAccountResponseSchema = z.object({
+  ok: z.literal(true),
+  account: cafeAccountSchema
+})
+
+const optionalTaxPercentageSchema = z.preprocess(
+  (value) => (value === undefined || value === '' ? null : value),
+  z.coerce.number().min(0).max(100).nullable()
+)
+
 export const updateCafeSettingsRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
   displayName: z.string().trim().max(120).nullable(),
@@ -94,6 +136,7 @@ export const updateCafeSettingsRequestSchema = z.object({
   receiptHeader: z.string().trim().max(240).nullable(),
   receiptFooter: z.string().trim().max(500).nullable(),
   upiId: z.string().trim().max(120).nullable(),
+  taxPercentage: optionalTaxPercentageSchema,
   taxRegistrationLabel: z.string().trim().max(80).nullable(),
   taxRegistrationNumber: z.string().trim().max(80).nullable(),
   currencyCode: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
@@ -172,6 +215,16 @@ export const menuItemAvailabilityRequestSchema = z.object({
   isAvailable: z.boolean()
 })
 
+export const menuItemOrderRequestSchema = z.object({
+  itemIds: z.array(z.string().trim().min(1).max(120)).min(1).max(500),
+  newCategory: z
+    .object({
+      itemId: z.string().trim().min(1).max(120),
+      categoryId: z.string().trim().min(1).max(120)
+    })
+    .optional()
+})
+
 export const adminTableSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
@@ -191,7 +244,6 @@ export const tableMutationResponseSchema = z.object({
 })
 
 export const tableRequestSchema = z.object({
-  id: z.string().trim().min(1).max(80),
   label: z.string().trim().min(1).max(120)
 })
 
@@ -222,11 +274,16 @@ export const staffMembershipMutationResponseSchema = z.object({
 
 export const staffInviteRequestSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(320),
-  role: z.enum(['admin', 'staff'])
+  role: z.enum(['owner', 'admin', 'staff'])
+})
+
+export const staffCreateRequestSchema = staffInviteRequestSchema.extend({
+  displayName: z.string().trim().max(120).nullable(),
+  password: z.string().min(8).max(256)
 })
 
 export const staffRoleRequestSchema = z.object({
-  role: z.enum(['admin', 'staff'])
+  role: z.enum(['owner', 'admin', 'staff'])
 })
 
 export const staffStatusRequestSchema = z.object({
@@ -432,6 +489,7 @@ export const tableOrderingPageDataSchema = z.object({
       updated_at: z.string()
     })
   ),
+  receiptSettings: publicReceiptSettingsSchema.nullable(),
   orders: z.array(tableOrderingPageOrderSchema).nullable(),
   ordersErrorMessage: z.string().nullable(),
   accessibleSessionId: z.string().uuid().nullable(),
@@ -606,10 +664,14 @@ export type CafeMembershipRole = z.infer<typeof cafeMembershipRoleSchema>
 export type CafeMembershipStatus = z.infer<typeof cafeMembershipStatusSchema>
 export type CafeMembershipSummary = z.infer<typeof cafeMembershipSummarySchema>
 export type CafeSettings = z.infer<typeof cafeSettingsSchema>
+export type CafeAccount = z.infer<typeof cafeAccountSchema>
+export type CafeAccountResponse = z.infer<typeof cafeAccountResponseSchema>
+export type CafeAccountUsageMetric = z.infer<typeof cafeAccountUsageMetricSchema>
 export type CafeSettingsResponse = z.infer<typeof cafeSettingsResponseSchema>
 export type CafeStatus = z.infer<typeof cafeStatusSchema>
 export type CafeSummary = z.infer<typeof cafeSummarySchema>
 export type ForbiddenServiceErrorResponse = z.infer<typeof forbiddenServiceErrorResponseSchema>
+export type PublicReceiptSettings = z.infer<typeof publicReceiptSettingsSchema>
 export type SelectedCafeSummary = z.infer<typeof selectedCafeSummarySchema>
 export type AdminLoginRequest = z.infer<typeof adminLoginRequestSchema>
 export type AdminLoginResponse = z.infer<typeof adminLoginResponseSchema>
@@ -655,6 +717,7 @@ export type MenuCategoryRequest = z.infer<typeof menuCategoryRequestSchema>
 export type MenuCategoryStatusRequest = z.infer<typeof menuCategoryStatusRequestSchema>
 export type MenuCategoryOrderRequest = z.infer<typeof menuCategoryOrderRequestSchema>
 export type MenuItemAvailabilityRequest = z.infer<typeof menuItemAvailabilityRequestSchema>
+export type MenuItemOrderRequest = z.infer<typeof menuItemOrderRequestSchema>
 export type MenuItemMutationResponse = z.infer<typeof menuItemMutationResponseSchema>
 export type MenuItemRequest = z.infer<typeof menuItemRequestSchema>
 export type OutCheckReceiptResponse = z.infer<typeof outCheckReceiptResponseSchema>
@@ -662,6 +725,7 @@ export type TableMutationResponse = z.infer<typeof tableMutationResponseSchema>
 export type TableRequest = z.infer<typeof tableRequestSchema>
 export type TableStatusRequest = z.infer<typeof tableStatusRequestSchema>
 export type StaffInviteRequest = z.infer<typeof staffInviteRequestSchema>
+export type StaffCreateRequest = z.infer<typeof staffCreateRequestSchema>
 export type StaffMembershipMutationResponse = z.infer<typeof staffMembershipMutationResponseSchema>
 export type StaffRoleRequest = z.infer<typeof staffRoleRequestSchema>
 export type StaffStatusRequest = z.infer<typeof staffStatusRequestSchema>

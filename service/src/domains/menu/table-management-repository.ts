@@ -37,6 +37,31 @@ async function getCafeSlug(pool: pg.Pool, scope: TenantReadScope) {
   return result.rows[0]?.slug ?? 'default'
 }
 
+function toTableId(label: string) {
+  return label
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 72) || 'table'
+}
+
+async function getAvailableTableId(client: pg.Pool, scope: TenantReadScope, label: string) {
+  const baseId = toTableId(label)
+
+  for (let suffix = 0; suffix < 100; suffix += 1) {
+    const id = suffix === 0 ? baseId : `${baseId}-${suffix + 1}`
+    const existing = await client.query(
+      'select 1 from public.tables where cafe_id = $1 and id = $2',
+      [scope.cafeId, id]
+    )
+
+    if (!existing.rows[0]) return id
+  }
+
+  return `${baseId}-${Date.now()}`
+}
+
 export async function getAdminTables(pool: pg.Pool, scope: TenantReadScope) {
   const [slug, tables] = await Promise.all([
     getCafeSlug(pool, scope),
@@ -56,13 +81,14 @@ export async function getAdminTables(pool: pg.Pool, scope: TenantReadScope) {
 
 export async function createTable(pool: pg.Pool, scope: TenantReadScope, input: TableRequest) {
   const slug = await getCafeSlug(pool, scope)
+  const id = await getAvailableTableId(pool, scope, input.label)
   const result = await pool.query<TableRow>(
     `
       insert into public.tables (cafe_id, id, label)
       values ($1, $2, $3)
       returning id, label, is_active, created_at
     `,
-    [scope.cafeId, input.id, input.label]
+    [scope.cafeId, id, input.label]
   )
 
   return { ok: true, table: toTable(result.rows[0], slug) }

@@ -168,6 +168,20 @@ async function createFixtureCafe(
     `,
     [cafeId, input.name]
   )
+  await pool.query(
+    `
+      insert into public.cafe_subscriptions (cafe_id, plan_code, status, notes)
+      values ($1, 'pilot_starter', 'active', 'Integration tenant fixture.')
+    `,
+    [cafeId]
+  )
+  await pool.query(
+    `
+      insert into public.cafe_entitlements (cafe_id, notes)
+      values ($1, 'Uses plan defaults for integration tenant fixture.')
+    `,
+    [cafeId]
+  )
 
   for (const user of fixtureUsers.filter((fixtureUser) => fixtureUser.cafeKey === cafeKey)) {
     await pool.query(

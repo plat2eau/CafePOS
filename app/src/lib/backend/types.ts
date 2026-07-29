@@ -18,7 +18,12 @@ import type { AdminAuthContext } from '@/lib/admin-auth'
 import type { Database } from '@/lib/database.types'
 import type { SchemaReadinessReport } from '@/lib/schema-readiness'
 import type { TableOrderIdentity } from '@/lib/table-session'
-import type { CafeSettings, UpdateCafeSettingsRequest } from '@cafepos/backend-contract'
+import type {
+  CafeAccount,
+  CafeSettings,
+  PublicReceiptSettings,
+  UpdateCafeSettingsRequest
+} from '@cafepos/backend-contract'
 import type {
   AdminMenuCategory as ManagedMenuCategory,
   AdminMenuItem as ManagedMenuItem,
@@ -27,11 +32,13 @@ import type {
   MenuCategoryRequest,
   MenuCategoryStatusRequest,
   MenuItemAvailabilityRequest,
+  MenuItemOrderRequest,
   MenuItemRequest,
   AdminTable as ManagedTable,
   TableRequest,
   TableStatusRequest,
   StaffInviteRequest,
+  StaffCreateRequest,
   StaffRoleRequest,
   StaffStatusRequest
 } from '@cafepos/backend-contract'
@@ -65,6 +72,7 @@ export type AdminBackend = {
 }
 
 export type CafeSettingsBackend = {
+  getAccount(): Promise<CafeAccount>
   getSettings(): Promise<CafeSettings>
   updateSettings(input: UpdateCafeSettingsRequest): Promise<UpdateCafeSettingsResult>
 }
@@ -99,6 +107,7 @@ export type MenuBackend = {
   createItem(input: MenuItemRequest): Promise<MenuItemMutationResult>
   updateItem(input: UpdateMenuItemInput): Promise<MenuItemMutationResult>
   updateItemAvailability(input: UpdateMenuItemAvailabilityInput): Promise<MenuItemMutationResult>
+  updateItemOrder(input: MenuItemOrderRequest): Promise<MenuItemOrderMutationResult>
 }
 
 export type UpdateMenuCategoryInput = MenuCategoryRequest & {
@@ -117,6 +126,12 @@ export type MenuCategoryMutationResult =
   | BackendMutationError
 
 export type MenuCategoryOrderMutationResult =
+  | {
+      ok: true
+    }
+  | BackendMutationError
+
+export type MenuItemOrderMutationResult =
   | {
       ok: true
     }
@@ -193,6 +208,7 @@ export type PurchasesBackend = {
 
 export type StaffBackend = {
   getStaff(): Promise<AdminStaffMember[]>
+  createStaff(input: StaffCreateRequest): Promise<StaffMembershipMutationResult>
   inviteStaff(input: StaffInviteRequest): Promise<StaffMembershipMutationResult>
   updateRole(input: UpdateStaffRoleInput): Promise<StaffMembershipMutationResult>
   updateStatus(input: UpdateStaffStatusInput): Promise<StaffMembershipMutationResult>
@@ -353,6 +369,7 @@ export type TableOrderingPageData = {
       | 'updated_at'
     >
   >
+  receiptSettings: PublicReceiptSettings | null
   orders: TableOrderingPageOrder[] | null
   ordersErrorMessage: string | null
   accessibleSessionId: string | null

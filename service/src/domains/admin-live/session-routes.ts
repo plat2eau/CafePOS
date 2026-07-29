@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
+import { createRequireCafeMutation } from '../entitlements/service.js'
 import {
   clearTableSession,
   invalidateAdminOverviewCache
@@ -19,10 +20,11 @@ export async function registerAdminSessionRoutes(
   options: AdminSessionRoutesOptions
 ) {
   const requireCafeContext = createRequireCafeContext(options.database)
+  const requireCafeMutation = createRequireCafeMutation(options.database)
 
   app.delete(
     '/admin/tables/:tableId/session',
-    { preHandler: requireCafeContext },
+    { preHandler: [requireCafeContext, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { tableId: string }
       const body = request.body as { sessionId?: string }

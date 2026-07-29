@@ -117,6 +117,24 @@ async function setTestAdminRole(role: 'owner' | 'admin' | 'staff') {
   })
 }
 
+async function getTestAdminMembershipId() {
+  return withPhase04Pool(async (pool) => {
+    const result = await pool.query<{ id: string }>(
+      `
+        select memberships.id
+        from public.cafe_memberships as memberships
+        join public.admin_users as users on users.id = memberships.user_id
+        where memberships.cafe_id = $1
+          and users.email = $2
+        limit 1
+      `,
+      [defaultCafeId, testAdmin.email]
+    )
+
+    return result.rows[0]?.id ?? ''
+  })
+}
+
 async function createForeignCafeCategory() {
   await withPhase04Pool(async (pool) => {
     await pool.query(
@@ -166,7 +184,8 @@ describe('phase 04 management workflows', () => {
     await setTestAdminRole('admin')
   })
 
-  test('lets owner/admin save cafe settings and rejects staff edits', async () => {
+  test('lets owner save cafe settings and rejects staff edits', async () => {
+    await setTestAdminRole('owner')
     const accessToken = await loginAdmin(app)
     const headers = {
       ...adminHeaders(accessToken),
@@ -326,7 +345,7 @@ describe('phase 04 management workflows', () => {
     expect(foreignCategoryItem.statusCode).toBe(404)
   })
 
-  test('allows duplicate table IDs across cafes but rejects duplicates inside one cafe', async () => {
+  test('auto-generates unique table IDs from labels', async () => {
     await createForeignCafeCategory()
     await withPhase04Pool((pool) =>
       pool.query('insert into public.tables (cafe_id, id, label) values ($1, $2, $3)', [
@@ -344,7 +363,6 @@ describe('phase 04 management workflows', () => {
       headers,
       method: 'POST',
       payload: {
-        id: phase04Ids.table,
         label: 'Phase 04 Table'
       },
       url: '/admin/tables'
@@ -353,8 +371,7 @@ describe('phase 04 management workflows', () => {
       headers,
       method: 'POST',
       payload: {
-        id: phase04Ids.table,
-        label: 'Duplicate Table'
+        label: 'Phase 04 Table'
       },
       url: '/admin/tables'
     })
@@ -362,7 +379,6 @@ describe('phase 04 management workflows', () => {
       headers,
       method: 'PATCH',
       payload: {
-        id: phase04Ids.table,
         label: 'Renamed Phase 04 Table'
       },
       url: `/admin/tables/${phase04Ids.table}`
@@ -381,7 +397,9 @@ describe('phase 04 management workflows', () => {
       id: phase04Ids.table,
       qrPath: `/c/default/table/${phase04Ids.table}`
     })
-    expect(duplicate.statusCode).toBe(409)
+    expect(duplicate.statusCode).toBe(200)
+    expect(duplicate.json().table.id).toMatch(/^phase-04-table-\d+$/)
+    expect(duplicate.json().table.id).not.toBe(phase04Ids.table)
     expect(renamed.statusCode).toBe(200)
     expect(renamed.json().table.label).toBe('Renamed Phase 04 Table')
     expect(deactivated.statusCode).toBe(200)
@@ -465,5 +483,59 @@ describe('phase 04 management workflows', () => {
     expect(staffLogin.statusCode).toBe(200)
     expect(staffLogin.json().auth.memberships).toEqual([])
     expect(staffLogin.json().auth.activeCafe).toBeNull()
+  })
+
+  test('allows owner role edits but preserves at least one active owner', async () => {
+    await createPhase04StaffUser()
+    await setTestAdminRole('owner')
+    const ownerAccessToken = await loginAdmin(app)
+    const ownerHeaders = {
+      ...adminHeaders(ownerAccessToken),
+      'x-cafepos-cafe-id': defaultCafeId
+    }
+    const originalOwnerMembershipId = await getTestAdminMembershipId()
+    const secondOwner = await app.inject({
+      headers: ownerHeaders,
+      method: 'POST',
+      payload: {
+        email: phase04StaffEmail,
+        role: 'owner'
+      },
+      url: '/admin/staff'
+    })
+    const secondOwnerMembershipId = secondOwner.json().staffMember.membershipId as string
+    const demotedSecondOwner = await app.inject({
+      headers: ownerHeaders,
+      method: 'PATCH',
+      payload: {
+        role: 'admin'
+      },
+      url: `/admin/staff/${secondOwnerMembershipId}/role`
+    })
+    const demoteFinalOwner = await app.inject({
+      headers: ownerHeaders,
+      method: 'PATCH',
+      payload: {
+        role: 'admin'
+      },
+      url: `/admin/staff/${originalOwnerMembershipId}/role`
+    })
+    const deactivateFinalOwner = await app.inject({
+      headers: ownerHeaders,
+      method: 'PATCH',
+      payload: {
+        status: 'deactivated'
+      },
+      url: `/admin/staff/${originalOwnerMembershipId}/status`
+    })
+
+    expect(secondOwner.statusCode).toBe(200)
+    expect(secondOwner.json().staffMember.role).toBe('owner')
+    expect(demotedSecondOwner.statusCode).toBe(200)
+    expect(demotedSecondOwner.json().staffMember.role).toBe('admin')
+    expect(demoteFinalOwner.statusCode).toBe(409)
+    expect(demoteFinalOwner.json().error.message).toBe('A cafe must have at least one active owner.')
+    expect(deactivateFinalOwner.statusCode).toBe(409)
+    expect(deactivateFinalOwner.json().error.message).toBe('A cafe must have at least one active owner.')
   })
 })

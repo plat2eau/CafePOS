@@ -79,6 +79,10 @@ export class LiveHub {
     return this.adminClients.size + this.tableClients.size
   }
 
+  getCafeConnectionCount(cafeId: string) {
+    return this.clients().filter((client) => client.cafeId === cafeId).length
+  }
+
   hasHeartbeat() {
     return this.heartbeatInterval !== null
   }

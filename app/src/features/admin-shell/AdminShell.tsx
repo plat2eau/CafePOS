@@ -4,8 +4,16 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, type ReactNode } from 'react'
+import { RefreshCw } from 'lucide-react'
 import AdminProfileMenu, { type AdminProfileMenuAuth } from '@/components/AdminProfileMenu'
 import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
+import { ButtonSpinner } from '@/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger
+} from '@/components/ui/tooltip'
 import {
   adminShellNavGroups,
   canSeeAdminShellItem,
@@ -13,8 +21,13 @@ import {
 } from '@/features/admin-shell/navigation'
 
 type AdminShellCafe = {
+  id: string
   name: string
+  planCode?: string | null
+  planIsActive?: boolean | null
+  planName?: string | null
   role: AdminShellRole
+  slug: string
   status: string
 }
 
@@ -34,17 +47,42 @@ function AdminShellIdleStatus() {
 }
 
 function AdminShellLiveStatus() {
+  const router = useRouter()
   const sync = useAdminLiveSync()
+  const status = sync.error ? 'Sync issue' : sync.isLoading ? 'Syncing' : 'Live'
+  const state = sync.error ? 'error' : sync.isLoading ? 'loading' : 'online'
 
-  if (sync.error) {
-    return <span className="adminShellStatus" data-state="error">Sync issue</span>
+  function refreshAppData() {
+    router.refresh()
+    void sync.refreshOverview()
   }
 
-  if (sync.isLoading) {
-    return <span className="adminShellStatus" data-state="loading">Syncing</span>
-  }
-
-  return <span className="adminShellStatus" data-state="online">Live</span>
+  return (
+    <span className="adminShellLiveControls">
+      <span className="adminShellStatus" data-state={state}>{status}</span>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="adminShellRefreshButton"
+              aria-label="Refresh app data"
+              data-state={state}
+              disabled={sync.isLoading}
+              onClick={refreshAppData}
+            >
+              {sync.isLoading ? (
+                <ButtonSpinner className="size-4" />
+              ) : (
+                <RefreshCw aria-hidden="true" className="size-4" strokeWidth={2.25} />
+              )}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Refresh app data</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </span>
+  )
 }
 
 export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: AdminShellProps) {
@@ -52,10 +90,11 @@ export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: 
   const router = useRouter()
   const isLoginPage = pathname === '/admin/login' || pathname.startsWith('/admin/login/')
   const isCafeSelectionPage = pathname === '/admin/cafe' || pathname.startsWith('/admin/cafe/')
-  const hasSidebar = Boolean(activeCafe && !isCafeSelectionPage)
+  const hasActivePlan = Boolean(activeCafe?.planCode && activeCafe.planIsActive)
+  const hasSidebar = Boolean(activeCafe && hasActivePlan && !isCafeSelectionPage)
   const visibleGroups = useMemo(
     () =>
-      activeCafe
+      activeCafe && hasActivePlan
         ? adminShellNavGroups
             .map((group) => ({
               ...group,
@@ -63,7 +102,7 @@ export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: 
             }))
             .filter((group) => group.items.length > 0)
         : [],
-    [activeCafe]
+    [activeCafe, hasActivePlan]
   )
 
   useEffect(() => {
@@ -142,8 +181,8 @@ export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: 
             {hasLiveSync ? <AdminShellLiveStatus /> : <AdminShellIdleStatus />}
             <AdminProfileMenu
               auth={auth}
+              cafe={activeCafe}
               canSwitchCafe={Boolean(auth?.canSwitchCafe)}
-              currentCafeName={activeCafe?.name ?? null}
             />
           </div>
         </header>

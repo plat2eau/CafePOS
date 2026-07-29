@@ -2,7 +2,6 @@ import { tableRequestSchema } from '@cafepos/backend-contract'
 
 export function parseTableForm(formData: FormData) {
   return tableRequestSchema.safeParse({
-    id: String(formData.get('id') ?? '').trim(),
     label: String(formData.get('label') ?? '').trim()
   })
 }

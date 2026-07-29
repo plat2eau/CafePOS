@@ -16,6 +16,11 @@ import { useKotPrintWorkflow } from '@/features/admin-console/useKotPrintWorkflo
 import { useReceiptPrintWorkflow } from '@/features/admin-console/useReceiptPrintWorkflow'
 import { useSettlementWorkflow } from '@/features/admin-console/useSettlementWorkflow'
 import { FlashMessage } from '@/components/ui/flash-message'
+import {
+  businessDateToRange,
+  getBusinessDateParts,
+  normalizeBusinessTimezone
+} from '@/lib/business-day'
 import { buildReceiptPayloadForOrders, type ReceiptPayload } from '@/lib/receipt-print'
 import type {
   AdminConsoleProps,
@@ -36,12 +41,15 @@ type QuickReceiptTarget = {
 
 export default function AdminConsole({
   activeCafeSlug,
+  businessTimezone,
   menuCategories,
   menuItems,
   mode = 'orders',
+  receiptSettings,
   tables
 }: AdminConsoleProps) {
   const router = useRouter()
+  const processedOrderTimezone = normalizeBusinessTimezone(businessTimezone)
   const { overview: data, refreshOverview, setOverview: setData } = useAdminLiveSync()
   const [flash, setFlash] = useState<FlashState | null>(null)
   const [expandedTableId, setExpandedTableId] = useState<string | null>(null)
@@ -105,8 +113,21 @@ export default function AdminConsole({
     [data.orders]
   )
   const processedOrders = useMemo(
-    () => data.orders.filter((order) => order.status === 'served' || order.status === 'cancelled'),
-    [data.orders]
+    () => {
+      const today = getBusinessDateParts(new Date(), processedOrderTimezone, 4)
+      const { startAt, endAt } = businessDateToRange(today, processedOrderTimezone, 4)
+
+      return data.orders.filter((order) => {
+        if (order.status !== 'served' && order.status !== 'cancelled') {
+          return false
+        }
+
+        const createdAt = new Date(order.created_at)
+
+        return createdAt >= startAt && createdAt < endAt
+      })
+    },
+    [data.orders, processedOrderTimezone]
   )
 
   const serviceRequestsByTable = useMemo(() => {
@@ -142,6 +163,7 @@ export default function AdminConsole({
     expandedTableId,
     setExpandedTableId,
     refreshOverview,
+    receiptSettings,
     setOverview: setData,
     setFlash,
     onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
@@ -185,7 +207,8 @@ export default function AdminConsole({
       label: tableLabel,
       payload: buildReceiptPayloadForOrders({
         guestName: session.guest_name,
-        orders
+        orders,
+        receiptSettings
       }),
       settlementTarget: {
         kind: 'table',
@@ -205,7 +228,8 @@ export default function AdminConsole({
       label,
       payload: buildReceiptPayloadForOrders({
         guestName: outCheck.customer_name,
-        orders: outCheck.orders
+        orders: outCheck.orders,
+        receiptSettings
       }),
       settlementTarget: {
         kind: 'outCheck',

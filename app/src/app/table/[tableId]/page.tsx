@@ -51,6 +51,7 @@ export default async function TablePage({ params, searchParams }: TablePageProps
     activeOrdererName,
     guestName: activeSession?.guest_name,
     orders,
+    receiptSettings: orderingData.receiptSettings,
     tableId
   })
 

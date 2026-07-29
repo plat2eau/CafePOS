@@ -4,6 +4,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
 import { invalidateAdminOverviewCache } from '../admin-live/repository.js'
+import {
+  assertCafeCanMutate,
+  assertCafeCanPlaceOrder
+} from '../entitlements/service.js'
+import { assertTenantHttpRateLimit } from '../entitlements/rate-limit.js'
 import { badRequest, resolveGuestTenantScope } from './route-context.js'
 import { placeTableOrder } from './repository.js'
 import { registerGuestSessionRoutes } from './session-routes.js'
@@ -29,6 +34,42 @@ export async function registerLiveOrderingRoutes(
 
     if (!scope) {
       return undefined
+    }
+
+    const rateLimitMessage = assertTenantHttpRateLimit(scope)
+
+    if (rateLimitMessage) {
+      return reply.status(429).send({
+        error: {
+          code: 'request_error',
+          message: rateLimitMessage,
+          requestId: request.id
+        }
+      })
+    }
+
+    const blockedMessage = await assertCafeCanMutate(options.database.pool, scope)
+
+    if (blockedMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: blockedMessage,
+          requestId: request.id
+        }
+      })
+    }
+
+    const limitMessage = await assertCafeCanPlaceOrder(options.database.pool, scope)
+
+    if (limitMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: limitMessage,
+          requestId: request.id
+        }
+      })
     }
 
     const result = await placeTableOrder(options.database.pool, scope, parsed.data, request.id)

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 
 import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { createRequireCafeMutation } from '../entitlements/service.js'
 import {
   createPurchaseItem,
   createVendor,
@@ -26,12 +27,13 @@ export async function registerVendorItemRoutes(
   options: VendorItemRoutesOptions
 ): Promise<void> {
   const requireCafeContext = createRequireCafeContext(options.database)
+  const requireCafeMutation = createRequireCafeMutation(options.database)
 
   app.get('/admin/vendors', { preHandler: requireCafeContext }, async (request) => {
     return getVendors(options.database.pool, request.cafe!)
   })
 
-  app.post('/admin/vendors', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.post('/admin/vendors', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const parsed = vendorRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid vendor payload.')
@@ -39,7 +41,7 @@ export async function registerVendorItemRoutes(
     return sendMutation(reply, await createVendor(options.database.pool, request.cafe!, parsed.data))
   })
 
-  app.patch('/admin/vendors/:vendorId', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.patch('/admin/vendors/:vendorId', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const params = request.params as { vendorId: string }
     const parsed = statusRequestSchema.safeParse(request.body)
 
@@ -58,7 +60,7 @@ export async function registerVendorItemRoutes(
     return getPurchaseItems(options.database.pool, request.cafe!)
   })
 
-  app.post('/admin/purchase-items', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.post('/admin/purchase-items', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const parsed = purchaseItemRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid purchase item payload.')
@@ -69,7 +71,7 @@ export async function registerVendorItemRoutes(
     )
   })
 
-  app.patch('/admin/purchase-items/:itemId', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.patch('/admin/purchase-items/:itemId', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const params = request.params as { itemId: string }
     const parsed = statusRequestSchema.safeParse(request.body)
 

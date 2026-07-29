@@ -53,6 +53,7 @@ export default async function TenantTablePage({ params, searchParams }: TenantTa
     activeOrdererName,
     guestName: activeSession?.guest_name,
     orders,
+    receiptSettings: orderingData.receiptSettings,
     tableId
   })
 

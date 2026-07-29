@@ -39,7 +39,7 @@ export async function findCafeTenantBySlug(
       select id, slug, name, status
       from public.cafes
       where slug = $1
-        and status in ('setup', 'trialing', 'active', 'past_due')
+        and status in ('setup', 'trialing', 'active', 'past_due', 'disabled')
       limit 1
     `,
     [slug]

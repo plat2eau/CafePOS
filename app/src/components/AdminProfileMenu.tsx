@@ -27,14 +27,20 @@ export type AdminProfileMenuAuth = {
 
 type AdminProfileMenuProps = {
   auth: AdminProfileMenuAuth | null
+  cafe?: {
+    id: string
+    name: string
+    role: string
+    slug: string
+    status: string
+  } | null
   canSwitchCafe?: boolean
-  currentCafeName?: string | null
 }
 
 export default function AdminProfileMenu({
   auth,
-  canSwitchCafe = false,
-  currentCafeName = null
+  cafe = null,
+  canSwitchCafe = false
 }: AdminProfileMenuProps) {
   const [isPending, setIsPending] = useState(false)
   const [selectedScheme, setSelectedScheme] = useState<ColorSchemeId>(defaultColorScheme)
@@ -86,11 +92,29 @@ export default function AdminProfileMenu({
         <DropdownMenuLabel className="adminProfileMenuGreeting">
           Hello, {userName}
         </DropdownMenuLabel>
-        {currentCafeName ? (
-          <p className="adminProfileMenuCafe" role="none">
+        {cafe ? (
+          <section className="adminProfileMenuCafe" aria-label="Cafe info">
             <span>Current cafe</span>
-            <strong>{currentCafeName}</strong>
-          </p>
+            <strong>{cafe.name}</strong>
+            <dl className="adminProfileMenuCafeDetails">
+              <div>
+                <dt>ID</dt>
+                <dd>{cafe.id}</dd>
+              </div>
+              <div>
+                <dt>Slug</dt>
+                <dd>{cafe.slug}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>{cafe.status}</dd>
+              </div>
+              <div>
+                <dt>Role</dt>
+                <dd>{cafe.role}</dd>
+              </div>
+            </dl>
+          </section>
         ) : null}
         {canSwitchCafe ? (
           <DropdownMenuItem asChild className="adminProfileMenuItem">

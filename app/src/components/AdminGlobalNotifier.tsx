@@ -1,16 +1,18 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { AdminNoticeCard } from '@/features/admin-notifier/AdminNoticeCard'
 import { useNotificationSound } from '@/features/admin-notifier/useNotificationSound'
 import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
 
 export default function AdminGlobalNotifier() {
+  const pathname = usePathname()
   const router = useRouter()
   const { dismissNotice, notices } = useAdminLiveSync()
   const sound = useNotificationSound()
   const lastNoticeIdsRef = useRef<Set<string>>(new Set())
+  const showGoToOrders = pathname !== '/admin/orders'
 
   useEffect(() => {
     const currentNoticeIds = new Set(notices.map((notice) => notice.id))
@@ -28,7 +30,7 @@ export default function AdminGlobalNotifier() {
     dismissNotice(id)
   }
 
-  function openSessions(id: string) {
+  function goToOrders(id: string) {
     dismissWithSoundStop(id)
     router.push('/admin/orders')
   }
@@ -48,7 +50,8 @@ export default function AdminGlobalNotifier() {
           key={notice.id}
           notice={notice}
           onDismiss={dismissWithSoundStop}
-          onOpenSessions={openSessions}
+          onGoToOrders={goToOrders}
+          showGoToOrders={showGoToOrders}
         />
       ))}
     </div>

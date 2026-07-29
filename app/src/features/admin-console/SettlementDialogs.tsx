@@ -120,6 +120,12 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
                       <strong>-{toPrice(receiptPayload.discountAmountCents)}</strong>
                     </SummaryRow>
                   ) : null}
+                  {receiptPayload?.taxPercentage && receiptPayload.taxAmountCents ? (
+                    <SummaryRow>
+                      <span>Tax ({receiptPayload.taxPercentage}%)</span>
+                      <strong>{toPrice(receiptPayload.taxAmountCents)}</strong>
+                    </SummaryRow>
+                  ) : null}
                   {receiptPayload ? (
                     <SummaryRow variant="total">
                       <span>Receipt total</span>

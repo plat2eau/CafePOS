@@ -1,12 +1,14 @@
 import type pg from 'pg'
 import type {
   AdminStaffMember,
+  StaffCreateRequest,
   StaffInviteRequest,
   StaffRoleRequest,
   StaffStatusRequest
 } from '@cafepos/backend-contract'
 
 import type { CafeRequestContext } from '../../infra/http/admin-auth.js'
+import { hashPassword } from '../auth/passwords.js'
 
 type StaffMemberRow = {
   membership_id: string
@@ -34,6 +36,29 @@ function toStaffMember(row: StaffMemberRow): AdminStaffMember {
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at)
   }
+}
+
+async function isFinalActiveOwner(
+  pool: pg.Pool,
+  cafeId: string,
+  membershipId: string
+): Promise<boolean> {
+  const result = await pool.query<{
+    active_owner_count: string
+    target_is_active_owner: boolean
+  }>(
+    `
+      select
+        count(*) filter (where role = 'owner' and status = 'active') as active_owner_count,
+        coalesce(bool_or(id = $2 and role = 'owner' and status = 'active'), false) as target_is_active_owner
+      from public.cafe_memberships
+      where cafe_id = $1
+    `,
+    [cafeId, membershipId]
+  )
+  const row = result.rows[0]
+
+  return Boolean(row?.target_is_active_owner) && Number(row?.active_owner_count ?? 0) <= 1
 }
 
 export async function getAdminStaffMembers(pool: pg.Pool, context: CafeRequestContext) {
@@ -103,12 +128,79 @@ export async function inviteStaffMember(
   return result.rows[0] ? { ok: true, staffMember: toStaffMember(result.rows[0]) } : null
 }
 
+export async function createStaffMember(
+  pool: pg.Pool,
+  context: CafeRequestContext,
+  input: StaffCreateRequest
+) {
+  const client = await pool.connect()
+  const email = input.email.trim().toLowerCase()
+  const { hash, salt } = await hashPassword(input.password)
+
+  try {
+    await client.query('begin')
+    const userResult = await client.query<{ id: string }>(
+      `
+        insert into public.admin_users (email, password_hash, password_salt, display_name)
+        values ($1, $2, $3, $4)
+        on conflict (email) do nothing
+        returning id
+      `,
+      [email, hash, salt, input.displayName]
+    )
+    const userId = userResult.rows[0]?.id
+
+    if (!userId) {
+      await client.query('rollback')
+      return 'user_exists'
+    }
+
+    const staffResult = await client.query<StaffMemberRow>(
+      `
+        with upserted as (
+          insert into public.cafe_memberships (cafe_id, user_id, role, status)
+          values ($1, $2, $3, 'active')
+          on conflict (cafe_id, user_id) do update
+          set role = excluded.role,
+              status = 'active',
+              updated_at = now()
+          returning id, user_id, role, status, created_at, updated_at
+        )
+        select
+          upserted.id as membership_id,
+          users.id as user_id,
+          users.email,
+          users.display_name,
+          upserted.role,
+          upserted.status,
+          upserted.created_at,
+          upserted.updated_at
+        from upserted
+        join public.admin_users as users on users.id = upserted.user_id
+      `,
+      [context.cafeId, userId, input.role]
+    )
+
+    await client.query('commit')
+    return { ok: true, staffMember: toStaffMember(staffResult.rows[0]) }
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
 export async function updateStaffMemberRole(
   pool: pg.Pool,
   context: CafeRequestContext,
   membershipId: string,
   input: StaffRoleRequest
 ) {
+  if (input.role !== 'owner' && await isFinalActiveOwner(pool, context.cafeId, membershipId)) {
+    return 'last_owner'
+  }
+
   const result = await pool.query<StaffMemberRow>(
     `
       with updated as (
@@ -117,7 +209,6 @@ export async function updateStaffMemberRole(
             updated_at = now()
         where cafe_id = $1
           and id = $2
-          and role <> 'owner'
         returning id, user_id, role, status, created_at, updated_at
       )
       select
@@ -144,6 +235,13 @@ export async function updateStaffMemberStatus(
   membershipId: string,
   input: StaffStatusRequest
 ) {
+  if (
+    input.status === 'deactivated' &&
+    await isFinalActiveOwner(pool, context.cafeId, membershipId)
+  ) {
+    return 'last_owner'
+  }
+
   const result = await pool.query<StaffMemberRow>(
     `
       with updated as (
@@ -152,8 +250,6 @@ export async function updateStaffMemberStatus(
             updated_at = now()
         where cafe_id = $1
           and id = $2
-          and role <> 'owner'
-          and user_id <> $4
         returning id, user_id, role, status, created_at, updated_at
       )
       select
@@ -168,7 +264,7 @@ export async function updateStaffMemberStatus(
       from updated
       join public.admin_users as users on users.id = updated.user_id
     `,
-    [context.cafeId, membershipId, input.status, context.userId]
+    [context.cafeId, membershipId, input.status]
   )
 
   return result.rows[0] ? { ok: true, staffMember: toStaffMember(result.rows[0]) } : null

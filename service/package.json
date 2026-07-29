@@ -17,6 +17,7 @@
     "db:status": "tsx src/db/cli.ts status",
     "db:tables": "tsx src/db/cli.ts tables",
     "db:create-admin": "tsx src/db/cli.ts create-admin",
+    "db:provision-cafe": "tsx src/db/cli.ts provision-cafe",
     "db:reset": "tsx src/db/cli.ts reset",
     "config:validate": "tsx src/db/cli.ts config:validate",
     "config:sync": "tsx src/db/cli.ts config:sync"

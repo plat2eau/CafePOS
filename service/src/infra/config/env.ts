@@ -8,6 +8,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:3000'),
   SERVICE_HOST: z.string().min(1).default('0.0.0.0'),
+  SUPPORT_CONSOLE_KEY: z.string().min(16).optional(),
   PORT: z.coerce.number().int().positive().default(4000)
 })
 

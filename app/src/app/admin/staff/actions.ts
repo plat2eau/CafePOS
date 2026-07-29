@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import {
+  staffCreateRequestSchema,
   staffInviteRequestSchema,
   staffRoleRequestSchema,
   staffStatusRequestSchema
@@ -42,6 +43,36 @@ export async function inviteStaffAction(
   revalidatePath('/admin/staff')
 
   return { ok: true, message: 'Staff access granted.' }
+}
+
+export async function createStaffAction(
+  _previousState: StaffFormState,
+  formData: FormData
+): Promise<StaffFormState> {
+  const auth = await requireAdminAuth()
+  const denied = ensureOwner(auth.activeCafe?.role)
+
+  if (denied) return denied
+
+  const displayName = String(formData.get('displayName') ?? '').trim()
+  const parsed = staffCreateRequestSchema.safeParse({
+    email: formData.get('email'),
+    displayName: displayName || null,
+    password: formData.get('password'),
+    role: formData.get('role')
+  })
+
+  if (!parsed.success) {
+    return { ok: false, message: 'Enter a valid email, password, and staff role.' }
+  }
+
+  const result = await backend.staff.createStaff(parsed.data)
+
+  if (!result.ok) return { ok: false, message: result.message }
+
+  revalidatePath('/admin/staff')
+
+  return { ok: true, message: 'Staff user created.' }
 }
 
 export async function updateStaffRoleAction(

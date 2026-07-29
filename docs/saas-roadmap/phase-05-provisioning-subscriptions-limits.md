@@ -136,6 +136,7 @@ Support console access should be separate from normal cafe memberships.
 Goal:
 
 - Decide what `trialing`, `active`, `past_due`, and `disabled` mean before coding gates.
+- Artifact: [Manual Plan and Cafe Status Policy](phase-05/manual-plan-and-status-policy.md).
 
 Stop when:
 
@@ -150,6 +151,9 @@ Verify:
 Goal:
 
 - Store manual plan, subscription status, and basic limits.
+- Artifacts:
+  - `service/migrations/0013_subscription_entitlements.sql`
+  - `service/seeds/0002_development_subscription_seed.sql`
 
 Stop when:
 
@@ -165,6 +169,8 @@ Verify:
 Goal:
 
 - Create a cafe, owner membership, settings, default menu, and default tables without manual SQL.
+- Artifact: `npm run db:provision-cafe -w service`.
+- Operator notes: [Internal Provisioning Command](phase-05/provisioning-command.md).
 
 Stop when:
 
@@ -179,6 +185,10 @@ Verify:
 Goal:
 
 - Block operational mutations for disabled cafes.
+- Artifacts:
+  - `service/src/domains/entitlements/service.ts`
+  - `service/tests/integration/entitlement-status-gate.test.ts`
+  - `tests/unit/entitlements.test.ts`
 
 Stop when:
 
@@ -194,6 +204,11 @@ Verify:
 Goal:
 
 - Apply limits for staff, active tables, active menu items/categories, and order volume.
+- Artifacts:
+  - `service/src/domains/entitlements/service.ts`
+  - `service/migrations/0014_default_cafe_subscription.sql`
+  - `service/migrations/0015_backfill_existing_cafe_subscriptions.sql`
+  - `service/tests/integration/entitlement-status-gate.test.ts`
 
 Stop when:
 
@@ -208,6 +223,14 @@ Verify:
 Goal:
 
 - Protect shared infrastructure per cafe/user.
+- Artifacts:
+  - `service/src/domains/entitlements/rate-limit.ts`
+  - `service/src/live/route-helpers.ts`
+  - `service/src/live/hub.ts`
+  - `service/src/live/tickets.ts`
+  - `service/tests/integration/entitlement-status-gate.test.ts`
+  - `tests/unit/entitlements.test.ts`
+  - `tests/unit/live-hub-tenant-scope.test.ts`
 
 Stop when:
 
@@ -222,6 +245,12 @@ Verify:
 Goal:
 
 - Let an internal operator view and manage cafe status.
+- Artifacts:
+  - `SUPPORT_CONSOLE_KEY`
+  - `service/src/domains/support-console/routes.ts`
+  - `service/src/domains/support-console/repository.ts`
+  - `service/tests/integration/support-console.test.ts`
+  - [Minimal Support Console](phase-05/support-console.md)
 
 Stop when:
 

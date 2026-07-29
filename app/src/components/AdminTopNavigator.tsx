@@ -36,8 +36,13 @@ function isActiveTab(pathname: string, href: string) {
 type AdminTopNavigatorProps = {
   auth: AdminProfileMenuAuth | null
   activeCafe: {
+    id: string
     name: string
+    planCode?: string | null
+    planIsActive?: boolean | null
+    planName?: string | null
     role: string
+    slug: string
     status: string
   } | null
 }
@@ -100,8 +105,8 @@ export default function AdminTopNavigator({ activeCafe, auth }: AdminTopNavigato
           ) : null}
           <AdminProfileMenu
             auth={auth}
+            cafe={activeCafe}
             canSwitchCafe={Boolean(auth?.canSwitchCafe)}
-            currentCafeName={activeCafe?.name ?? null}
           />
         </div>
       </div>

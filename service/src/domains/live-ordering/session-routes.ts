@@ -13,6 +13,8 @@ import {
   getTableId,
   resolveGuestTenantScope
 } from './route-context.js'
+import { assertCafeCanMutate } from '../entitlements/service.js'
+import { assertTenantHttpRateLimit } from '../entitlements/rate-limit.js'
 import {
   createOrRefreshTableSession,
   createTableServiceRequest,
@@ -73,6 +75,28 @@ function createSessionCreateHandler(options: GuestSessionRoutesOptions) {
     if (!scope) {
       return undefined
     }
+    const rateLimitMessage = assertTenantHttpRateLimit(scope)
+
+    if (rateLimitMessage) {
+      return reply.status(429).send({
+        error: {
+          code: 'request_error',
+          message: rateLimitMessage,
+          requestId: request.id
+        }
+      })
+    }
+    const blockedMessage = await assertCafeCanMutate(options.database.pool, scope)
+
+    if (blockedMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: blockedMessage,
+          requestId: request.id
+        }
+      })
+    }
     const result = await createOrRefreshTableSession(
       options.database.pool,
       scope,
@@ -129,6 +153,28 @@ function createServiceRequestHandler(options: GuestSessionRoutesOptions) {
     }
     if (!scope) {
       return undefined
+    }
+    const rateLimitMessage = assertTenantHttpRateLimit(scope)
+
+    if (rateLimitMessage) {
+      return reply.status(429).send({
+        error: {
+          code: 'request_error',
+          message: rateLimitMessage,
+          requestId: request.id
+        }
+      })
+    }
+    const blockedMessage = await assertCafeCanMutate(options.database.pool, scope)
+
+    if (blockedMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: blockedMessage,
+          requestId: request.id
+        }
+      })
     }
     const result = await createTableServiceRequest(
       options.database.pool,

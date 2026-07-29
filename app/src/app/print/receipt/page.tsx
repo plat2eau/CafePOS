@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation'
 import ReceiptPrintActions from '@/components/ReceiptPrintActions'
 import {
   buildReceiptQrValue,
-  cafeReceiptHeader,
   formatReceiptTimestamp,
+  getReceiptDisplaySettings,
   getReceiptDiscountLabel,
+  getReceiptTaxRegistrationLine,
   toReceiptPrice
 } from '@/lib/receipt-print'
 import { verifyReceiptToken } from '@/lib/receipt-print-server'
@@ -32,6 +33,8 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
 
   const responsePath = `/api/print/receipt?token=${encodeURIComponent(token)}`
   const discountLabel = getReceiptDiscountLabel(payload)
+  const receiptSettings = getReceiptDisplaySettings(payload)
+  const taxRegistrationLine = getReceiptTaxRegistrationLine(payload)
   const qrCodeDataUrl = await QRCode.toDataURL(buildReceiptQrValue(payload), {
     margin: 1,
     width: 240
@@ -46,9 +49,11 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
 
         <article className="receiptPaperCard">
           <header className="receiptHeader">
-            <h1>{cafeReceiptHeader.name}</h1>
-            <p>{cafeReceiptHeader.address}</p>
-            <p>{cafeReceiptHeader.phone}</p>
+            <h1>{receiptSettings.name}</h1>
+            {receiptSettings.address ? <p>{receiptSettings.address}</p> : null}
+            {receiptSettings.phone ? <p>{receiptSettings.phone}</p> : null}
+            {receiptSettings.receiptHeader ? <p>{receiptSettings.receiptHeader}</p> : null}
+            {taxRegistrationLine ? <p>{taxRegistrationLine}</p> : null}
           </header>
 
           <div className="receiptRule" />
@@ -112,6 +117,16 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
             </>
           ) : null}
 
+          {payload.taxPercentage && payload.taxAmountCents ? (
+            <>
+              <div className="summaryRow receiptDiscountRow">
+                <span>{receiptSettings.taxRegistrationLabel ?? 'Tax'} ({payload.taxPercentage}%)</span>
+                <strong>{toReceiptPrice(payload.taxAmountCents)}</strong>
+              </div>
+              <div className="receiptRule" />
+            </>
+          ) : null}
+
           <div className="summaryRow receiptGrandTotal">
             <strong>Grand total</strong>
             <strong>{toReceiptPrice(payload.grandTotalCents)}</strong>
@@ -129,6 +144,7 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
               height={240}
               unoptimized
             />
+            {receiptSettings.receiptFooter ? <p>{receiptSettings.receiptFooter}</p> : null}
           </div>
         </article>
       </section>

@@ -1,5 +1,6 @@
 import {
   menuItemAvailabilityRequestSchema,
+  menuItemOrderRequestSchema,
   menuItemRequestSchema
 } from '@cafepos/backend-contract'
 import type { FastifyInstance, FastifyReply } from 'fastify'
@@ -7,10 +8,16 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import { createRequireOwnerOrAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import {
+  assertCafeCanActivateMenuItem,
+  assertCafeCanCreateMenuItem,
+  createRequireCafeMutation
+} from '../entitlements/service.js'
+import {
   createMenuItem,
   getAdminMenuItems,
   updateMenuItem,
-  updateMenuItemAvailability
+  updateMenuItemAvailability,
+  updateMenuItemOrder
 } from './item-management-repository.js'
 
 type ItemManagementRoutesOptions = {
@@ -42,26 +49,75 @@ export async function registerItemManagementRoutes(
   options: ItemManagementRoutesOptions
 ): Promise<void> {
   const requireOwnerOrAdmin = createRequireOwnerOrAdmin(options.database)
+  const requireCafeMutation = createRequireCafeMutation(options.database)
 
   app.get('/admin/menu/items', { preHandler: requireOwnerOrAdmin }, async (request) => {
     return getAdminMenuItems(options.database.pool, request.cafe!)
   })
 
-  app.post('/admin/menu/items', { preHandler: requireOwnerOrAdmin }, async (request, reply) => {
+  app.post('/admin/menu/items', { preHandler: [requireOwnerOrAdmin, requireCafeMutation] }, async (request, reply) => {
     const parsed = menuItemRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid menu item payload.')
+    if (parsed.data.isAvailable) {
+      const limitMessage = await assertCafeCanCreateMenuItem(options.database.pool, request.cafe!)
+
+      if (limitMessage) {
+        return reply.status(403).send({
+          error: {
+            code: 'forbidden',
+            message: limitMessage,
+            requestId: request.id
+          }
+        })
+      }
+    }
 
     const result = await createMenuItem(options.database.pool, request.cafe!, parsed.data)
 
     return result ?? sendNotFound(reply, 'Menu category was not found.')
   })
 
-  app.patch('/admin/menu/items/:itemId', { preHandler: requireOwnerOrAdmin }, async (request, reply) => {
+  app.patch(
+    '/admin/menu/items/order',
+    { preHandler: [requireOwnerOrAdmin, requireCafeMutation] },
+    async (request, reply) => {
+      const parsed = menuItemOrderRequestSchema.safeParse(request.body)
+
+      if (!parsed.success) return sendBadRequest(reply, 'Invalid menu item order payload.')
+
+      const result = await updateMenuItemOrder(
+        options.database.pool,
+        request.cafe!,
+        parsed.data
+      )
+
+      return result ?? sendNotFound(reply, 'Menu item or category was not found.')
+    }
+  )
+
+  app.patch('/admin/menu/items/:itemId', { preHandler: [requireOwnerOrAdmin, requireCafeMutation] }, async (request, reply) => {
     const params = request.params as { itemId: string }
     const parsed = menuItemRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid menu item payload.')
+    if (parsed.data.isAvailable) {
+      const limitMessage = await assertCafeCanActivateMenuItem(
+        options.database.pool,
+        request.cafe!,
+        params.itemId
+      )
+
+      if (limitMessage) {
+        return reply.status(403).send({
+          error: {
+            code: 'forbidden',
+            message: limitMessage,
+            requestId: request.id
+          }
+        })
+      }
+    }
 
     const result = await updateMenuItem(
       options.database.pool,
@@ -75,12 +131,29 @@ export async function registerItemManagementRoutes(
 
   app.patch(
     '/admin/menu/items/:itemId/availability',
-    { preHandler: requireOwnerOrAdmin },
+      { preHandler: [requireOwnerOrAdmin, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { itemId: string }
       const parsed = menuItemAvailabilityRequestSchema.safeParse(request.body)
 
       if (!parsed.success) return sendBadRequest(reply, 'Invalid menu item availability payload.')
+      if (parsed.data.isAvailable) {
+        const limitMessage = await assertCafeCanActivateMenuItem(
+          options.database.pool,
+          request.cafe!,
+          params.itemId
+        )
+
+        if (limitMessage) {
+          return reply.status(403).send({
+            error: {
+              code: 'forbidden',
+              message: limitMessage,
+              requestId: request.id
+            }
+          })
+        }
+      }
 
       const result = await updateMenuItemAvailability(
         options.database.pool,

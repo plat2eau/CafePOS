@@ -1,14 +1,27 @@
 'use client'
 
-import { useActionState, useRef } from 'react'
+import { useActionState, useRef, useState } from 'react'
 import type { AdminTable } from '@cafepos/backend-contract'
+import { Link } from 'lucide-react'
+import { toast } from 'sonner'
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  ManagementDestructiveDialog,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger
+} from '@/components/ui/tooltip'
+import {
+  ManagementActionBar,
+  ManagementAvailabilitySwitch,
+  ManagementDrawer,
+  ManagementDrawerFooter,
   ManagementEmptyState,
+  ManagementFormField,
+  ManagementRowEditButton,
+  ManagementRowSelector,
   ManagementTable,
   useSuccessToast
 } from '@/features/management-ui'
@@ -26,81 +39,132 @@ type TableManagementViewProps = {
   updateStatusAction: TableAction
 }
 
+type TableFormMode = 'create' | 'edit' | null
+
 function StateMessage({ state }: { state: TableFormState }) {
   useSuccessToast(state)
 
   return !state.ok && state.message ? <Alert variant="destructive">{state.message}</Alert> : null
 }
 
-function CreateTableForm({ action }: { action: TableAction }) {
+function TableEditorForm({
+  action,
+  mode,
+  onCancel,
+  table
+}: {
+  action: TableAction
+  mode: Exclude<TableFormMode, null>
+  onCancel: () => void
+  table?: AdminTable
+}) {
   const [state, formAction, isPending] = useActionState(action, initialTableFormState)
 
   return (
-    <form action={formAction} className="grid gap-3 rounded-lg border border-border bg-card p-3 sm:grid-cols-[160px_minmax(0,1fr)_auto]">
-      <Input name="id" placeholder="table-1" aria-label="Table ID" required />
-      <Input name="label" placeholder="Table 1" aria-label="Display label" required />
-      <Button type="submit" disabled={isPending} data-loading={isPending ? 'true' : undefined}>
-        {isPending ? 'Creating...' : 'Create'}
-      </Button>
-      <div className="sm:col-span-3">
-        <StateMessage state={state} />
-      </div>
+    <form action={formAction} className="flex min-h-full flex-col gap-4">
+      {table ? <input type="hidden" name="tableId" value={table.id} /> : null}
+      <ManagementFormField
+        htmlFor="table-label"
+        label="Display label"
+        description="Name shown to staff and guests."
+        error={state.fieldErrors?.label}
+      >
+        <Input
+          id="table-label"
+          name="label"
+          defaultValue={table?.label ?? ''}
+          placeholder="Table 1"
+          required
+        />
+      </ManagementFormField>
+      <StateMessage state={state} />
+      <ManagementDrawerFooter>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isPending} data-loading={isPending ? 'true' : undefined}>
+          {isPending ? 'Saving...' : mode === 'create' ? 'Create table' : 'Save table'}
+        </Button>
+      </ManagementDrawerFooter>
     </form>
   )
 }
 
-function TableRowForm({
+function TableAvailabilityToggle({
   table,
-  updateAction,
   updateStatusAction
 }: {
   table: AdminTable
-  updateAction: TableAction
   updateStatusAction: TableAction
 }) {
-  const [state, formAction, isPending] = useActionState(updateAction, initialTableFormState)
   const [statusState, statusFormAction, isStatusPending] = useActionState(
     updateStatusAction,
     initialTableFormState
   )
   const statusFormRef = useRef<HTMLFormElement>(null)
+  const nextStatusRef = useRef<HTMLInputElement>(null)
+
+  useSuccessToast(statusState)
+
+  function submitStatus(isActive: boolean) {
+    if (nextStatusRef.current) {
+      nextStatusRef.current.value = String(isActive)
+    }
+
+    statusFormRef.current?.requestSubmit()
+  }
 
   return (
-    <div className="flex min-w-[560px] flex-col gap-3 py-1">
-      <form action={formAction} className="grid gap-2 sm:grid-cols-[160px_minmax(0,1fr)_auto]">
+    <div className="flex flex-col gap-1">
+      <form action={statusFormAction} ref={statusFormRef}>
         <input type="hidden" name="tableId" value={table.id} />
-        <Input name="id" defaultValue={table.id} aria-label={`${table.label} ID`} readOnly />
-        <Input name="label" defaultValue={table.label} aria-label={`${table.label} label`} required />
-        <Button type="submit" variant="secondary" disabled={isPending}>
-          {isPending ? 'Saving...' : 'Save'}
-        </Button>
+        <input ref={nextStatusRef} type="hidden" name="isActive" value={String(table.isActive)} />
+        <ManagementAvailabilitySwitch
+          checked={table.isActive}
+          isPending={isStatusPending}
+          label={`${table.isActive ? 'Hide' : 'Show'} ${table.label}`}
+          onCheckedChange={submitStatus}
+        />
       </form>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 flex-1" />
-        <form action={statusFormAction} ref={statusFormRef}>
-          <input type="hidden" name="tableId" value={table.id} />
-          <input type="hidden" name="isActive" value={String(!table.isActive)} />
-          {table.isActive ? (
-            <ManagementDestructiveDialog
-              title="Deactivate table?"
-              description="This hides the table from active setup while preserving historical sessions and orders."
-              actionLabel="Deactivate"
-              onConfirm={() => statusFormRef.current?.requestSubmit()}
-            >
-              <Button type="button" variant="outline" disabled={isStatusPending}>
-                Deactivate
-              </Button>
-            </ManagementDestructiveDialog>
-          ) : (
-            <Button type="submit" variant="secondary" disabled={isStatusPending}>
-              Reactivate
-            </Button>
-          )}
-        </form>
-      </div>
-      <StateMessage state={state} />
-      <StateMessage state={statusState} />
+      {!statusState.ok && statusState.message ? (
+        <p className="m-0 text-sm text-destructive">{statusState.message}</p>
+      ) : null}
     </div>
+  )
+}
+
+function CopyTableLinkButton({ table }: { table: AdminTable }) {
+  async function copyLink() {
+    const href = `${window.location.origin}${table.qrPath}`
+
+    try {
+      await navigator.clipboard.writeText(href)
+      toast.success(`${table.label} link copied.`)
+    } catch {
+      toast.error('Could not copy table link.')
+    }
+  }
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-9 border border-[rgb(var(--accent-rgb)/0.22)] bg-[rgb(var(--accent-rgb)/0.08)] text-primary shadow-none transition-colors hover:border-[rgb(var(--accent-rgb)/0.35)] hover:bg-[rgb(var(--accent-rgb)/0.14)] hover:text-primary focus-visible:ring-[rgb(var(--accent-rgb)/0.24)]"
+            aria-label={`Copy link for ${table.label}`}
+            onClick={() => {
+              void copyLink()
+            }}
+          >
+            <Link className="size-4" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Copy link</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   )
 }
 
@@ -110,12 +174,55 @@ export function TableManagementView({
   updateAction,
   updateStatusAction
 }: TableManagementViewProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(tables[0]?.id ?? null)
+  const [formMode, setFormMode] = useState<TableFormMode>(null)
+  const selectedTable = tables.find((table) => table.id === selectedId) ?? null
+  const editorAction = formMode === 'edit' ? updateAction : createAction
+  const drawerTitle = formMode === 'edit' ? 'Edit table' : 'Create table'
+
   return (
     <div className="flex flex-col gap-4">
-      <CreateTableForm action={createAction} />
+      <ManagementActionBar
+        actions={
+          <>
+            <Button type="button" onClick={() => setFormMode('create')}>
+              Create
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!selectedTable}
+              onClick={() => setFormMode('edit')}
+            >
+              Edit
+            </Button>
+          </>
+        }
+      />
+      <ManagementDrawer
+        open={Boolean(formMode)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setFormMode(null)
+          }
+        }}
+        title={drawerTitle}
+        description="Manage table labels and QR paths."
+      >
+        {formMode ? (
+          <TableEditorForm
+            key={`${formMode}-${selectedTable?.id ?? 'new'}`}
+            action={editorAction}
+            mode={formMode}
+            table={formMode === 'edit' ? selectedTable ?? undefined : undefined}
+            onCancel={() => setFormMode(null)}
+          />
+        ) : null}
+      </ManagementDrawer>
       <ManagementTable
         rows={tables}
         getRowKey={(table) => table.id}
+        selectedRowKey={selectedId}
         emptyState={
           <ManagementEmptyState
             title="No tables"
@@ -123,6 +230,19 @@ export function TableManagementView({
           />
         }
         columns={[
+          {
+            key: 'select',
+            header: '',
+            className: 'w-10',
+            render: (table) => (
+              <ManagementRowSelector
+                checked={selectedId === table.id}
+                value={table.id}
+                ariaLabel={`Select ${table.label}`}
+                onSelect={() => setSelectedId(table.id)}
+              />
+            )
+          },
           {
             key: 'table',
             header: 'Table',
@@ -140,22 +260,26 @@ export function TableManagementView({
           },
           {
             key: 'status',
-            header: 'Status',
+            header: 'Availability',
             render: (table) => (
-              <Badge variant={table.isActive ? 'success' : 'muted'}>
-                {table.isActive ? 'Active' : 'Inactive'}
-              </Badge>
+              <TableAvailabilityToggle table={table} updateStatusAction={updateStatusAction} />
             )
           },
           {
-            key: 'actions',
-            header: 'Edit',
+            key: 'edit',
+            header: '',
+            className: 'w-[88px] text-right',
             render: (table) => (
-              <TableRowForm
-                table={table}
-                updateAction={updateAction}
-                updateStatusAction={updateStatusAction}
-              />
+              <div className="flex justify-end gap-2">
+                <CopyTableLinkButton table={table} />
+                <ManagementRowEditButton
+                  label={`Edit ${table.label}`}
+                  onClick={() => {
+                    setSelectedId(table.id)
+                    setFormMode('edit')
+                  }}
+                />
+              </div>
             )
           }
         ]}

@@ -3,8 +3,9 @@ import { requireActiveAdminCafe } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 
 export default async function AdminTablesPage() {
-  const [auth, menuCategories, menuItems, tables] = await Promise.all([
+  const [auth, settings, menuCategories, menuItems, tables] = await Promise.all([
     requireActiveAdminCafe(),
+    backend.cafeSettings.getSettings(),
     backend.menu.getCategories(),
     backend.menu.getItems(),
     backend.menu.getTables()
@@ -18,6 +19,7 @@ export default async function AdminTablesPage() {
           mode="tables"
           menuCategories={menuCategories}
           menuItems={menuItems}
+          receiptSettings={settings}
           tables={tables}
         />
       </section>

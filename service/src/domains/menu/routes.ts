@@ -8,6 +8,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { createRequireOwnerOrAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import {
+  assertCafeCanActivateMenuCategory,
+  assertCafeCanCreateMenuCategory,
+  createRequireCafeMutation
+} from '../entitlements/service.js'
+import {
   defaultCafeId,
   findCafeTenantBySlug
 } from '../tenancy/repository.js'
@@ -77,6 +82,7 @@ export async function registerMenuRoutes(
   options: MenuRoutesOptions
 ): Promise<void> {
   const requireOwnerOrAdmin = createRequireOwnerOrAdmin(options.database)
+  const requireCafeMutation = createRequireCafeMutation(options.database)
 
   app.get('/menu/categories', async (request, reply) => {
     const cafeId = await resolvePublicMenuCafeId(options, request, reply)
@@ -100,17 +106,28 @@ export async function registerMenuRoutes(
     return getAdminMenuCategories(options.database.pool, request.cafe!)
   })
 
-  app.post('/admin/menu/categories', { preHandler: requireOwnerOrAdmin }, async (request, reply) => {
+  app.post('/admin/menu/categories', { preHandler: [requireOwnerOrAdmin, requireCafeMutation] }, async (request, reply) => {
     const parsed = menuCategoryRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid menu category payload.')
+    const limitMessage = await assertCafeCanCreateMenuCategory(options.database.pool, request.cafe!)
+
+    if (limitMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: limitMessage,
+          requestId: request.id
+        }
+      })
+    }
 
     return createMenuCategory(options.database.pool, request.cafe!, parsed.data)
   })
 
   app.patch(
     '/admin/menu/categories/order',
-    { preHandler: requireOwnerOrAdmin },
+    { preHandler: [requireOwnerOrAdmin, requireCafeMutation] },
     async (request, reply) => {
       const parsed = menuCategoryOrderRequestSchema.safeParse(request.body)
 
@@ -128,7 +145,7 @@ export async function registerMenuRoutes(
 
   app.patch(
     '/admin/menu/categories/:categoryId',
-    { preHandler: requireOwnerOrAdmin },
+      { preHandler: [requireOwnerOrAdmin, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { categoryId: string }
       const parsed = menuCategoryRequestSchema.safeParse(request.body)
@@ -148,12 +165,29 @@ export async function registerMenuRoutes(
 
   app.patch(
     '/admin/menu/categories/:categoryId/status',
-    { preHandler: requireOwnerOrAdmin },
+      { preHandler: [requireOwnerOrAdmin, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { categoryId: string }
       const parsed = menuCategoryStatusRequestSchema.safeParse(request.body)
 
       if (!parsed.success) return sendBadRequest(reply, 'Invalid menu category status payload.')
+      if (parsed.data.isActive) {
+        const limitMessage = await assertCafeCanActivateMenuCategory(
+          options.database.pool,
+          request.cafe!,
+          params.categoryId
+        )
+
+        if (limitMessage) {
+          return reply.status(403).send({
+            error: {
+              code: 'forbidden',
+              message: limitMessage,
+              requestId: request.id
+            }
+          })
+        }
+      }
 
       const result = await updateMenuCategoryStatus(
         options.database.pool,

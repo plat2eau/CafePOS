@@ -16,6 +16,7 @@ import type {
   DeletePurchaseInput,
   MenuCategoryOrderMutationResult,
   MenuCategoryMutationResult,
+  MenuItemOrderMutationResult,
   MenuItemMutationResult,
   PurchaseItemMutationResult,
   PurchaseMutationResult,
@@ -142,6 +143,15 @@ export function createHttpBackend(): Backend {
       verifySession: notMigrated('auth.verifySession')
     },
     cafeSettings: {
+      getAccount: async () => {
+        const context = await getAdminRequestContext()
+        const response = await client.getCafeAccount(
+          context.accessToken,
+          { cafeId: context.cafeId }
+        )
+
+        return response.account
+      },
       getSettings: async () => {
         const context = await getAdminRequestContext()
         const response = await client.getCafeSettings(
@@ -234,6 +244,19 @@ export function createHttpBackend(): Backend {
         )
 
         return response.staff
+      },
+      createStaff: async (input): Promise<StaffMembershipMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.createStaff(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
       },
       inviteStaff: async (input): Promise<StaffMembershipMutationResult> => {
         try {
@@ -599,6 +622,19 @@ export function createHttpBackend(): Backend {
         try {
           const context = await getAdminRequestContext()
           return await client.updateMenuItemAvailability(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateItemOrder: async (input): Promise<MenuItemOrderMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateMenuItemOrder(
             context.accessToken,
             input,
             { cafeId: context.cafeId }

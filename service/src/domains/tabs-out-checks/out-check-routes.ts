@@ -5,6 +5,7 @@ import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
 import { invalidateAdminOverviewCache } from '../admin-live/repository.js'
+import { createRequireCafeMutation } from '../entitlements/service.js'
 import {
   closeOutCheck,
   getOutCheckReceipt,
@@ -23,10 +24,11 @@ export async function registerOutCheckRoutes(
   options: OutCheckRoutesOptions
 ): Promise<void> {
   const requireCafeContext = createRequireCafeContext(options.database)
+  const requireCafeMutation = createRequireCafeMutation(options.database)
 
   app.post(
     '/admin/tables/:tableId/session/:sessionId/transfer-to-tab',
-    { preHandler: requireCafeContext },
+    { preHandler: [requireCafeContext, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { sessionId: string; tableId: string }
       const parsed = transferToTabRequestSchema.safeParse(request.body)
@@ -66,7 +68,7 @@ export async function registerOutCheckRoutes(
 
   app.get(
     '/admin/out-checks/:outCheckId/receipt',
-    { preHandler: requireCafeContext },
+    { preHandler: [requireCafeContext, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { outCheckId: string }
       return sendMutation(
@@ -78,7 +80,7 @@ export async function registerOutCheckRoutes(
 
   app.post(
     '/admin/out-checks/:outCheckId/close',
-    { preHandler: requireCafeContext },
+    { preHandler: [requireCafeContext, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { outCheckId: string }
       const result = sendMutation(

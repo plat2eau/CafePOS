@@ -7,7 +7,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { SummaryRow } from '@/components/ui/summary-row'
-import type { ReceiptPayload } from '@/lib/receipt-print'
+import { getReceiptDisplaySettings, type ReceiptPayload } from '@/lib/receipt-print'
 import { toPrice } from './helpers'
 
 type ReceiptPrintDialogProps = {
@@ -34,6 +34,8 @@ export function ReceiptPrintDialog({
   printFrameUrl,
   target
 }: ReceiptPrintDialogProps) {
+  const receiptSettings = target ? getReceiptDisplaySettings(target.payload) : null
+
   return (
     <>
       <Dialog
@@ -75,8 +77,24 @@ export function ReceiptPrintDialog({
                   <span>Orders</span>
                   <strong>{target.payload.orders.length}</strong>
                 </SummaryRow>
+                <SummaryRow>
+                  <span>Amount total</span>
+                  <strong>{toPrice(target.payload.subtotalCents)}</strong>
+                </SummaryRow>
+                {target.payload.discountAmountCents ? (
+                  <SummaryRow>
+                    <span>Discount</span>
+                    <strong>-{toPrice(target.payload.discountAmountCents)}</strong>
+                  </SummaryRow>
+                ) : null}
+                {target.payload.taxPercentage && target.payload.taxAmountCents ? (
+                  <SummaryRow>
+                    <span>{receiptSettings?.taxRegistrationLabel ?? 'Tax'} ({target.payload.taxPercentage}%)</span>
+                    <strong>{toPrice(target.payload.taxAmountCents)}</strong>
+                  </SummaryRow>
+                ) : null}
                 <SummaryRow variant="total">
-                  <span>Total</span>
+                  <span>Grand total</span>
                   <strong>{toPrice(target.payload.grandTotalCents)}</strong>
                 </SummaryRow>
               </div>

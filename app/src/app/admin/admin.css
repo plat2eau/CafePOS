@@ -163,7 +163,9 @@ html[data-color-scheme='dark'] {
   position: relative;
   z-index: 1;
   margin: 0;
-  padding: 14px 14px 6px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+  padding: 14px 14px 10px;
   color: var(--text);
   font-size: 0.94rem;
   font-weight: 800;
@@ -179,9 +181,9 @@ html[data-color-scheme='dark'] {
   flex-direction: column;
   gap: 3px;
   margin: 0;
-  border: 0;
-  background: transparent;
-  padding: 0 14px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent-soft) 28%, transparent);
+  padding: 10px 14px 12px;
 }
 
 .adminProfileMenuCafe span {
@@ -194,6 +196,39 @@ html[data-color-scheme='dark'] {
   color: var(--text);
   font-size: 0.92rem;
   overflow-wrap: anywhere;
+}
+
+.adminProfileMenuCafeDetails {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.adminProfileMenuCafeDetails div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.adminProfileMenuCafeDetails dt,
+.adminProfileMenuCafeDetails dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.adminProfileMenuCafeDetails dt {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.adminProfileMenuCafeDetails dd {
+  color: var(--text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-transform: none;
 }
 
 .adminProfileMenuItem,
@@ -524,10 +559,10 @@ html[data-color-scheme='dark'] {
 
 .hiddenPrintFrame {
   position: fixed;
-  right: 0;
-  bottom: 0;
-  width: 0;
-  height: 0;
+  left: -10000px;
+  top: 0;
+  width: 420px;
+  height: 900px;
   border: 0;
   opacity: 0;
   pointer-events: none;

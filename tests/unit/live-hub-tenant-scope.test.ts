@@ -68,6 +68,9 @@ describe('LiveHub tenant scope', () => {
       tableId: 'phase-03-table',
       type: 'table.orders.changed'
     })
+    expect(hub.getCafeConnectionCount('44444444-4444-4444-8444-444444444444')).toBe(2)
+    expect(hub.getCafeConnectionCount('55555555-5555-4555-8555-555555555555')).toBe(2)
+    expect(hub.getCafeConnectionCount('66666666-6666-4666-8666-666666666666')).toBe(0)
 
     hub.close()
   })

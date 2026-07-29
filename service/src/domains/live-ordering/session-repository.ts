@@ -297,53 +297,73 @@ export async function getTableOrderingPageData(
     tableId: string
   }
 ): Promise<TableOrderingPageData> {
-  const [tableResult, activeSessionResult, categoriesResult, itemsResult] = await Promise.all([
-    pool.query(
-      'select id, label, is_active from public.tables where cafe_id = $1 and id = $2 limit 1',
-      [scope.cafeId, input.tableId]
-    ),
-    pool.query(
-      `
-        select id, guest_name, guest_phone, last_active_at, session_pin, status
-        from public.table_sessions
-        where cafe_id = $1
-          and table_id = $2
-          and status = 'active'
-        limit 1
-      `,
-      [scope.cafeId, input.tableId]
-    ),
-    pool.query(
-      `
-        select id, name, sort_order, created_at
-        from public.menu_categories
-        where cafe_id = $1
-        order by sort_order asc
-      `,
-      [scope.cafeId]
-    ),
-    pool.query(
-      `
-        select
-          id,
-          category_id,
-          name,
-          description,
-          price_cents,
-          half_price_cents,
-          full_price_cents,
-          is_available,
-          sort_order,
-          created_at,
-          updated_at
-        from public.menu_items
-        where cafe_id = $1
-          and is_available = true
-        order by sort_order asc
-      `,
-      [scope.cafeId]
-    )
-  ])
+  const [tableResult, activeSessionResult, categoriesResult, itemsResult, receiptSettingsResult] =
+    await Promise.all([
+      pool.query(
+        'select id, label, is_active from public.tables where cafe_id = $1 and id = $2 limit 1',
+        [scope.cafeId, input.tableId]
+      ),
+      pool.query(
+        `
+          select id, guest_name, guest_phone, last_active_at, session_pin, status
+          from public.table_sessions
+          where cafe_id = $1
+            and table_id = $2
+            and status = 'active'
+          limit 1
+        `,
+        [scope.cafeId, input.tableId]
+      ),
+      pool.query(
+        `
+          select id, name, sort_order, created_at
+          from public.menu_categories
+          where cafe_id = $1
+          order by sort_order asc
+        `,
+        [scope.cafeId]
+      ),
+      pool.query(
+        `
+          select
+            id,
+            category_id,
+            name,
+            description,
+            price_cents,
+            half_price_cents,
+            full_price_cents,
+            is_available,
+            sort_order,
+            created_at,
+            updated_at
+          from public.menu_items
+          where cafe_id = $1
+            and is_available = true
+          order by sort_order asc
+        `,
+        [scope.cafeId]
+      ),
+      pool.query(
+        `
+          select
+            cafes.name,
+            cafe_settings.address,
+            cafe_settings.phone,
+            cafe_settings.receipt_header as "receiptHeader",
+            cafe_settings.receipt_footer as "receiptFooter",
+            cafe_settings.upi_id as "upiId",
+            cafe_settings.tax_percentage::float as "taxPercentage",
+            cafe_settings.tax_registration_label as "taxRegistrationLabel",
+            cafe_settings.tax_registration_number as "taxRegistrationNumber"
+          from public.cafes
+          left join public.cafe_settings on cafe_settings.cafe_id = cafes.id
+          where cafes.id = $1
+          limit 1
+        `,
+        [scope.cafeId]
+      )
+    ])
   const table = tableResult.rows[0] ?? null
   const activeSession = activeSessionResult.rows[0] ?? null
   const accessibleSessionId =
@@ -388,6 +408,7 @@ export async function getTableOrderingPageData(
     activeSession,
     categories: categoriesResult.rows,
     items: itemsResult.rows,
+    receiptSettings: receiptSettingsResult.rows[0] ?? null,
     orders: ordersResult?.rows ?? null,
     ordersErrorMessage: null,
     accessibleSessionId,

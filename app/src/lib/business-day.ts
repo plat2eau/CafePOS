@@ -139,10 +139,14 @@ export function parseDateKey(value: string) {
   return { year, month, day }
 }
 
-export function getBusinessDateParts(date: Date, timezone: string): DateOnlyParts {
+export function getBusinessDateParts(
+  date: Date,
+  timezone: string,
+  startHour = businessDayStartHour
+): DateOnlyParts {
   const parts = getDateTimeParts(date, timezone)
 
-  if (parts.hour < businessDayStartHour) {
+  if (parts.hour < startHour) {
     return addCivilDays(parts.year, parts.month, parts.day, -1)
   }
 
@@ -153,16 +157,20 @@ export function getBusinessDateParts(date: Date, timezone: string): DateOnlyPart
   }
 }
 
-export function getBusinessDateKey(date: Date, timezone: string) {
-  return formatDateKey(getBusinessDateParts(date, timezone))
+export function getBusinessDateKey(date: Date, timezone: string, startHour = businessDayStartHour) {
+  return formatDateKey(getBusinessDateParts(date, timezone, startHour))
 }
 
-export function businessDateToRange(parts: DateOnlyParts, timezone: string) {
+export function businessDateToRange(
+  parts: DateOnlyParts,
+  timezone: string,
+  startHour = businessDayStartHour
+) {
   const next = addCivilDays(parts.year, parts.month, parts.day, 1)
   const startAt = zonedDateTimeToUtc(
     {
       ...parts,
-      hour: businessDayStartHour,
+      hour: startHour,
       minute: 0,
       second: 0
     },
@@ -171,7 +179,7 @@ export function businessDateToRange(parts: DateOnlyParts, timezone: string) {
   const endAt = zonedDateTimeToUtc(
     {
       ...next,
-      hour: businessDayStartHour,
+      hour: startHour,
       minute: 0,
       second: 0
     },

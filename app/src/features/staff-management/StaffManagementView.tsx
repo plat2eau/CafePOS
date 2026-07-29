@@ -20,6 +20,8 @@ import {
   ManagementDrawerFooter,
   ManagementEmptyState,
   ManagementFormField,
+  ManagementRowEditButton,
+  ManagementRowSelector,
   ManagementTable,
   useSuccessToast
 } from '@/features/management-ui'
@@ -32,11 +34,14 @@ type StaffAction = (
 
 type StaffManagementViewProps = {
   canManage: boolean
-  inviteAction: StaffAction
+  createAction: StaffAction
   staff: AdminStaffMember[]
   updateRoleAction: StaffAction
   updateStatusAction: StaffAction
 }
+
+type StaffDrawerMode = 'create' | 'edit' | null
+type StaffAccessRole = 'owner' | 'admin' | 'staff'
 
 function StateMessage({ state }: { state: StaffFormState }) {
   useSuccessToast(state)
@@ -44,32 +49,72 @@ function StateMessage({ state }: { state: StaffFormState }) {
   return !state.ok && state.message ? <Alert variant="destructive">{state.message}</Alert> : null
 }
 
-function InviteStaffForm({ action, onCancel }: { action: StaffAction; onCancel: () => void }) {
+function StaffAccessForm({
+  action,
+  onCancel
+}: {
+  action: StaffAction
+  onCancel: () => void
+}) {
   const [state, formAction, isPending] = useActionState(action, initialStaffFormState)
-  const [role, setRole] = useState<'admin' | 'staff'>('staff')
+  const [role, setRole] = useState<StaffAccessRole>('staff')
 
   return (
-    <form action={formAction} className="flex min-h-full flex-col gap-4">
+    <form action={formAction} autoComplete="off" className="flex min-h-full flex-col gap-4">
+      <ManagementFormField
+        htmlFor="staff-display-name"
+        label="Display name"
+        description="Optional name shown in staff lists."
+      >
+        <Input
+          id="staff-display-name"
+          name="displayName"
+          autoComplete="off"
+          placeholder="Staff name"
+        />
+      </ManagementFormField>
       <ManagementFormField
         htmlFor="staff-email"
         label="Staff email"
-        description="Use the email tied to their admin account."
+        description="Email this person will use to log in."
       >
-        <Input id="staff-email" name="email" type="email" placeholder="staff@example.com" required />
+        <Input
+          id="staff-email"
+          name="email"
+          type="email"
+          autoComplete="off"
+          placeholder="staff@example.com"
+          required
+        />
+      </ManagementFormField>
+      <ManagementFormField
+        htmlFor="staff-password"
+        label="Temporary password"
+        description="Share this with the staff member so they can log in."
+      >
+        <Input
+          id="staff-password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
       </ManagementFormField>
       <input type="hidden" name="role" value={role} />
       <ManagementFormField
         htmlFor="staff-role"
         label="Role"
-        description="Choose what this person can manage."
+        description="Owners have full cafe control. Admins manage operations. Staff can use day-to-day tools."
       >
-        <Select value={role} onValueChange={(value) => setRole(value as 'admin' | 'staff')}>
+        <Select value={role} onValueChange={(value) => setRole(value as StaffAccessRole)}>
           <SelectTrigger id="staff-role">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="staff">Staff</SelectItem>
             <SelectItem value="admin">Admin</SelectItem>
+            <SelectItem value="owner">Owner</SelectItem>
           </SelectContent>
         </Select>
       </ManagementFormField>
@@ -79,7 +124,7 @@ function InviteStaffForm({ action, onCancel }: { action: StaffAction; onCancel: 
           Cancel
         </Button>
         <Button type="submit" disabled={isPending} data-loading={isPending ? 'true' : undefined}>
-          {isPending ? 'Granting...' : 'Grant access'}
+          {isPending ? 'Saving...' : 'Create staff'}
         </Button>
       </ManagementDrawerFooter>
     </form>
@@ -88,38 +133,45 @@ function InviteStaffForm({ action, onCancel }: { action: StaffAction; onCancel: 
 
 function StaffRoleForm({
   member,
+  onCancel,
   updateRoleAction
 }: {
   member: AdminStaffMember
+  onCancel: () => void
   updateRoleAction: StaffAction
 }) {
   const [state, formAction, isPending] = useActionState(updateRoleAction, initialStaffFormState)
-  const [role, setRole] = useState<'admin' | 'staff'>(member.role === 'admin' ? 'admin' : 'staff')
-  const isOwner = member.role === 'owner'
-
-  if (isOwner) {
-    return <span className="text-sm text-muted-foreground">Owner role is fixed</span>
-  }
+  const [role, setRole] = useState<StaffAccessRole>(member.role)
 
   return (
-    <form action={formAction} className="flex min-w-[240px] flex-col gap-2">
+    <form action={formAction} className="flex min-h-full flex-col gap-4">
       <input type="hidden" name="membershipId" value={member.membershipId} />
       <input type="hidden" name="role" value={role} />
-      <div className="flex gap-2">
-        <Select value={role} onValueChange={(value) => setRole(value as 'admin' | 'staff')}>
-          <SelectTrigger aria-label={`Role for ${member.email}`}>
+      <ManagementFormField
+        htmlFor="staff-edit-role"
+        label="Role"
+        description="Owners have full cafe control. The last active owner cannot be removed."
+      >
+        <Select value={role} onValueChange={(value) => setRole(value as StaffAccessRole)}>
+          <SelectTrigger id="staff-edit-role">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="staff">Staff</SelectItem>
             <SelectItem value="admin">Admin</SelectItem>
+            <SelectItem value="owner">Owner</SelectItem>
           </SelectContent>
         </Select>
-        <Button type="submit" variant="secondary" disabled={isPending || role === member.role}>
-          {isPending ? 'Saving...' : 'Save'}
-        </Button>
-      </div>
+      </ManagementFormField>
       <StateMessage state={state} />
+      <ManagementDrawerFooter>
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isPending || role === member.role}>
+          {isPending ? 'Saving...' : 'Save role'}
+        </Button>
+      </ManagementDrawerFooter>
     </form>
   )
 }
@@ -133,12 +185,7 @@ function StaffStatusForm({
 }) {
   const [state, formAction, isPending] = useActionState(updateStatusAction, initialStaffFormState)
   const formRef = useRef<HTMLFormElement>(null)
-  const isOwner = member.role === 'owner'
   const nextStatus = member.status === 'active' ? 'deactivated' : 'active'
-
-  if (isOwner) {
-    return <span className="text-sm text-muted-foreground">Owner cannot be deactivated</span>
-  }
 
   return (
     <div className="flex min-w-[180px] flex-col gap-2">
@@ -169,12 +216,26 @@ function StaffStatusForm({
 
 export function StaffManagementView({
   canManage,
-  inviteAction,
+  createAction,
   staff,
   updateRoleAction,
   updateStatusAction
 }: StaffManagementViewProps) {
-  const [isInviteOpen, setIsInviteOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(staff[0]?.membershipId ?? null)
+  const [drawerMode, setDrawerMode] = useState<StaffDrawerMode>(null)
+  const selectedMember = staff.find((member) => member.membershipId === selectedId) ?? null
+  const drawerTitle =
+    drawerMode === 'create'
+      ? 'Create staff'
+      : drawerMode === 'edit'
+        ? 'Edit staff role'
+        : ''
+  const drawerDescription =
+    drawerMode === 'create'
+      ? 'Create a staff login and grant access to this cafe.'
+      : drawerMode === 'edit'
+        ? "Change this person's access level for the cafe."
+        : ''
 
   return (
     <div className="flex flex-col gap-4">
@@ -182,18 +243,34 @@ export function StaffManagementView({
         <>
           <ManagementActionBar
             actions={
-              <Button type="button" onClick={() => setIsInviteOpen(true)}>
-                Grant access
-              </Button>
+              <>
+                <Button type="button" onClick={() => setDrawerMode('create')}>
+                  Create staff
+                </Button>
+              </>
             }
           />
           <ManagementDrawer
-            open={isInviteOpen}
-            onOpenChange={setIsInviteOpen}
-            title="Grant staff access"
-            description="Invite an existing admin user to this cafe and choose their role."
+            open={Boolean(drawerMode)}
+            onOpenChange={(open) => {
+              if (!open) setDrawerMode(null)
+            }}
+            title={drawerTitle}
+            description={drawerDescription}
           >
-            <InviteStaffForm action={inviteAction} onCancel={() => setIsInviteOpen(false)} />
+            {drawerMode === 'edit' && selectedMember ? (
+              <StaffRoleForm
+                key={selectedMember.membershipId}
+                member={selectedMember}
+                updateRoleAction={updateRoleAction}
+                onCancel={() => setDrawerMode(null)}
+              />
+            ) : drawerMode === 'create' ? (
+              <StaffAccessForm
+                action={createAction}
+                onCancel={() => setDrawerMode(null)}
+              />
+            ) : null}
           </ManagementDrawer>
         </>
       ) : (
@@ -202,13 +279,31 @@ export function StaffManagementView({
       <ManagementTable
         rows={staff}
         getRowKey={(member) => member.membershipId}
+        selectedRowKey={selectedId}
         emptyState={
           <ManagementEmptyState
             title="No staff"
-            description="Grant an existing admin user access to start building this cafe team."
+            description="Create the first staff user to start building this cafe team."
           />
         }
         columns={[
+          ...(canManage
+            ? [
+                {
+                  key: 'select',
+                  header: '',
+                  className: 'w-10',
+                  render: (member: AdminStaffMember) => (
+                    <ManagementRowSelector
+                      checked={selectedId === member.membershipId}
+                      value={member.membershipId}
+                      ariaLabel={`Select ${member.email}`}
+                      onSelect={() => setSelectedId(member.membershipId)}
+                    />
+                  )
+                }
+              ]
+            : []),
           {
             key: 'person',
             header: 'Person',
@@ -240,17 +335,24 @@ export function StaffManagementView({
           ...(canManage
             ? [
                 {
-                  key: 'changeRole',
-                  header: 'Change role',
-                  render: (member: AdminStaffMember) => (
-                    <StaffRoleForm member={member} updateRoleAction={updateRoleAction} />
-                  )
-                },
-                {
                   key: 'access',
                   header: 'Access',
                   render: (member: AdminStaffMember) => (
                     <StaffStatusForm member={member} updateStatusAction={updateStatusAction} />
+                  )
+                },
+                {
+                  key: 'edit',
+                  header: '',
+                  className: 'w-10 text-right',
+                  render: (member: AdminStaffMember) => (
+                    <ManagementRowEditButton
+                      label={`Edit ${member.email}`}
+                      onClick={() => {
+                        setSelectedId(member.membershipId)
+                        setDrawerMode('edit')
+                      }}
+                    />
                   )
                 }
               ]

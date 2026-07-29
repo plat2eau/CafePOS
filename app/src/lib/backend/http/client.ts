@@ -4,6 +4,7 @@ import {
   adminRefreshSessionResponseSchema,
   addTabPaymentResponseSchema,
   adminVerifySessionResponseSchema,
+  cafeAccountResponseSchema,
   cafeSettingsResponseSchema,
   adminTabDetailDataSchema,
   adminTabsDataSchema,
@@ -37,6 +38,7 @@ import {
   type AdminRefreshSessionResponse,
   type AdminVerifySessionResponse,
   type CafeSettingsResponse,
+  type CafeAccountResponse,
   type AddTabPaymentResponse,
   type AdminTabDetailData,
   type AdminTabsData,
@@ -52,6 +54,7 @@ import {
   type MenuCategoryRequest,
   type MenuCategoryStatusRequest,
   type MenuItemAvailabilityRequest,
+  type MenuItemOrderRequest,
   type MenuItemMutationResponse,
   type MenuItemRequest,
   type MutationOkResponse,
@@ -63,6 +66,7 @@ import {
   type RestoreTableSessionResponse,
   type TableOrderingPageData,
   type TableMutationResponse,
+  type StaffCreateRequest,
   type StaffInviteRequest,
   type StaffMembershipMutationResponse,
   type StaffRoleRequest,
@@ -273,6 +277,17 @@ export class BackendHttpClient {
     })
   }
 
+  async getCafeAccount(
+    accessToken: string,
+    options: CafeHeaderOptions = {}
+  ): Promise<CafeAccountResponse> {
+    return this.request('/admin/cafe-account', {
+      accessToken,
+      cafeId: options.cafeId,
+      schema: cafeAccountResponseSchema
+    })
+  }
+
   async updateCafeSettings(
     accessToken: string,
     input: UpdateCafeSettingsRequest,
@@ -410,7 +425,6 @@ export class BackendHttpClient {
       cafeId: options.cafeId,
       method: 'PATCH',
       body: {
-        id: input.id,
         label: input.label
       },
       schema: tableMutationResponseSchema
@@ -450,6 +464,20 @@ export class BackendHttpClient {
     options: CafeHeaderOptions = {}
   ): Promise<StaffMembershipMutationResponse> {
     return this.request('/admin/staff', {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'POST',
+      body: input,
+      schema: staffMembershipMutationResponseSchema
+    })
+  }
+
+  async createStaff(
+    accessToken: string,
+    input: StaffCreateRequest,
+    options: CafeHeaderOptions = {}
+  ): Promise<StaffMembershipMutationResponse> {
+    return this.request('/admin/staff/users', {
       accessToken,
       cafeId: options.cafeId,
       method: 'POST',
@@ -626,6 +654,20 @@ export class BackendHttpClient {
         isAvailable: input.isAvailable
       },
       schema: menuItemMutationResponseSchema
+    })
+  }
+
+  async updateMenuItemOrder(
+    accessToken: string,
+    input: MenuItemOrderRequest,
+    options: CafeHeaderOptions = {}
+  ): Promise<MutationOkResponse> {
+    return this.request('/admin/menu/items/order', {
+      accessToken,
+      cafeId: options.cafeId,
+      method: 'PATCH',
+      body: input,
+      schema: mutationOkResponseSchema
     })
   }
 

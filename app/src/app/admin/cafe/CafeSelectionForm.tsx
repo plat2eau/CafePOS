@@ -22,13 +22,20 @@ export default function CafeSelectionForm({
 }: CafeSelectionFormProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const hasAutoSubmittedRef = useRef(false)
-  const defaultCafeId = activeCafeId ?? (memberships.length === 1 ? memberships[0]?.cafe.id ?? null : null)
+  const selectableMemberships = useMemo(
+    () => memberships.filter((membership) => membership.cafe.planCode && membership.cafe.planIsActive),
+    [memberships]
+  )
+  const defaultCafeId =
+    activeCafeId ??
+    (selectableMemberships.length === 1 ? selectableMemberships[0]?.cafe.id ?? null : null)
   const [selectedCafeId, setSelectedCafeId] = useState(defaultCafeId)
   const [isAutoSelecting, setIsAutoSelecting] = useState(false)
   const activeCafeIds = useMemo(
-    () => new Set(memberships.map((membership) => membership.cafe.id)),
-    [memberships]
+    () => new Set(selectableMemberships.map((membership) => membership.cafe.id)),
+    [selectableMemberships]
   )
+  const canContinue = Boolean(selectedCafeId && activeCafeIds.has(selectedCafeId))
 
   useEffect(() => {
     if (showInvalidCafeError) {
@@ -84,7 +91,7 @@ export default function CafeSelectionForm({
       <form ref={formRef} className="flex flex-col gap-3" action={action} onSubmit={handleSubmit}>
         {memberships.map((membership) => (
           <label
-            className="flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:border-primary/45 hover:bg-accent"
+            className="flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:border-primary/45 hover:bg-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
             key={membership.membershipId}
           >
             <input
@@ -92,6 +99,7 @@ export default function CafeSelectionForm({
               name="cafeId"
               value={membership.cafe.id}
               checked={selectedCafeId === membership.cafe.id}
+              disabled={!membership.cafe.planCode || !membership.cafe.planIsActive}
               onChange={() => handleCafeSelection(membership.cafe.id)}
               required
             />
@@ -99,11 +107,12 @@ export default function CafeSelectionForm({
               <strong className="min-w-0 [overflow-wrap:anywhere]">{membership.cafe.name}</strong>
               <small className="text-muted-foreground capitalize">
                 {membership.role} - {membership.cafe.status}
+                {membership.cafe.planName ? ` - ${membership.cafe.planName}` : ' - No active plan'}
               </small>
             </span>
           </label>
         ))}
-        <SubmitCafeSelectionButton />
+        <SubmitCafeSelectionButton disabled={!canContinue} />
         {showInvalidCafeError ? (
           <p className="formSupportText">That cafe is no longer available for this account.</p>
         ) : null}

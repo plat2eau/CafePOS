@@ -8,6 +8,7 @@ import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
 import { invalidateAdminOverviewCache } from '../admin-live/repository.js'
+import { createRequireCafeMutation } from '../entitlements/service.js'
 import { addTabPayment, createTab, getTabDetail, getTabs } from './repository.js'
 import { broadcastTabsChanged, sendBadRequest, sendMutation } from './route-helpers.js'
 
@@ -21,12 +22,13 @@ export async function registerTabRoutes(
   options: TabRoutesOptions
 ): Promise<void> {
   const requireCafeContext = createRequireCafeContext(options.database)
+  const requireCafeMutation = createRequireCafeMutation(options.database)
 
   app.get('/admin/tabs', { preHandler: requireCafeContext }, async (request) => {
     return getTabs(options.database.pool, request.cafe!)
   })
 
-  app.post('/admin/tabs', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.post('/admin/tabs', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const parsed = createTabRequestSchema.safeParse(request.body)
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid tab account payload.')
@@ -64,7 +66,7 @@ export async function registerTabRoutes(
     return detail
   })
 
-  app.post('/admin/tabs/:tabId/payments', { preHandler: requireCafeContext }, async (request, reply) => {
+  app.post('/admin/tabs/:tabId/payments', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const params = request.params as { tabId: string }
     const parsed = addTabPaymentRequestSchema.safeParse(request.body)
 

@@ -358,10 +358,15 @@ function TableSessionCard({
   return (
     <SessionCardShell
       badge={(
-        <SessionTypeBadge
-          icon={<Table2 aria-hidden="true" className="size-3.5" strokeWidth={2.25} />}
-          label="Table"
-        />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <SessionTypeBadge
+            icon={<Table2 aria-hidden="true" className="size-3.5" strokeWidth={2.25} />}
+            label="Table"
+          />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--accent-rgb)/0.24)] bg-[var(--card-bg-strong)] px-2.5 py-1 text-xs font-bold text-foreground">
+            PIN {session.session_pin}
+          </span>
+        </div>
       )}
       title={table.label}
       subtitle={`${session.guest_name} - ${session.guest_phone || 'No phone'}`}

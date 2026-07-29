@@ -27,7 +27,7 @@ type FieldProps = {
   name: Extract<keyof CafeSettings, string>
   required?: boolean
   type?: string
-  value: string | null
+  value: number | string | null
 }
 
 function FieldError({ message }: { message?: string }) {
@@ -63,6 +63,40 @@ function TextAreaField({
       <Textarea id={name} name={name} defaultValue={value ?? ''} />
       <FieldError message={error} />
     </div>
+  )
+}
+
+function HiddenReceiptPaymentFields({ settings }: { settings: CafeSettings }) {
+  return (
+    <>
+      <input type="hidden" name="upiId" value={settings.upiId ?? ''} />
+      <input type="hidden" name="taxPercentage" value={settings.taxPercentage ?? ''} />
+      <input
+        type="hidden"
+        name="taxRegistrationLabel"
+        value={settings.taxRegistrationLabel ?? ''}
+      />
+      <input
+        type="hidden"
+        name="taxRegistrationNumber"
+        value={settings.taxRegistrationNumber ?? ''}
+      />
+      <input type="hidden" name="receiptHeader" value={settings.receiptHeader ?? ''} />
+      <input type="hidden" name="receiptFooter" value={settings.receiptFooter ?? ''} />
+    </>
+  )
+}
+
+function HiddenProfileFields({ settings }: { settings: CafeSettings }) {
+  return (
+    <>
+      <input type="hidden" name="name" value={settings.name} />
+      <input type="hidden" name="displayName" value={settings.displayName ?? ''} />
+      <input type="hidden" name="phone" value={settings.phone ?? ''} />
+      <input type="hidden" name="timezone" value={settings.timezone} />
+      <input type="hidden" name="currencyCode" value={settings.currencyCode} />
+      <input type="hidden" name="address" value={settings.address ?? ''} />
+    </>
   )
 }
 
@@ -118,7 +152,23 @@ export function CafeSettingsForm({ action, settings }: CafeSettingsFormProps) {
           error={errors.address}
         />
       </SectionCard>
+      <HiddenReceiptPaymentFields settings={settings} />
 
+      <ManagementFormActions isPending={isPending} submitLabel="Save settings" />
+    </form>
+  )
+}
+
+export function CafeReceiptPaymentsForm({ action, settings }: CafeSettingsFormProps) {
+  const [state, formAction, isPending] = useActionState(action, initialCafeSettingsFormState)
+  const errors = state.fieldErrors ?? {}
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      {state.message ? (
+        <Alert variant={state.ok ? 'success' : 'destructive'}>{state.message}</Alert>
+      ) : null}
+      <HiddenProfileFields settings={settings} />
       <SectionCard as="section" className="flex flex-col gap-4">
         <div>
           <h2 className="text-xl font-semibold">Receipt and payments</h2>
@@ -131,6 +181,13 @@ export function CafeSettingsForm({ action, settings }: CafeSettingsFormProps) {
             name="taxRegistrationLabel"
             value={settings.taxRegistrationLabel}
             error={errors.taxRegistrationLabel}
+          />
+          <TextField
+            label="Tax percentage (%)"
+            name="taxPercentage"
+            type="number"
+            value={settings.taxPercentage}
+            error={errors.taxPercentage}
           />
           <TextField
             label="Tax number"
@@ -152,8 +209,7 @@ export function CafeSettingsForm({ action, settings }: CafeSettingsFormProps) {
           error={errors.receiptFooter}
         />
       </SectionCard>
-
-      <ManagementFormActions isPending={isPending} submitLabel="Save settings" />
+      <ManagementFormActions isPending={isPending} submitLabel="Save receipt settings" />
     </form>
   )
 }
