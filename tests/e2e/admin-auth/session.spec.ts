@@ -7,7 +7,7 @@ test.beforeEach(async () => {
 })
 
 test('admin login rejects invalid credentials and protected pages redirect to login', async ({ page }) => {
-  await page.goto('/admin/sessions')
+  await page.goto('/admin/orders')
   await expect(page).toHaveURL(/\/admin\/login\?error=unauthorized/)
   await expect(
     page.getByText('Please sign in with a staff account to open the admin area.')
@@ -35,11 +35,11 @@ test('admin logout revokes only the current browser session', async ({ browser }
     await firstPage.getByRole('menuitem', { name: 'Sign out' }).click()
     await expect(firstPage).toHaveURL(/\/admin\/login/)
 
-    await firstPage.goto('/admin/sessions')
+    await firstPage.goto('/admin/orders')
     await expect(firstPage).toHaveURL(/\/admin\/login\?error=unauthorized/)
 
-    await secondPage.goto('/admin/sessions')
-    await expect(secondPage.getByRole('heading', { name: 'Active sessions' })).toBeVisible()
+    await secondPage.goto('/admin/orders')
+    await expect(secondPage.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible()
   } finally {
     await firstContext.close()
     await secondContext.close()

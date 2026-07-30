@@ -8,6 +8,7 @@ import { PurchaseFormDialog } from '@/features/purchases/PurchaseFormDialog'
 import { PurchaseItemDialog } from '@/features/purchases/PurchaseItemDialog'
 import { PurchaseLedger } from '@/features/purchases/PurchaseLedger'
 import { PurchaseRemoveDialog } from '@/features/purchases/PurchaseRemoveDialog'
+import { PurchasesHeader } from '@/features/purchases/PurchasesHeader'
 import type { AdminPurchasesClientProps } from '@/features/purchases/types'
 import { usePurchasesWorkflow } from '@/features/purchases/usePurchasesWorkflow'
 import { VendorDialog } from '@/features/purchases/VendorDialog'
@@ -23,12 +24,7 @@ export default function AdminPurchasesClient({ initialData }: AdminPurchasesClie
 
   return (
     <div className="stack">
-      <div className="adminConsoleHeader">
-        <div className="heroHeader compact">
-          <h1>Purchases</h1>
-          <p className="lead">Record vendor bills, reusable purchase items, and expense history.</p>
-        </div>
-      </div>
+      <PurchasesHeader onOpenCreatePanel={purchases.actions.openCreatePanel} />
 
       {purchases.flash?.tone === 'error' ? (
         <FlashMessage tone={purchases.flash.tone}>

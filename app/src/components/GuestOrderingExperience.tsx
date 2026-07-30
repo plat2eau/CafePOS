@@ -35,6 +35,15 @@ export default function GuestOrderingExperience(props: GuestOrderingExperiencePr
         )}
       />
       <input type="hidden" name="note" value={ordering.note} />
+      <button
+        ref={ordering.orderSubmitButtonRef}
+        type="submit"
+        className="sr-only"
+        aria-hidden="true"
+        tabIndex={-1}
+      >
+        Submit order
+      </button>
 
       <div className="orderLayout" style={ordering.orderLayoutStyle}>
         <div className="sectionStack">
@@ -74,7 +83,6 @@ export default function GuestOrderingExperience(props: GuestOrderingExperiencePr
 
         <GuestCartSheet
           open={ordering.isOrderSheetOpen}
-          orderFormId={ordering.orderFormId}
           selectedItems={ordering.selectedItems}
           totalCents={ordering.totalCents}
           note={ordering.note}
@@ -85,6 +93,7 @@ export default function GuestOrderingExperience(props: GuestOrderingExperiencePr
           onNoteChange={ordering.setNote}
           onAdjustQuantity={ordering.adjustQuantity}
           onAdjustPortionQuantity={ordering.adjustPortionQuantity}
+          onPlaceOrder={ordering.submitOrder}
         />
 
         <GuestNavigatorSheet

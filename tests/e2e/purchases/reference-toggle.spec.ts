@@ -18,6 +18,7 @@ test('inactive purchase vendors and items stay in history but leave new purchase
 
   await loginAdminInBrowser(page)
   await page.goto('/admin/purchases')
+  await expect(page.locator('h1').filter({ hasText: 'Purchases' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Open create menu' }).click()
   await page.getByRole('menuitem', { name: 'Add vendor' }).click()

@@ -6,7 +6,11 @@ import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { StatusBadge } from '@/components/ui/status-badge'
 import type { AdminOrder } from '@/lib/admin-data'
-import { AdminOrderIconStatusActions, getOrderStatusLabel } from './AdminOrderControls'
+import {
+  AdminOrderIconStatusActions,
+  AdminOrderItemActions,
+  getOrderStatusLabel
+} from './AdminOrderControls'
 import { formatOrderIdentity, formatTimestamp, toPrice } from './helpers'
 import type { useAdminOrderMutations } from './useAdminOrderMutations'
 
@@ -157,11 +161,21 @@ function OrderCard({
                 <li key={item.id} className="flex min-w-0 items-center justify-between gap-2">
                   <span className="truncate">{item.item_name}</span>
                   <span className="shrink-0 font-semibold">x{item.quantity}</span>
+                  {visualState === 'active' ? (
+                    <span className="flex shrink-0 gap-1">
+                      <AdminOrderItemActions
+                        order={order}
+                        item={item}
+                        orderMutations={orderMutations}
+                      />
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
         </div>
+        {order.note ? <p className="finePrint">Note: {order.note}</p> : null}
 
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
           <div>

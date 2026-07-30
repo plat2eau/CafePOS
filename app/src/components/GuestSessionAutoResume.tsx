@@ -45,7 +45,7 @@ export default function GuestSessionAutoResume({
 
     if (!activeSessionId) {
       restoreAttemptedRef.current = false
-      void logoutGuestSession()
+      window.localStorage.removeItem(storageKey)
       return
     }
 

@@ -13,6 +13,8 @@ const databaseUrl =
   process.env.DATABASE_URL ?? 'postgres://postgres:12345@localhost:5432/cafepos_test'
 const accessTokenCookieName = 'cafepos-admin-access-token'
 const refreshTokenCookieName = 'cafepos-admin-refresh-token'
+const activeCafeCookieName = 'cafepos-admin-active-cafe-id'
+const defaultCafeId = '11111111-1111-4111-8111-111111111111'
 
 function createSessionToken() {
   return randomBytes(32).toString('base64url')
@@ -73,10 +75,19 @@ export async function loginAdminInBrowser(page: Page) {
       httpOnly: true,
       sameSite: 'Lax',
       expires: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 3
+    },
+    {
+      name: activeCafeCookieName,
+      value: defaultCafeId,
+      domain: appUrl.hostname,
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+      expires: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 3
     }
   ])
-  await page.goto('/admin/sessions')
-  await expect(page.getByRole('heading', { name: 'Active sessions' })).toBeVisible()
+  await page.goto('/admin/orders')
+  await expect(page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible()
 }
 
 export async function createAdminSessionDirect() {

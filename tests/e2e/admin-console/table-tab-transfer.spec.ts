@@ -26,10 +26,12 @@ test('admin transfers a table session to a tab through the settlement dialog', a
   })
 
   await loginAdminInBrowser(page)
-  await expect(page.getByText('UI Transfer Guest', { exact: true })).toBeVisible()
+  await page.goto('/admin/tables')
+  await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible()
+  await expect(page.getByText(/UI Transfer Guest/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Open actions for Table 6' }).click()
-  await page.getByRole('menuitem', { name: 'Clear table' }).click()
+  await page.getByRole('menuitem', { name: 'Close' }).click()
   await expect(page.getByRole('heading', { name: 'Settle Table 6' })).toBeVisible()
   await page.getByRole('button', { name: 'Transfer to tab' }).click()
 
@@ -42,7 +44,7 @@ test('admin transfers a table session to a tab through the settlement dialog', a
   await transferDialog.getByRole('button', { name: 'Transfer to tab' }).click()
 
   await expect(page.getByText('Table session transferred to tab.')).toBeVisible()
-  await expect(page.getByText('UI Transfer Guest', { exact: true })).toBeHidden()
+  await expect(page.getByText(/UI Transfer Guest/)).toBeHidden()
 
   await page.goto(`/admin/tabs/${tabResult.tab.id}`)
   await expect(page.getByRole('heading', { name: 'UI Transfer Guest' })).toBeVisible()

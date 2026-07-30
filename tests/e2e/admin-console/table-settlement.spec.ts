@@ -21,14 +21,15 @@ test('admin clears a table with cash payment through the settlement dialog', asy
   })
 
   await loginAdminInBrowser(page)
-  await expect(page.getByText('Cash Clear Guest', { exact: true })).toBeVisible()
+  await page.goto('/admin/tables')
+  await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible()
+  await expect(page.getByText(/Cash Clear Guest/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Open actions for Table 5' }).click()
-  await page.getByRole('menuitem', { name: 'Clear table' }).click()
+  await page.getByRole('menuitem', { name: 'Close' }).click()
   await expect(page.getByRole('heading', { name: 'Settle Table 5' })).toBeVisible()
   await page.getByRole('button', { name: 'Record cash payment' }).click()
 
   await expect(page.getByText('Table session cleared.')).toBeVisible()
-  await expect(page.getByText('Cash Clear Guest', { exact: true })).toBeHidden()
-  await expect(page.getByText('No active services.')).toBeVisible()
+  await expect(page.getByText(/Cash Clear Guest/)).toBeHidden()
 })

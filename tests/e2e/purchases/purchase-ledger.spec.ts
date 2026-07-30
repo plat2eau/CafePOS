@@ -18,7 +18,7 @@ test('admin creates purchase reference data and records a validated purchase', a
 
   await loginAdminInBrowser(page)
   await page.goto('/admin/purchases')
-  await expect(page.getByRole('heading', { name: 'Purchases', exact: true })).toBeVisible()
+  await expect(page.locator('h1').filter({ hasText: 'Purchases' })).toBeVisible()
   await expect(page.getByText('No purchases recorded yet.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Open create menu' }).click()

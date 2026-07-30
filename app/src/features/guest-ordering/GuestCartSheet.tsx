@@ -1,5 +1,5 @@
 import AppOverlaySheet from '@/components/AppOverlaySheet'
-import FormActionButton from '@/components/FormActionButton'
+import { Button, ButtonSpinner } from '@/components/ui/button'
 import { FlashMessage } from '@/components/ui/flash-message'
 import { FormField, FormLabel } from '@/components/ui/form'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
@@ -15,7 +15,6 @@ const reviewQuantityStepperClassName =
 
 type GuestCartSheetProps = {
   open: boolean
-  orderFormId: string
   selectedItems: SelectedOrderItem[]
   totalCents: number
   note: string
@@ -26,11 +25,11 @@ type GuestCartSheetProps = {
   onNoteChange: (value: string) => void
   onAdjustQuantity: (itemId: string, delta: number) => void
   onAdjustPortionQuantity: (itemId: string, portion: Portion, delta: number) => void
+  onPlaceOrder: () => void
 }
 
 export function GuestCartSheet({
   open,
-  orderFormId,
   selectedItems,
   totalCents,
   note,
@@ -40,7 +39,8 @@ export function GuestCartSheet({
   onOpenChange,
   onNoteChange,
   onAdjustQuantity,
-  onAdjustPortionQuantity
+  onAdjustPortionQuantity,
+  onPlaceOrder
 }: GuestCartSheetProps) {
   return (
     <AppOverlaySheet
@@ -106,12 +106,25 @@ export function GuestCartSheet({
       </FormField>
 
       <div className="flex flex-col gap-3">
-        <FormActionButton
-          form={orderFormId}
-          label={previewMode ? 'Preview mode' : 'Place order'}
-          loadingLabel="Placing order..."
+        <Button
+          type="button"
+          size="form"
+          aria-busy={isSubmitting}
+          data-loading={isSubmitting ? 'true' : undefined}
           disabled={previewMode || selectedItems.length === 0 || isSubmitting}
-        />
+          onClick={onPlaceOrder}
+        >
+          {isSubmitting ? (
+            <>
+              <ButtonSpinner />
+              Placing order...
+            </>
+          ) : previewMode ? (
+            'Preview mode'
+          ) : (
+            'Place order'
+          )}
+        </Button>
         <p className="finePrint">
           {previewMode
             ? 'Admin preview: ordering is disabled in guest view preview mode.'

@@ -54,6 +54,7 @@ export function useGuestOrdering({
   const searchBarWrapRef = useRef<HTMLDivElement | null>(null)
   const floatingOrderBarRef = useRef<HTMLDivElement | null>(null)
   const mobileNavigatorInnerRef = useRef<HTMLDivElement | null>(null)
+  const orderSubmitButtonRef = useRef<HTMLButtonElement | null>(null)
   const lastNavigatorScrollIdRef = useRef<string | null>(null)
   const [menuStickyOffsetPx, setMenuStickyOffsetPx] = useState(92)
   const [floatingOrderBarHeightPx, setFloatingOrderBarHeightPx] = useState(196)
@@ -223,6 +224,10 @@ export function useGuestOrdering({
     setIsOrderSubmitting(true)
   }
 
+  function submitOrder() {
+    orderSubmitButtonRef.current?.click()
+  }
+
   return {
     activeCategoryId,
     adjustPortionQuantity,
@@ -238,6 +243,7 @@ export function useGuestOrdering({
     mobileNavigatorInnerRef,
     note,
     orderFormId,
+    orderSubmitButtonRef,
     handleOrderSubmit,
     orderLayoutStyle,
     quantities,
@@ -249,6 +255,7 @@ export function useGuestOrdering({
     setNote,
     setSearchQuery,
     setShowSuccessCard,
+    submitOrder,
     showSuccessCard,
     state,
     totalCents
