@@ -4,6 +4,7 @@ import type { WebSocket } from 'ws'
 
 import { getCafeResourceLimits } from '../domains/entitlements/service.js'
 import { verifyAdminAccessToken } from '../domains/auth/repository.js'
+import { setRequestLogContext } from '../infra/http/request-log-context.js'
 import type { Database } from '../infra/postgres/pool.js'
 import type { LiveHub } from './hub.js'
 import type { LiveTicketStore } from './tickets.js'
@@ -30,6 +31,11 @@ export async function canAccessTableLive(
       return { ok: false }
     }
 
+    setRequestLogContext(request, {
+      actorType: 'admin',
+      cafeId,
+      userId: admin?.auth.userId
+    })
     const table = await database.pool.query(
       `
         select id
@@ -62,6 +68,14 @@ export async function canAccessTableLive(
   )
 
   const row = session.rows[0] as { cafe_id: string } | undefined
+
+  if (row) {
+    setRequestLogContext(request, {
+      actorType: 'guest',
+      cafeId: row.cafe_id
+    })
+  }
+
   return row ? { cafeId: row.cafe_id, ok: true } : { ok: false }
 }
 

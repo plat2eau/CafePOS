@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react'
 import type { CafeSettings } from '@cafepos/backend-contract'
-import { Alert } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SectionCard } from '@/components/ui/section-card'
@@ -12,6 +12,7 @@ import {
   initialCafeSettingsFormState,
   type CafeSettingsFormState
 } from '@/features/cafe-settings/types'
+import { hasReceiptUpiId, missingUpiIdMessage } from '@/lib/receipt-print'
 
 type CafeSettingsFormProps = {
   action: (
@@ -87,7 +88,7 @@ function HiddenReceiptPaymentFields({ settings }: { settings: CafeSettings }) {
   )
 }
 
-function HiddenProfileFields({ settings }: { settings: CafeSettings }) {
+function HiddenCafeDetailsFields({ settings }: { settings: CafeSettings }) {
   return (
     <>
       <input type="hidden" name="name" value={settings.name} />
@@ -112,22 +113,17 @@ export function CafeSettingsForm({ action, settings }: CafeSettingsFormProps) {
 
       <SectionCard as="section" className="flex flex-col gap-4">
         <div>
-          <h2 className="text-xl font-semibold">Profile</h2>
+          <h2 className="text-xl font-semibold">Cafe details</h2>
           <p>These details identify the active cafe workspace.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="displayName" value={settings.displayName ?? ''} />
           <TextField
             label="Cafe name"
             name="name"
             value={settings.name}
             required
             error={errors.name}
-          />
-          <TextField
-            label="Display name"
-            name="displayName"
-            value={settings.displayName}
-            error={errors.displayName}
           />
           <TextField label="Phone" name="phone" value={settings.phone} error={errors.phone} />
           <TextField
@@ -162,18 +158,27 @@ export function CafeSettingsForm({ action, settings }: CafeSettingsFormProps) {
 export function CafeReceiptPaymentsForm({ action, settings }: CafeSettingsFormProps) {
   const [state, formAction, isPending] = useActionState(action, initialCafeSettingsFormState)
   const errors = state.fieldErrors ?? {}
+  const isUpiMissing = !hasReceiptUpiId({ receiptSettings: settings })
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {state.message ? (
         <Alert variant={state.ok ? 'success' : 'destructive'}>{state.message}</Alert>
       ) : null}
-      <HiddenProfileFields settings={settings} />
+      <HiddenCafeDetailsFields settings={settings} />
       <SectionCard as="section" className="flex flex-col gap-4">
         <div>
           <h2 className="text-xl font-semibold">Receipt and payments</h2>
           <p>These values appear on receipts and payment instructions where supported.</p>
         </div>
+        {isUpiMissing ? (
+          <Alert variant="warning">
+            <AlertTitle>{missingUpiIdMessage}</AlertTitle>
+            <AlertDescription>
+              Receipt printing will still work, but the payment QR code will not be generated.
+            </AlertDescription>
+          </Alert>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="UPI ID" name="upiId" value={settings.upiId} error={errors.upiId} />
           <TextField

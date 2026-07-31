@@ -63,20 +63,20 @@ export const adminShellNavGroups: AdminShellNavGroup[] = [
         href: '/admin/dashboard',
         label: 'Reports',
         roles: managementRoles
-      },
-      {
-        href: '/admin/settings',
-        label: 'Settings',
-        roles: managementRoles
       }
     ]
   },
   {
-    label: 'Owner',
+    label: 'Business',
     items: [
       {
         href: '/admin/owner/account',
-        label: 'Account',
+        label: 'Settings',
+        roles: ownerRoles
+      },
+      {
+        href: '/admin/owner/activity',
+        label: 'Activity',
         roles: ownerRoles
       },
       {

@@ -45,6 +45,9 @@ describe('tenant-scoped admin mutations', () => {
       return created
     })
     const accessToken = await loginAdmin(app)
+    const auditStartedAt = await withIntegrationPool((pool) =>
+      pool.query<{ started_at: string }>('select now() as started_at')
+    )
     const cafeAHeaders = {
       ...adminHeaders(accessToken),
       'x-cafepos-cafe-id': fixture.cafeA.cafeId
@@ -152,6 +155,18 @@ describe('tenant-scoped admin mutations', () => {
         ]
       )
     )
+    const audit = await withIntegrationPool((pool) =>
+      pool.query<{ action: string; cafe_id: string; metadata: Record<string, unknown> }>(
+        `
+          select action, cafe_id, metadata
+          from public.audit_logs
+          where cafe_id = $1
+            and created_at >= $2
+          order by created_at asc
+        `,
+        [fixture.cafeA.cafeId, auditStartedAt.rows[0].started_at]
+      )
+    )
 
     expect(createdOrder.statusCode).toBe(200)
     expect(createdOrder.json()).toMatchObject({ ok: true })
@@ -167,5 +182,27 @@ describe('tenant-scoped admin mutations', () => {
       cafe_b_session_status: 'active',
       created_order_count: '1'
     })
+    expect(audit.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'order.created_by_admin',
+          cafe_id: fixture.cafeA.cafeId
+        }),
+        expect.objectContaining({
+          action: 'order.status_updated',
+          cafe_id: fixture.cafeA.cafeId,
+          metadata: expect.objectContaining({
+            nextStatus: 'preparing'
+          })
+        }),
+        expect.objectContaining({
+          action: 'order.item_updated',
+          cafe_id: fixture.cafeA.cafeId,
+          metadata: expect.objectContaining({
+            itemAction: 'remove'
+          })
+        })
+      ])
+    )
   })
 })

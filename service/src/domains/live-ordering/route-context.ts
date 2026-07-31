@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 
 import type { Database } from '../../infra/postgres/pool.js'
+import { setRequestLogContext } from '../../infra/http/request-log-context.js'
 import type { LiveHub } from '../../live/hub.js'
 import { invalidateAdminOverviewCache } from '../admin-live/repository.js'
 import {
@@ -35,6 +36,10 @@ export async function resolveGuestTenantScope(
   const cafeSlug = (params.cafeSlug ?? query.cafeSlug)?.trim()
 
   if (!cafeSlug) {
+    setRequestLogContext(request, {
+      actorType: 'guest',
+      cafeId: defaultCafeId
+    })
     return { cafeId: defaultCafeId }
   }
 
@@ -51,6 +56,10 @@ export async function resolveGuestTenantScope(
     return null
   }
 
+  setRequestLogContext(request, {
+    actorType: 'guest',
+    cafeId: cafe.id
+  })
   return { cafeId: cafe.id }
 }
 

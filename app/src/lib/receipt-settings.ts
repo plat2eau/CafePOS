@@ -46,6 +46,16 @@ export function getReceiptDisplaySettings(payload: ReceiptSettingsPayload) {
   }
 }
 
+export const missingUpiIdMessage = 'UPI ID is not entered.'
+
+export function getReceiptUpiId(payload: ReceiptSettingsPayload) {
+  return getReceiptDisplaySettings(payload).upiId
+}
+
+export function hasReceiptUpiId(payload: ReceiptSettingsPayload) {
+  return Boolean(getReceiptUpiId(payload))
+}
+
 export function getReceiptTaxRegistrationLine(payload: ReceiptSettingsPayload) {
   const settings = getReceiptDisplaySettings(payload)
 

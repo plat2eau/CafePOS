@@ -53,7 +53,10 @@ const tenantIndexes = [
   'tab_charges_cafe_account_created_idx',
   'tab_charges_cafe_table_session_idx',
   'tab_charges_cafe_out_check_idx',
-  'tab_payments_cafe_account_created_idx'
+  'tab_payments_cafe_account_created_idx',
+  'tab_accounts_cafe_updated_idx',
+  'cafe_memberships_cafe_role_status_idx',
+  'audit_logs_cafe_action_created_idx'
 ] as const
 
 const tenantLocalUniqueIndexes = [

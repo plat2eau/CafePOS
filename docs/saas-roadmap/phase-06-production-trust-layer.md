@@ -90,6 +90,10 @@ Document and test:
 - migration rollback/forward policy
 - production migration checklist
 
+Runbook:
+
+- [Backup and Restore Runbook](phase-06/backup-and-restore-runbook.md)
+
 Minimum production migration checklist:
 
 - migration reviewed
@@ -115,6 +119,10 @@ Review tenant-scoped indexes for:
 
 Run a slow-query review after tenant filters are added. Tenant filters should make most queries
 faster, not slower, if indexes are correct.
+
+Review notes:
+
+- [Performance Review](phase-06/performance-review.md)
 
 ## Supportability
 

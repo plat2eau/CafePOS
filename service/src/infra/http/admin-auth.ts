@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 
 import { verifyAdminAccessToken } from '../../domains/auth/repository.js'
 import type { Database } from '../postgres/pool.js'
+import { setRequestLogContext } from './request-log-context.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -118,12 +119,19 @@ export function createRequireAdmin(database: Database) {
 
     request.admin = result.auth
     request.cafe = resolveCafeContext(result.auth, request)
+    setRequestLogContext(request, {
+      actorType: 'admin',
+      cafeId: request.cafe?.cafeId,
+      userId: result.auth.userId
+    })
     request.log.debug(
       {
         elapsedMs: Math.round(performance.now() - startedAt),
+        cafeId: request.cafe?.cafeId,
         requestId: request.id,
         route: request.url,
-        status: 'ok'
+        status: 'ok',
+        userId: result.auth.userId
       },
       'admin auth timing'
     )

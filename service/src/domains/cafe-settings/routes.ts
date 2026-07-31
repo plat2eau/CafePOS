@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 
 import { createRequireOwner, createRequireOwnerOrAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { writeAdminAuditEvent } from '../audit-log/route-helpers.js'
 import { getCafeAccount, getCafeSettings, updateCafeSettings } from './repository.js'
 
 type CafeSettingsRoutesOptions = {
@@ -39,20 +40,34 @@ export async function registerCafeSettingsRoutes(
 
     if (!parsed.success) return sendBadRequest(reply)
 
+    let result
+
     if (request.cafe!.role === 'owner') {
-      return updateCafeSettings(options.database.pool, request.cafe!, parsed.data)
+      result = await updateCafeSettings(options.database.pool, request.cafe!, parsed.data)
+    } else {
+      const current = (await getCafeSettings(options.database.pool, request.cafe!)).settings
+
+      result = await updateCafeSettings(options.database.pool, request.cafe!, {
+        ...parsed.data,
+        receiptFooter: current.receiptFooter,
+        receiptHeader: current.receiptHeader,
+        taxPercentage: current.taxPercentage,
+        taxRegistrationLabel: current.taxRegistrationLabel,
+        taxRegistrationNumber: current.taxRegistrationNumber,
+        upiId: current.upiId
+      })
     }
 
-    const current = (await getCafeSettings(options.database.pool, request.cafe!)).settings
-
-    return updateCafeSettings(options.database.pool, request.cafe!, {
-      ...parsed.data,
-      receiptFooter: current.receiptFooter,
-      receiptHeader: current.receiptHeader,
-      taxPercentage: current.taxPercentage,
-      taxRegistrationLabel: current.taxRegistrationLabel,
-      taxRegistrationNumber: current.taxRegistrationNumber,
-      upiId: current.upiId
+    await writeAdminAuditEvent(options.database, request, {
+      action: 'cafe_settings.updated',
+      entityId: request.cafe!.cafeId,
+      entityType: 'cafe_settings',
+      metadata: {
+        role: request.cafe!.role,
+        timezone: result.settings.timezone
+      },
+      summary: 'Cafe settings updated.'
     })
+    return result
   })
 }

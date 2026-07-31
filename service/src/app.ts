@@ -6,6 +6,7 @@ import Fastify from 'fastify'
 
 import { registerAdminLiveRoutes } from './domains/admin-live/routes.js'
 import { registerAdminReportingRoutes } from './domains/admin-reporting/routes.js'
+import { registerAuditLogRoutes } from './domains/audit-log/routes.js'
 import { registerCafeSettingsRoutes } from './domains/cafe-settings/routes.js'
 import { registerCafeContextRoutes } from './domains/auth/cafe-context-routes.js'
 import { registerAuthRoutes } from './domains/auth/routes.js'
@@ -19,6 +20,8 @@ import { registerSupportConsoleRoutes } from './domains/support-console/routes.j
 import { registerTabsOutChecksRoutes } from './domains/tabs-out-checks/routes.js'
 import type { ServiceConfig } from './infra/config/env.js'
 import { registerErrorHandler } from './infra/http/errors.js'
+import { buildRequestCompletionLog } from './infra/http/request-log-context.js'
+import { createErrorMonitor } from './infra/monitoring/error-monitor.js'
 import { createDatabase, warmDatabasePool } from './infra/postgres/pool.js'
 import { LiveHub } from './live/hub.js'
 import { registerLiveRoutes } from './live/routes.js'
@@ -27,6 +30,7 @@ import { registerHealthRoutes } from './routes/health.js'
 
 export async function buildApp(config: ServiceConfig) {
   const database = createDatabase(config)
+  const errorMonitor = createErrorMonitor(config.ERROR_MONITORING_WEBHOOK_URL)
   const liveTickets = new LiveTicketStore()
   const app = Fastify({
     bodyLimit: 1024 * 32,
@@ -41,23 +45,14 @@ export async function buildApp(config: ServiceConfig) {
   })
 
   app.addHook('onRequest', async (request, reply) => {
+    request.observability = {}
     reply.header('x-request-id', request.id)
   })
 
   app.addHook('onResponse', async (request, reply) => {
-    const elapsedMs = Math.round(reply.elapsedTime)
-    const connectionType = request.headers.upgrade === 'websocket' ? 'websocket' : 'http'
-    const route = request.routeOptions.url ?? request.url
-    const bindings = {
-      connectionType,
-      elapsedMs,
-      method: request.method,
-      path: request.url,
-      route,
-      statusCode: reply.statusCode
-    }
+    const bindings = buildRequestCompletionLog(request, reply)
 
-    if (elapsedMs > 30_000) {
+    if (bindings.elapsedMs > 30_000) {
       request.log.warn(bindings, 'Slow request exceeded 30 seconds')
       return
     }
@@ -75,7 +70,7 @@ export async function buildApp(config: ServiceConfig) {
     global: false
   })
 
-  registerErrorHandler(app)
+  registerErrorHandler(app, { errorMonitor })
   await app.register(registerLiveRoutes, {
     database,
     hub: liveHub,
@@ -94,6 +89,7 @@ export async function buildApp(config: ServiceConfig) {
   await app.register(registerTabsOutChecksRoutes, { database, liveHub })
   await app.register(registerPurchasesRoutes, { database })
   await app.register(registerAdminReportingRoutes, { database })
+  await app.register(registerAuditLogRoutes, { database })
   await app.register(registerSupportConsoleRoutes, { config, database })
 
   const warmupStartedAt = performance.now()

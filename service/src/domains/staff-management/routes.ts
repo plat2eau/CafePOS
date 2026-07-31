@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 
 import { createRequireOwner, createRequireOwnerOrAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { writeAdminAuditEvent } from '../audit-log/route-helpers.js'
 import { createRequireCafeMutation } from '../entitlements/service.js'
 import {
   createStaffMember,
@@ -51,7 +52,16 @@ export async function registerStaffManagementRoutes(
 
     const result = await inviteStaffMember(options.database.pool, request.cafe!, parsed.data)
 
-    return result ?? sendError(reply, 404, 'not_found', 'Create this admin user before granting cafe access.')
+    if (!result) return sendError(reply, 404, 'not_found', 'Create this admin user before granting cafe access.')
+
+    await writeAdminAuditEvent(options.database, request, {
+      action: 'staff.invited',
+      entityId: result.staffMember.membershipId,
+      entityType: 'staff_membership',
+      metadata: { role: result.staffMember.role },
+      summary: 'Staff cafe access granted.'
+    })
+    return result
   })
 
   app.post('/admin/staff/users', { preHandler: [requireOwner, requireStaffInvite] }, async (request, reply) => {
@@ -65,6 +75,13 @@ export async function registerStaffManagementRoutes(
       return sendError(reply, 409, 'conflict', 'That admin user already exists. Grant access instead.')
     }
 
+    await writeAdminAuditEvent(options.database, request, {
+      action: 'staff.user_created',
+      entityId: result.staffMember.membershipId,
+      entityType: 'staff_membership',
+      metadata: { role: result.staffMember.role },
+      summary: 'Staff user created.'
+    })
     return result
   })
 
@@ -85,7 +102,16 @@ export async function registerStaffManagementRoutes(
       return sendError(reply, 409, 'conflict', 'A cafe must have at least one active owner.')
     }
 
-    return result ?? sendError(reply, 404, 'not_found', 'Editable staff membership was not found.')
+    if (!result) return sendError(reply, 404, 'not_found', 'Editable staff membership was not found.')
+
+    await writeAdminAuditEvent(options.database, request, {
+      action: 'staff.role_updated',
+      entityId: params.membershipId,
+      entityType: 'staff_membership',
+      metadata: { role: result.staffMember.role },
+      summary: 'Staff role updated.'
+    })
+    return result
   })
 
   app.patch('/admin/staff/:membershipId/status', { preHandler: [requireOwner, requireCafeMutation] }, async (request, reply) => {
@@ -105,6 +131,15 @@ export async function registerStaffManagementRoutes(
       return sendError(reply, 409, 'conflict', 'A cafe must have at least one active owner.')
     }
 
-    return result ?? sendError(reply, 404, 'not_found', 'Deactivatable staff membership was not found.')
+    if (!result) return sendError(reply, 404, 'not_found', 'Deactivatable staff membership was not found.')
+
+    await writeAdminAuditEvent(options.database, request, {
+      action: 'staff.status_updated',
+      entityId: params.membershipId,
+      entityType: 'staff_membership',
+      metadata: { status: result.staffMember.status },
+      summary: 'Staff status updated.'
+    })
+    return result
   })
 }

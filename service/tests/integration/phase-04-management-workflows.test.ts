@@ -261,6 +261,9 @@ describe('phase 04 management workflows', () => {
       ...adminHeaders(accessToken),
       'x-cafepos-cafe-id': defaultCafeId
     }
+    const auditStartedAt = await withPhase04Pool((pool) =>
+      pool.query<{ started_at: string }>('select now() as started_at')
+    )
     const category = await app.inject({
       headers,
       method: 'POST',
@@ -327,6 +330,19 @@ describe('phase 04 management workflows', () => {
       },
       url: '/admin/menu/items'
     })
+    const audit = await withPhase04Pool((pool) =>
+      pool.query<{ action: string; entity_id: string | null; metadata: Record<string, unknown> }>(
+        `
+          select action, entity_id, metadata
+          from public.audit_logs
+          where cafe_id = $1
+            and action like 'menu_item.%'
+            and created_at >= $2
+          order by created_at asc
+        `,
+        [defaultCafeId, auditStartedAt.rows[0].started_at]
+      )
+    )
 
     expect(category.statusCode).toBe(200)
     expect(categoryId).toBe(phase04Ids.category)
@@ -343,6 +359,21 @@ describe('phase 04 management workflows', () => {
     expect(unavailable.statusCode).toBe(200)
     expect(unavailable.json().item.isAvailable).toBe(false)
     expect(foreignCategoryItem.statusCode).toBe(404)
+    expect(audit.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'menu_item.created',
+          entity_id: phase04Ids.item
+        }),
+        expect.objectContaining({
+          action: 'menu_item.availability_updated',
+          entity_id: phase04Ids.item,
+          metadata: {
+            isAvailable: false
+          }
+        })
+      ])
+    )
   })
 
   test('auto-generates unique table IDs from labels', async () => {

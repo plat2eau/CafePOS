@@ -3,6 +3,7 @@ import AdminDashboardDateFilter from '@/components/AdminDashboardDateFilter'
 import AdminDashboardOrdersDialog from '@/components/AdminDashboardOrdersDialog'
 import { Badge } from '@/components/ui/badge'
 import type { AdminDashboardData } from '@/lib/admin-data'
+import { DashboardExports } from './DashboardExports'
 import { DashboardOpsSnapshot } from './DashboardOpsSnapshot'
 import { DashboardSalesMix } from './DashboardSalesMix'
 import { DashboardSpotlight } from './DashboardSpotlight'
@@ -50,6 +51,7 @@ export function AdminDashboardView({ dashboard }: AdminDashboardViewProps) {
         <DashboardSalesMix dashboard={dashboard} />
         <DashboardSpotlight dashboard={dashboard} />
         <DashboardRankings dashboard={dashboard} />
+        <DashboardExports range={dashboard.range} />
         <DashboardOpsSnapshot dashboard={dashboard} />
       </section>
     </main>

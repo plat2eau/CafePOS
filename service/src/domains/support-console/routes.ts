@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import type { ServiceConfig } from '../../infra/config/env.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { writeSupportAuditEvent } from '../audit-log/route-helpers.js'
 import {
   getSupportCafe,
   listSupportCafes,
@@ -89,6 +90,19 @@ export async function registerSupportConsoleRoutes(
       parsed.data
     )
 
-    return cafe ?? error(reply, 404, 'not_found', 'Cafe was not found.')
+    if (!cafe) return error(reply, 404, 'not_found', 'Cafe was not found.')
+
+    await writeSupportAuditEvent(options.database, request, {
+      action: 'support.subscription_updated',
+      cafeId: cafe.cafe.id,
+      entityId: cafe.cafe.id,
+      entityType: 'cafe_subscription',
+      metadata: {
+        planCode: parsed.data.planCode,
+        status: parsed.data.status
+      },
+      summary: 'Support updated cafe subscription status.'
+    })
+    return cafe
   })
 }

@@ -1,3 +1,4 @@
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,6 +13,7 @@ import { LoadingButton } from '@/components/ui/loading-button'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { SummaryRow } from '@/components/ui/summary-row'
 import type { AdminTabsData } from '@/lib/admin-data'
+import { hasReceiptUpiId, missingUpiIdMessage } from '@/lib/receipt-print'
 import { toPrice } from './helpers'
 import type { DiscountMode, SettlementTarget } from './types'
 import type { useSettlementWorkflow } from './useSettlementWorkflow'
@@ -62,6 +64,7 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
     isCreatingInlineTab
   const isDiscountDisabled =
     isClearingTable || isClosingOutCheck || isOpeningReceipt || isTransferringToTab
+  const isUpiMissing = receiptPayload ? !hasReceiptUpiId(receiptPayload) : true
 
   return (
     <>
@@ -195,7 +198,16 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
                     onClick={() => launchReceiptPrint('ios')}
                   />
                 </div>
-                {receiptLaunchMessage ? <p className="finePrint">{receiptLaunchMessage}</p> : null}
+                {isUpiMissing ? (
+                  <Alert variant="warning">
+                    <AlertTitle>{missingUpiIdMessage}</AlertTitle>
+                    <AlertDescription>
+                      Receipt printing will continue, but the payment QR code will not be generated.
+                    </AlertDescription>
+                  </Alert>
+                ) : receiptLaunchMessage ? (
+                  <p className="finePrint">{receiptLaunchMessage}</p>
+                ) : null}
               </div>
 
               <div className="settlementSection">

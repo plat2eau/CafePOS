@@ -2,14 +2,20 @@ import type { AdminOrder, AdminSession } from '@/lib/admin-data'
 import {
   cafeReceiptHeader,
   getReceiptDisplaySettings,
+  getReceiptUpiId,
   getReceiptTaxRegistrationLine,
+  hasReceiptUpiId,
+  missingUpiIdMessage,
   type ReceiptSettings
 } from '@/lib/receipt-settings'
 
 export {
   cafeReceiptHeader,
   getReceiptDisplaySettings,
+  getReceiptUpiId,
   getReceiptTaxRegistrationLine,
+  hasReceiptUpiId,
+  missingUpiIdMessage,
   type ReceiptSettings
 } from '@/lib/receipt-settings'
 
@@ -99,8 +105,14 @@ type BuildReceiptQrValueOptions = {
 
 export function buildReceiptQrValue(payload: ReceiptPayload, options: BuildReceiptQrValueOptions = {}) {
   const settings = getReceiptDisplaySettings(payload)
+  const upiId = getReceiptUpiId(payload)
+
+  if (!upiId) {
+    return null
+  }
+
   const params = new URLSearchParams({
-    pa: settings.upiId ?? 'SBIBHIM.INSTANT73394218716016620@sbipay',
+    pa: upiId,
     pn: settings.name,
     cu: 'INR',
     tn: `${settings.name} Bill`
@@ -402,19 +414,23 @@ export function buildBluetoothPrintJson(payload: ReceiptPayload) {
       align: 0,
       format: 0
     },
-    {
-      type: 0,
-      content: 'Scan this QR code to pay.',
-      bold: 0,
-      align: 1,
-      format: 0
-    },
-    {
-      type: 3,
-      value: qrValue,
-      size: 200,
-      align: 1
-    },
+    ...(qrValue
+      ? [
+          {
+            type: 0,
+            content: 'Scan this QR code to pay.',
+            bold: 0,
+            align: 1,
+            format: 0
+          } satisfies Record<string, number | string>,
+          {
+            type: 3,
+            value: qrValue,
+            size: 200,
+            align: 1
+          } satisfies Record<string, number | string>
+        ]
+      : []),
     ...(settings.receiptFooter
       ? [
           {

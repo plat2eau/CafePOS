@@ -1,4 +1,5 @@
 import type { SyntheticEvent } from 'react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   Dialog,
   DialogContent,
@@ -7,7 +8,12 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { SummaryRow } from '@/components/ui/summary-row'
-import { getReceiptDisplaySettings, type ReceiptPayload } from '@/lib/receipt-print'
+import {
+  getReceiptDisplaySettings,
+  hasReceiptUpiId,
+  missingUpiIdMessage,
+  type ReceiptPayload
+} from '@/lib/receipt-print'
 import { toPrice } from './helpers'
 
 type ReceiptPrintDialogProps = {
@@ -35,6 +41,7 @@ export function ReceiptPrintDialog({
   target
 }: ReceiptPrintDialogProps) {
   const receiptSettings = target ? getReceiptDisplaySettings(target.payload) : null
+  const isUpiMissing = target ? !hasReceiptUpiId(target.payload) : false
 
   return (
     <>
@@ -99,7 +106,16 @@ export function ReceiptPrintDialog({
                 </SummaryRow>
               </div>
 
-              {launchMessage ? <p className="finePrint">{launchMessage}</p> : null}
+              {isUpiMissing ? (
+                <Alert variant="warning">
+                  <AlertTitle>{missingUpiIdMessage}</AlertTitle>
+                  <AlertDescription>
+                    Receipt printing will continue, but the payment QR code will not be generated.
+                  </AlertDescription>
+                </Alert>
+              ) : launchMessage ? (
+                <p className="finePrint">{launchMessage}</p>
+              ) : null}
 
               <div className="kotPrintChooser">
                 <h3>Print</h3>

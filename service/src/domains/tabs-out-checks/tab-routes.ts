@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify'
 import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
+import { writeAdminAuditEvent } from '../audit-log/route-helpers.js'
 import { invalidateAdminOverviewCache } from '../admin-live/repository.js'
 import { createRequireCafeMutation } from '../entitlements/service.js'
 import { addTabPayment, createTab, getTabDetail, getTabs } from './repository.js'
@@ -15,6 +16,12 @@ import { broadcastTabsChanged, sendBadRequest, sendMutation } from './route-help
 type TabRoutesOptions = {
   database: Database
   liveHub: LiveHub
+}
+
+function entityId(value: unknown) {
+  return typeof value === 'object' && value && 'id' in value && typeof value.id === 'string'
+    ? value.id
+    : null
 }
 
 export async function registerTabRoutes(
@@ -39,6 +46,12 @@ export async function registerTabRoutes(
     )
 
     if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'tab.created',
+        entityId: entityId(result.tab),
+        entityType: 'tab_account',
+        summary: 'Tab account created.'
+      })
       invalidateAdminOverviewCache({ cafeId: request.cafe!.cafeId })
       broadcastTabsChanged(reply, 'tab_created', {
         cafeId: request.cafe!.cafeId,
@@ -81,6 +94,15 @@ export async function registerTabRoutes(
     )
 
     if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'tab.payment_recorded',
+        entityId: params.tabId,
+        entityType: 'tab_account',
+        metadata: {
+          amountCents: parsed.data.amountCents
+        },
+        summary: 'Tab payment recorded.'
+      })
       invalidateAdminOverviewCache({ cafeId: request.cafe!.cafeId })
       broadcastTabsChanged(reply, 'tab_payment_added', {
         cafeId: request.cafe!.cafeId,

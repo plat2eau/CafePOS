@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { BackendHttpError } from '@/lib/backend/http/client'
+import { sendFrontendMonitoringEvent } from '@/lib/error-monitoring-server'
 
 type ErrorCause = {
   message?: string
@@ -30,6 +31,19 @@ export function logApiError(context: string, cause?: unknown) {
     details: error.details,
     hint: error.hint,
     status: error.status
+  })
+
+  void sendFrontendMonitoringEvent({
+    error: {
+      message: error.message ?? 'Unknown API error'
+    },
+    request: {
+      method: 'SERVER',
+      path: context,
+      status: error.status ?? null
+    },
+    route: context,
+    source: 'frontend_api'
   })
 }
 

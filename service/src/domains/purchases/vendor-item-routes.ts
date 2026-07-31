@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 
 import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { writeAdminAuditEvent } from '../audit-log/route-helpers.js'
 import { createRequireCafeMutation } from '../entitlements/service.js'
 import {
   createPurchaseItem,
@@ -22,6 +23,12 @@ type VendorItemRoutesOptions = {
   database: Database
 }
 
+function entityId(value: unknown) {
+  return typeof value === 'object' && value && 'id' in value && typeof value.id === 'string'
+    ? value.id
+    : null
+}
+
 export async function registerVendorItemRoutes(
   app: FastifyInstance,
   options: VendorItemRoutesOptions
@@ -38,7 +45,17 @@ export async function registerVendorItemRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid vendor payload.')
 
-    return sendMutation(reply, await createVendor(options.database.pool, request.cafe!, parsed.data))
+    const result = sendMutation(reply, await createVendor(options.database.pool, request.cafe!, parsed.data))
+
+    if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'vendor.created',
+        entityId: entityId(result.vendor),
+        entityType: 'vendor',
+        summary: 'Vendor created.'
+      })
+    }
+    return result
   })
 
   app.patch('/admin/vendors/:vendorId', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
@@ -47,13 +64,26 @@ export async function registerVendorItemRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid vendor status payload.')
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await updateVendorStatus(options.database.pool, request.cafe!, {
         vendorId: params.vendorId,
         isActive: parsed.data.isActive
       })
     )
+
+    if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'vendor.status_updated',
+        entityId: params.vendorId,
+        entityType: 'vendor',
+        metadata: {
+          isActive: parsed.data.isActive
+        },
+        summary: 'Vendor status updated.'
+      })
+    }
+    return result
   })
 
   app.get('/admin/purchase-items', { preHandler: requireCafeContext }, async (request) => {
@@ -65,10 +95,20 @@ export async function registerVendorItemRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid purchase item payload.')
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await createPurchaseItem(options.database.pool, request.cafe!, parsed.data)
     )
+
+    if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'purchase_item.created',
+        entityId: entityId(result.purchaseItem),
+        entityType: 'purchase_item',
+        summary: 'Purchase item created.'
+      })
+    }
+    return result
   })
 
   app.patch('/admin/purchase-items/:itemId', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
@@ -77,12 +117,25 @@ export async function registerVendorItemRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid purchase item status payload.')
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await updatePurchaseItemStatus(options.database.pool, request.cafe!, {
         itemId: params.itemId,
         isActive: parsed.data.isActive
       })
     )
+
+    if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'purchase_item.status_updated',
+        entityId: params.itemId,
+        entityType: 'purchase_item',
+        metadata: {
+          isActive: parsed.data.isActive
+        },
+        summary: 'Purchase item status updated.'
+      })
+    }
+    return result
   })
 }

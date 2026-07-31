@@ -1,6 +1,7 @@
 'use client'
 
 import { EmptyStateCard } from '@/components/AppCards'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,6 +10,8 @@ import {
   getReceiptDisplaySettings,
   getReceiptDiscountLabel,
   getReceiptTaxRegistrationLine,
+  hasReceiptUpiId,
+  missingUpiIdMessage,
   toReceiptPrice,
   type ReceiptPayload
 } from '@/lib/receipt-print'
@@ -30,6 +33,11 @@ export default function GuestPaymentTab({
     }
 
     const upiUrl = buildReceiptQrValue(receiptPayload, { includeAmount: false })
+
+    if (!upiUrl) {
+      return
+    }
+
     const paymentWindow = window.open(upiUrl, '_blank', 'noopener,noreferrer')
 
     if (!paymentWindow) {
@@ -39,6 +47,7 @@ export default function GuestPaymentTab({
   const discountLabel = receiptPayload ? getReceiptDiscountLabel(receiptPayload) : null
   const receiptSettings = receiptPayload ? getReceiptDisplaySettings(receiptPayload) : null
   const taxRegistrationLine = receiptPayload ? getReceiptTaxRegistrationLine(receiptPayload) : null
+  const canPayByUpi = receiptPayload ? hasReceiptUpiId(receiptPayload) : false
 
   return (
     <div className="sectionStack gap-3.5">
@@ -68,15 +77,24 @@ export default function GuestPaymentTab({
         />
       ) : (
         <>
-          <div className="pt-1">
-            <Button
-              type="button"
-              className="min-h-[42px] w-full rounded-full font-semibold dark:border-[rgb(var(--accent-rgb)/0.5)] dark:bg-[rgb(var(--accent-rgb)/1)] dark:text-[#08131f] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_8px_18px_rgb(3_10_20/0.18)]"
-              onClick={openUpi}
-            >
-              Pay by UPI
-            </Button>
-          </div>
+          {canPayByUpi ? (
+            <div className="pt-1">
+              <Button
+                type="button"
+                className="min-h-[42px] w-full rounded-full font-semibold dark:border-[rgb(var(--accent-rgb)/0.5)] dark:bg-[rgb(var(--accent-rgb)/1)] dark:text-[#08131f] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_8px_18px_rgb(3_10_20/0.18)]"
+                onClick={openUpi}
+              >
+                Pay by UPI
+              </Button>
+            </div>
+          ) : (
+            <Alert variant="warning">
+              <AlertTitle>{missingUpiIdMessage}</AlertTitle>
+              <AlertDescription>
+                UPI payment is unavailable. Please ask cafe staff for another payment option.
+              </AlertDescription>
+            </Alert>
+          )}
 
           <article className="receiptPaperCard w-[min(420px,100%)] px-[18px] py-[22px_24px] max-sm:px-4 max-sm:py-5">
             {receiptSettings ? (

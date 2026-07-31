@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 
 import { createRequireCafeContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { writeAdminAuditEvent } from '../audit-log/route-helpers.js'
 import { createRequireCafeMutation } from '../entitlements/service.js'
 import {
   createPurchase,
@@ -18,6 +19,10 @@ import {
 
 type PurchaseRoutesOptions = {
   database: Database
+}
+
+function stringValue(value: unknown) {
+  return typeof value === 'string' ? value : null
 }
 
 export async function registerPurchaseWorkflowRoutes(
@@ -47,13 +52,23 @@ export async function registerPurchaseWorkflowRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid purchase payload.')
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await createPurchase(options.database.pool, request.cafe!, {
         ...parsed.data,
         createdBy: request.admin?.userId ?? ''
       })
     )
+
+    if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'purchase.created',
+        entityId: stringValue(result.purchaseId),
+        entityType: 'purchase',
+        summary: 'Purchase recorded.'
+      })
+    }
+    return result
   })
 
   app.patch('/admin/purchases/:purchaseId', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
@@ -62,20 +77,40 @@ export async function registerPurchaseWorkflowRoutes(
 
     if (!parsed.success) return sendBadRequest(reply, 'Invalid purchase payload.')
 
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await updatePurchase(options.database.pool, request.cafe!, {
         purchaseId: params.purchaseId,
         payload: parsed.data.payload
       })
     )
+
+    if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'purchase.updated',
+        entityId: params.purchaseId,
+        entityType: 'purchase',
+        summary: 'Purchase updated.'
+      })
+    }
+    return result
   })
 
   app.delete('/admin/purchases/:purchaseId', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {
     const params = request.params as { purchaseId: string }
-    return sendMutation(
+    const result = sendMutation(
       reply,
       await deletePurchase(options.database.pool, request.cafe!, params)
     )
+
+    if (result?.ok) {
+      await writeAdminAuditEvent(options.database, request, {
+        action: 'purchase.deleted',
+        entityId: params.purchaseId,
+        entityType: 'purchase',
+        summary: 'Purchase removed.'
+      })
+    }
+    return result
   })
 }

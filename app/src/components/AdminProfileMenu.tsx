@@ -77,7 +77,7 @@ export default function AdminProfileMenu({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="adminProfileMenuTrigger" aria-label={`Open profile menu for ${userName}`}>
+      <DropdownMenuTrigger className="adminProfileMenuTrigger" aria-label={`Open workspace menu for ${userName}`}>
         <Image
           className="adminProfileMenuAvatar"
           src="/default-admin-avatar.svg"
@@ -88,13 +88,13 @@ export default function AdminProfileMenu({
         />
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="adminProfileMenuPanel" aria-label="Admin profile menu">
+      <DropdownMenuContent align="end" className="adminProfileMenuPanel" aria-label="Workspace menu">
         <DropdownMenuLabel className="adminProfileMenuGreeting">
           Hello, {userName}
         </DropdownMenuLabel>
         {cafe ? (
-          <section className="adminProfileMenuCafe" aria-label="Cafe info">
-            <span>Current cafe</span>
+          <section className="adminProfileMenuCafe" aria-label="Workspace info">
+            <span>Current workspace</span>
             <strong>{cafe.name}</strong>
             <dl className="adminProfileMenuCafeDetails">
               <div>

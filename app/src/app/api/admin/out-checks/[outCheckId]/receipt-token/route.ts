@@ -37,6 +37,7 @@ export async function POST(request: Request, context: RouteContext) {
     orders: receiptResult.orders,
     receiptSettings: settings
   })
+
   const token = createReceiptToken(receiptPayload, { cafeId: auth.activeCafe.id })
   const receiptUrl = new URL('/print/receipt', request.url)
   receiptUrl.searchParams.set('token', token)

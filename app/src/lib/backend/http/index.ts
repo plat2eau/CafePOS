@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { cookies } from 'next/headers'
+import { cache } from 'react'
 import {
   accessTokenCookieName,
   activeCafeCookieName,
@@ -41,7 +42,7 @@ function notMigrated(method: string): () => Promise<never> {
   }
 }
 
-async function getAdminSessionContext() {
+const getAdminSessionContext = cache(async () => {
   const cookieStore = await cookies()
   const accessToken = cookieStore.get(accessTokenCookieName)?.value
   const refreshToken = cookieStore.get(refreshTokenCookieName)?.value
@@ -82,7 +83,7 @@ async function getAdminSessionContext() {
     accessToken: result.refreshedSession?.accessToken ?? accessToken,
     auth: result.auth
   }
-}
+})
 
 async function getAdminAccessToken(): Promise<string> {
   return (await getAdminSessionContext()).accessToken

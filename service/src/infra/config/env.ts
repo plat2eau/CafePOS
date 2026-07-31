@@ -6,6 +6,10 @@ const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   DATABASE_URL: z.string().url(),
+  ERROR_MONITORING_WEBHOOK_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().url().optional()
+  ),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:3000'),
   SERVICE_HOST: z.string().min(1).default('0.0.0.0'),
   SUPPORT_CONSOLE_KEY: z.string().min(16).optional(),

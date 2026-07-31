@@ -35,10 +35,13 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
   const discountLabel = getReceiptDiscountLabel(payload)
   const receiptSettings = getReceiptDisplaySettings(payload)
   const taxRegistrationLine = getReceiptTaxRegistrationLine(payload)
-  const qrCodeDataUrl = await QRCode.toDataURL(buildReceiptQrValue(payload), {
-    margin: 1,
-    width: 240
-  })
+  const qrValue = buildReceiptQrValue(payload)
+  const qrCodeDataUrl = qrValue
+    ? await QRCode.toDataURL(qrValue, {
+        margin: 1,
+        width: 240
+      })
+    : null
 
   return (
     <main>
@@ -132,20 +135,23 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
             <strong>{toReceiptPrice(payload.grandTotalCents)}</strong>
           </div>
 
-          <div className="receiptRule" />
-
-          <div className="receiptQrBlock">
-            <p>Scan this QR code to pay.</p>
-            <Image
-              src={qrCodeDataUrl}
-              alt="Receipt QR code"
-              className="receiptQrImage"
-              width={240}
-              height={240}
-              unoptimized
-            />
-            {receiptSettings.receiptFooter ? <p>{receiptSettings.receiptFooter}</p> : null}
-          </div>
+          {qrCodeDataUrl ? (
+            <>
+              <div className="receiptRule" />
+              <div className="receiptQrBlock">
+                <p>Scan this QR code to pay.</p>
+                <Image
+                  src={qrCodeDataUrl}
+                  alt="Receipt QR code"
+                  className="receiptQrImage"
+                  width={240}
+                  height={240}
+                  unoptimized
+                />
+                {receiptSettings.receiptFooter ? <p>{receiptSettings.receiptFooter}</p> : null}
+              </div>
+            </>
+          ) : null}
         </article>
       </section>
     </main>

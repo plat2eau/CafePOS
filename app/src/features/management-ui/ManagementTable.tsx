@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   closestCenter,
   DndContext,
@@ -19,6 +19,7 @@ import {
   verticalListSortingStrategy
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -29,12 +30,21 @@ import {
   TableRow
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import {
+  filterManagementRows,
+  ManagementTableControls,
+  sortManagementRows,
+  type ManagementTableSortState
+} from './ManagementTableControls'
 
 export type ManagementTableColumn<Row> = {
   key: string
   header: string
   className?: string
+  hideable?: boolean
   render: (row: Row) => ReactNode
+  searchValue?: (row: Row) => boolean | Date | null | number | string | undefined
+  sortValue?: (row: Row) => boolean | Date | null | number | string | undefined
 }
 
 export type ManagementTableGroup<Row> = {
@@ -81,20 +91,56 @@ function SortHandleIcon() {
 
 function ManagementTableHeader<Row>({
   columns,
-  isSortable
+  isSortable,
+  onSort,
+  sortState
 }: {
   columns: Array<ManagementTableColumn<Row>>
   isSortable: boolean
+  onSort?: (column: ManagementTableColumn<Row>) => void
+  sortState?: ManagementTableSortState
 }) {
   return (
-    <TableHeader>
-      <TableRow>
+    <TableHeader className="[&_tr]:border-border [&_tr]:bg-[var(--card-bg-strong)]">
+      <TableRow className="hover:bg-transparent">
         {isSortable ? <TableHead className="w-10" /> : null}
-        {columns.map((column) => (
-          <TableHead key={column.key} className={column.className}>
-            {column.header}
-          </TableHead>
-        ))}
+        {columns.map((column) => {
+          const isSorted = sortState?.columnKey === column.key
+          const SortIcon = isSorted
+            ? sortState.direction === 'asc'
+              ? ArrowUp
+              : ArrowDown
+            : ArrowUpDown
+
+          return (
+            <TableHead
+              key={column.key}
+              className={cn(
+                'h-10 px-3 text-[0.7rem] font-extrabold text-[var(--muted)]',
+                column.className
+              )}
+            >
+              {column.sortValue && onSort ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-1 h-8 rounded-[10px] border border-border bg-[var(--card-bg)] px-2 text-[0.7rem] font-extrabold uppercase tracking-[0.08em] text-[var(--text)] shadow-none hover:border-[rgb(var(--accent-rgb)/0.34)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] data-[state=active]:border-[rgb(var(--accent-rgb)/0.34)] data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)]"
+                  data-state={isSorted ? 'active' : undefined}
+                  onClick={() => onSort(column)}
+                >
+                  {column.header}
+                  <SortIcon
+                    className={cn('size-3.5', isSorted ? 'text-[var(--accent)]' : 'text-[var(--muted)]')}
+                    aria-hidden="true"
+                  />
+                </Button>
+              ) : (
+                <span className="uppercase">{column.header}</span>
+              )}
+            </TableHead>
+          )
+        })}
       </TableRow>
     </TableHeader>
   )
@@ -220,16 +266,20 @@ function ManagementTableDragOverlay<Row>({
 function ManagementTableFrame<Row>({
   columns,
   getRowKey,
+  onSort,
   rows,
   rowClassName,
   selectedRowKey,
+  sortState,
   sortable
 }: {
   columns: Array<ManagementTableColumn<Row>>
   getRowKey: (row: Row) => string
+  onSort?: (column: ManagementTableColumn<Row>) => void
   rows: Row[]
   rowClassName?: (row: Row) => string | undefined
   selectedRowKey?: string | null
+  sortState?: ManagementTableSortState
   sortable?: ManagementTableProps<Row>['sortable']
 }) {
   const sensors = useSensors(
@@ -264,7 +314,12 @@ function ManagementTableFrame<Row>({
 
   const table = (
     <Table>
-      <ManagementTableHeader columns={columns} isSortable={isSortable} />
+      <ManagementTableHeader
+        columns={columns}
+        isSortable={isSortable}
+        onSort={onSort}
+        sortState={sortState}
+      />
       <TableBody>
         {isSortable ? (
           <SortableContext items={rows.map(getRowKey)} strategy={verticalListSortingStrategy}>
@@ -298,7 +353,7 @@ function ManagementTableFrame<Row>({
   )
 
   return (
-    <div className="rounded-lg border border-border bg-card">
+    <div className="overflow-hidden rounded-[12px] bg-[var(--card-bg)] shadow-[0_10px_24px_rgb(var(--shadow-rgb)/0.06)]">
       {isSortable ? (
         <DndContext
           sensors={sensors}
@@ -370,15 +425,19 @@ function SortableGroupedManagementTable<Row>({
   columns,
   getRowKey,
   groups,
+  onSort,
   rowClassName,
   selectedRowKey,
+  sortState,
   sortable
 }: {
   columns: Array<ManagementTableColumn<Row>>
   getRowKey: (row: Row) => string
   groups: Array<ManagementTableGroup<Row>>
+  onSort?: (column: ManagementTableColumn<Row>) => void
   rowClassName?: (row: Row) => string | undefined
   selectedRowKey?: string | null
+  sortState?: ManagementTableSortState
   sortable: NonNullable<ManagementTableProps<Row>['sortable']>
 }) {
   const sensors = useSensors(
@@ -453,9 +512,14 @@ function SortableGroupedManagementTable<Row>({
                   <span className="text-sm text-muted-foreground">{group.description}</span>
                 ) : null}
               </div>
-              <div className="rounded-lg border border-border bg-card">
+              <div className="overflow-hidden rounded-[12px] bg-[var(--card-bg)] shadow-[0_10px_24px_rgb(var(--shadow-rgb)/0.06)]">
                 <Table>
-                  <ManagementTableHeader columns={columns} isSortable />
+                  <ManagementTableHeader
+                    columns={columns}
+                    isSortable
+                    onSort={onSort}
+                    sortState={sortState}
+                  />
                   <TableBody>
                     <SortableContext
                       items={group.rows.map(getRowKey)}
@@ -497,28 +561,99 @@ export function ManagementTable<Row>({
   selectedRowKey,
   sortable
 }: ManagementTableProps<Row>) {
-  const renderedGroups = groups ?? [{ key: 'default', title: '', rows }]
+  const [visibleColumnKeys, setVisibleColumnKeys] = useState(() => new Set(columns.map((column) => column.key)))
+  const [searchQuery, setSearchQuery] = useState('')
+  const [sortState, setSortState] = useState<ManagementTableSortState>(null)
+  const visibleColumns = useMemo(
+    () => columns.filter((column) => visibleColumnKeys.has(column.key)),
+    [columns, visibleColumnKeys]
+  )
+  const filteredRows = useMemo(
+    () => filterManagementRows(rows, columns, searchQuery),
+    [columns, rows, searchQuery]
+  )
+  const sortedRows = useMemo(() => sortManagementRows(filteredRows, columns, sortState), [columns, filteredRows, sortState])
+  const renderedGroups = useMemo(
+    () =>
+      groups
+        ? groups.map((group) => ({
+          ...group,
+          rows: sortManagementRows(
+            filterManagementRows(group.rows, columns, searchQuery),
+            columns,
+            sortState
+          )
+        }))
+        : [{ key: 'default', title: '', rows: sortedRows }],
+    [columns, groups, searchQuery, sortState, sortedRows]
+  )
+
+  function toggleColumn(columnKey: string) {
+    setVisibleColumnKeys((current) => {
+      const next = new Set(current)
+
+      if (next.has(columnKey)) {
+        next.delete(columnKey)
+      } else {
+        next.add(columnKey)
+      }
+
+      return next
+    })
+  }
+
+  function toggleSort(column: ManagementTableColumn<Row>) {
+    if (!column.sortValue) return
+
+    setSortState((current) => {
+      if (current?.columnKey !== column.key) {
+        return { columnKey: column.key, direction: 'asc' }
+      }
+
+      if (current.direction === 'asc') {
+        return { columnKey: column.key, direction: 'desc' }
+      }
+
+      return null
+    })
+  }
 
   if (renderedGroups.every((group) => group.rows.length === 0)) {
     return <>{emptyState}</>
   }
 
+  const controls = (
+    <ManagementTableControls
+      columns={columns}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      visibleColumnKeys={visibleColumnKeys}
+      onToggleColumn={toggleColumn}
+    />
+  )
+
   if (groups) {
     if (sortable) {
       return (
-        <SortableGroupedManagementTable
-          columns={columns}
-          getRowKey={getRowKey}
-          groups={renderedGroups}
-          rowClassName={rowClassName}
-          selectedRowKey={selectedRowKey}
-          sortable={sortable}
-        />
+        <div className="flex flex-col gap-3">
+          {controls}
+          <SortableGroupedManagementTable
+            columns={visibleColumns}
+            getRowKey={getRowKey}
+            groups={renderedGroups}
+            onSort={toggleSort}
+            rowClassName={rowClassName}
+            selectedRowKey={selectedRowKey}
+            sortState={sortState}
+            sortable={sortable}
+          />
+        </div>
       )
     }
 
     return (
       <div className="flex flex-col gap-6">
+        {controls}
         {renderedGroups
           .filter((group) => group.rows.length > 0)
           .map((group) => (
@@ -536,11 +671,13 @@ export function ManagementTable<Row>({
                 ) : null}
               </div>
               <ManagementTableFrame
-                columns={columns}
+                columns={visibleColumns}
                 getRowKey={getRowKey}
+                onSort={toggleSort}
                 rows={group.rows}
                 rowClassName={rowClassName}
                 selectedRowKey={selectedRowKey}
+                sortState={sortState}
               />
             </section>
           ))}
@@ -553,13 +690,18 @@ export function ManagementTable<Row>({
   }
 
   return (
-    <ManagementTableFrame
-      columns={columns}
-      getRowKey={getRowKey}
-      rows={rows}
-      rowClassName={rowClassName}
-      selectedRowKey={selectedRowKey}
-      sortable={sortable}
-    />
+    <div className="flex flex-col gap-3">
+      {controls}
+      <ManagementTableFrame
+        columns={visibleColumns}
+        getRowKey={getRowKey}
+        onSort={toggleSort}
+        rows={sortedRows}
+        rowClassName={rowClassName}
+        selectedRowKey={selectedRowKey}
+        sortState={sortState}
+        sortable={sortable}
+      />
+    </div>
   )
 }
