@@ -7,10 +7,9 @@ import { createRequireCafeMutation } from '../entitlements/service.js'
 import {
   createPurchase,
   deletePurchase,
-  getPurchases,
-  getPurchasesData,
   updatePurchase
 } from './repository.js'
+import { getPurchases, getPurchasesData } from './purchase-read-repository.js'
 import { sendBadRequest, sendMutation } from './route-helpers.js'
 import {
   createPurchaseRequestSchema,
@@ -25,6 +24,14 @@ function stringValue(value: unknown) {
   return typeof value === 'string' ? value : null
 }
 
+function integerQueryValue(value: string | undefined) {
+  if (!value) return undefined
+
+  const parsed = Number(value)
+
+  return Number.isInteger(parsed) ? parsed : undefined
+}
+
 export async function registerPurchaseWorkflowRoutes(
   app: FastifyInstance,
   options: PurchaseRoutesOptions
@@ -34,17 +41,21 @@ export async function registerPurchaseWorkflowRoutes(
 
   app.get('/admin/purchases', { preHandler: requireCafeContext }, async (request) => {
     const query = request.query as { limit?: string }
-    const limit = query.limit ? Number(query.limit) : undefined
 
     return getPurchases(
       options.database.pool,
       request.cafe!,
-      Number.isInteger(limit) ? limit : undefined
+      integerQueryValue(query.limit)
     )
   })
 
   app.get('/admin/purchases-data', { preHandler: requireCafeContext }, async (request) => {
-    return getPurchasesData(options.database.pool, request.cafe!)
+    const query = request.query as { page?: string; pageSize?: string }
+
+    return getPurchasesData(options.database.pool, request.cafe!, {
+      page: integerQueryValue(query.page),
+      pageSize: integerQueryValue(query.pageSize)
+    })
   })
 
   app.post('/admin/purchases', { preHandler: [requireCafeContext, requireCafeMutation] }, async (request, reply) => {

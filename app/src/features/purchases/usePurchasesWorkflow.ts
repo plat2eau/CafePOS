@@ -25,6 +25,7 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
   const [isSavingPurchase, setIsSavingPurchase] = useState(false)
   const [isAddingVendor, setIsAddingVendor] = useState(false)
   const [isAddingItem, setIsAddingItem] = useState(false)
+  const [isLoadingPage, setIsLoadingPage] = useState(false)
   const [isRemovingPurchase, setIsRemovingPurchase] = useState(false)
   const [pendingToggleKey, setPendingToggleKey] = useState<string | null>(null)
   const [removePurchaseTarget, setRemovePurchaseTarget] = useState<RemovePurchaseTarget | null>(null)
@@ -92,8 +93,9 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
   }
 
   async function refreshPurchasesData() {
+    const query = typeof window === 'undefined' ? '' : window.location.search
     const result = await apiFetch<AdminPurchasesData>(
-      '/api/admin/purchases',
+      `/api/admin/purchases${query}`,
       {
         method: 'GET',
         cache: 'no-store'
@@ -108,6 +110,37 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
 
     setData(result.data)
     return result.data
+  }
+
+  async function loadPurchasesPage(input: { page: number; pageSize: number }) {
+    const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
+
+    params.set('page', String(input.page))
+    params.set('pageSize', String(input.pageSize))
+    setIsLoadingPage(true)
+    setFlash(null)
+
+    const result = await apiFetch<AdminPurchasesData>(
+      `/api/admin/purchases?${params.toString()}`,
+      {
+        method: 'GET',
+        cache: 'no-store'
+      },
+      'Could not load purchases.'
+    )
+
+    setIsLoadingPage(false)
+
+    if (!result.ok) {
+      setFlash({ tone: 'error', message: result.message })
+      return
+    }
+
+    setData(result.data)
+
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', `${window.location.pathname}?${params.toString()}`)
+    }
   }
 
   function updateDraft(updates: Partial<typeof draft>) {
@@ -414,6 +447,7 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
     flash,
     isAddingItem,
     isAddingVendor,
+    isLoadingPage,
     isRemovingPurchase,
     isSavingPurchase,
     itemName,
@@ -436,6 +470,7 @@ export function usePurchasesWorkflow(initialData: AdminPurchasesData) {
       addPurchaseItem,
       addVendor,
       editPurchase,
+      loadPurchasesPage,
       openCreatePanel,
       removeLine,
       savePurchase,

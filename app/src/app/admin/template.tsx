@@ -5,6 +5,7 @@ import { AdminShell } from '@/features/admin-shell/AdminShell'
 import { getAdminAuthContext, redirectIfAdminAuthError } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import { BackendHttpError } from '@/lib/backend/http/client'
+import type { CafeAccount } from '@cafepos/backend-contract'
 import type { AdminOverviewData } from '@/lib/admin-data'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -16,6 +17,26 @@ async function getInitialOverview(activeCafeId: string | null): Promise<AdminOve
 
   try {
     return await backend.admin.getOverview()
+  } catch (error) {
+    await redirectIfAdminAuthError(error)
+
+    if (error instanceof BackendHttpError) {
+      return null
+    }
+
+    throw error
+  }
+}
+
+async function getAccountUsage(activeCafeRole: string | null): Promise<CafeAccount['usage'] | null> {
+  if (activeCafeRole !== 'owner') {
+    return null
+  }
+
+  try {
+    const account = await backend.cafeSettings.getAccount()
+
+    return account.usage
   } catch (error) {
     await redirectIfAdminAuthError(error)
 
@@ -59,8 +80,13 @@ export default async function AdminTemplate({
       }
     : null
   const hasActivePlan = Boolean(activeCafe?.planCode && activeCafe.planIsActive)
-  const initialOverview =
-    hasActivePlan && !isCafeSelectionPage ? await getInitialOverview(activeCafeId) : null
+  const [initialOverview, accountUsage] =
+    hasActivePlan && !isCafeSelectionPage
+      ? await Promise.all([
+          getInitialOverview(activeCafeId),
+          getAccountUsage(activeCafe?.role ?? null)
+        ])
+      : [null, null]
   const shellAuth = auth
     ? {
         canSwitchCafe:
@@ -73,12 +99,12 @@ export default async function AdminTemplate({
     : null
 
   if (!activeCafeId || isCafeSelectionPage) {
-    return <AdminShell activeCafe={activeCafe} auth={shellAuth}>{children}</AdminShell>
+    return <AdminShell activeCafe={activeCafe} auth={shellAuth} usage={accountUsage}>{children}</AdminShell>
   }
 
   if (!hasActivePlan) {
     return (
-      <AdminShell activeCafe={activeCafe} auth={shellAuth}>
+      <AdminShell activeCafe={activeCafe} auth={shellAuth} usage={accountUsage}>
         <main>
           <section className="hero heroShell">
             <EmptyStateCard
@@ -105,7 +131,7 @@ export default async function AdminTemplate({
       cafeId={activeCafeId}
       initialOverview={overview}
     >
-      <AdminShell activeCafe={activeCafe} auth={shellAuth} hasLiveSync>
+      <AdminShell activeCafe={activeCafe} auth={shellAuth} hasLiveSync usage={accountUsage}>
         <AdminGlobalNotifier />
         {children}
       </AdminShell>

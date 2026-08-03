@@ -28,7 +28,7 @@ test('admin clears a table with cash payment through the settlement dialog', asy
   await page.getByRole('button', { name: 'Open actions for Table 5' }).click()
   await page.getByRole('menuitem', { name: 'Close' }).click()
   await expect(page.getByRole('heading', { name: 'Settle Table 5' })).toBeVisible()
-  await page.getByRole('button', { name: 'Record cash payment' }).click()
+  await page.getByRole('button', { name: 'Record payment' }).click()
 
   await expect(page.getByText('Table session cleared.')).toBeVisible()
   await expect(page.getByText(/Cash Clear Guest/)).toBeHidden()

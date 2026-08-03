@@ -788,8 +788,20 @@ export class BackendHttpClient {
     })
   }
 
-  async getPurchasesData(accessToken: string, input: { cafeId?: string } = {}): Promise<unknown> {
-    return this.request('/admin/purchases-data', { accessToken, cafeId: input.cafeId, schema: z.unknown() })
+  async getPurchasesData(
+    accessToken: string,
+    input: { cafeId?: string; page?: number; pageSize?: number } = {}
+  ): Promise<unknown> {
+    const params = new URLSearchParams()
+
+    if (input.page !== undefined) params.set('page', String(input.page))
+    if (input.pageSize !== undefined) params.set('pageSize', String(input.pageSize))
+
+    return this.request(`/admin/purchases-data${params.size > 0 ? `?${params}` : ''}`, {
+      accessToken,
+      cafeId: input.cafeId,
+      schema: z.unknown()
+    })
   }
 
   async createVendor(accessToken: string, input: unknown, options: { cafeId?: string } = {}): Promise<unknown> {

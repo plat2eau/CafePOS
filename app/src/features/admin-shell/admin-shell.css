@@ -124,6 +124,100 @@ html[data-color-scheme='dark'] .adminShellLogoAssetCustomDark {
   padding: 18px 0 32px;
 }
 
+.adminLimitWarningBar {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  margin: -18px 0 16px;
+  border-bottom: 1px solid rgb(180 83 9 / 0.35);
+  background: rgb(255 251 235);
+  color: rgb(69 26 3);
+  padding: 10px max(20px, calc((100% - 1100px) / 2 + 20px));
+}
+
+.adminLimitWarningBarIcon {
+  flex: 0 0 auto;
+  color: rgb(180 83 9);
+}
+
+.adminLimitWarningBarContent {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.9rem;
+}
+
+.adminLimitWarningBarContent strong {
+  color: rgb(69 26 3);
+}
+
+.adminLimitWarningBarContent span {
+  color: rgb(113 63 18);
+  font-weight: 700;
+}
+
+.adminLimitWarningBarClose {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(180 83 9 / 0.28);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.72);
+  color: rgb(146 64 14);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.adminLimitWarningBarClose:hover {
+  border-color: rgb(180 83 9 / 0.48);
+  background: rgb(254 243 199);
+}
+
+.adminLimitWarningBarClose:focus-visible {
+  outline: 3px solid rgb(217 119 6 / 0.24);
+  outline-offset: 2px;
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBar {
+  border-bottom-color: rgb(234 179 8 / 0.35);
+  background: rgb(234 179 8 / 0.12);
+  color: rgb(254 249 195);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarIcon,
+html[data-color-scheme='dark'] .adminLimitWarningBarClose {
+  color: rgb(234 179 8);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarContent strong {
+  color: rgb(254 249 195);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarContent span {
+  color: rgb(254 240 138);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarClose {
+  border-color: rgb(234 179 8 / 0.32);
+  background: rgb(234 179 8 / 0.08);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarClose:hover {
+  border-color: rgb(234 179 8 / 0.5);
+  background: rgb(234 179 8 / 0.16);
+}
+
 .adminShellTopbar {
   display: flex;
   width: min(1100px, calc(100% - 40px));

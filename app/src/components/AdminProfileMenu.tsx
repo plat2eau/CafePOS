@@ -13,6 +13,10 @@ import {
 import { signOutAdmin } from '@/lib/admin-session-client'
 import { selectedAdminCafeStorageKey } from '@/lib/admin-cafe-selection'
 import {
+  readNewOrderSoundPreference,
+  writeNewOrderSoundPreference
+} from '@/lib/admin-notification-preferences'
+import {
   colorSchemeStorageKey,
   defaultColorScheme,
   type ColorSchemeId
@@ -43,12 +47,14 @@ export default function AdminProfileMenu({
   canSwitchCafe = false
 }: AdminProfileMenuProps) {
   const [isPending, setIsPending] = useState(false)
+  const [isNewOrderSoundEnabled, setIsNewOrderSoundEnabled] = useState(true)
   const [selectedScheme, setSelectedScheme] = useState<ColorSchemeId>(defaultColorScheme)
   const userName = auth?.displayName?.trim() || auth?.email?.trim() || 'Staff'
   const avatarUrl = auth?.avatarUrl?.trim() || '/default-admin-avatar.svg'
   const isDarkMode = selectedScheme === 'dark'
 
   useEffect(() => {
+    setIsNewOrderSoundEnabled(readNewOrderSoundPreference())
     setSelectedScheme(
       (document.documentElement.dataset.colorScheme as ColorSchemeId | undefined) ??
         defaultColorScheme
@@ -66,6 +72,13 @@ export default function AdminProfileMenu({
     document.documentElement.dataset.colorScheme = nextScheme
     window.localStorage.setItem(colorSchemeStorageKey, nextScheme)
     setSelectedScheme(nextScheme)
+  }
+
+  function toggleNewOrderSound() {
+    const nextValue = !isNewOrderSoundEnabled
+
+    writeNewOrderSoundPreference(nextValue)
+    setIsNewOrderSoundEnabled(nextValue)
   }
 
   function clearSelectedCafe() {
@@ -131,6 +144,18 @@ export default function AdminProfileMenu({
           <span>App mode</span>
           <span className="adminProfileMenuItemValue">
             {isDarkMode ? 'Dark' : 'Light'}
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="adminProfileMenuItem"
+          onSelect={(event) => {
+            event.preventDefault()
+            toggleNewOrderSound()
+          }}
+        >
+          <span>New order sound</span>
+          <span className="adminProfileMenuItemValue">
+            {isNewOrderSoundEnabled ? 'On' : 'Off'}
           </span>
         </DropdownMenuItem>
         <DropdownMenuItem

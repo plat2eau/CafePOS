@@ -376,6 +376,12 @@ function TableSessionCard({
           label={`Open actions for ${table.label}`}
           items={[
             {
+              label: 'Copy link',
+              onSelect: () => {
+                void actions.onCopyTableLink(table.id, table.label)
+              }
+            },
+            {
               label: 'Print receipt',
               disabled: busy.isClearingTable,
               onSelect: () => actions.onOpenTableReceipt(table.id, table.label, session, orders)

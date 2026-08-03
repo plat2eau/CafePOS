@@ -1,35 +1,53 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/ui/status-badge'
 import {
   ManagementActionBar,
   ManagementEmptyState,
+  ManagementPagination,
   ManagementRowDeleteButton,
   ManagementRowEditButton,
   ManagementRowSelector,
   ManagementTable
 } from '@/features/management-ui'
-import type { AdminPurchase } from '@/lib/admin-data'
+import type { AdminPagePagination, AdminPurchase } from '@/lib/admin-data'
 import { formatDate, formatStatus, toPrice } from './helpers'
 import type { RemovePurchaseTarget } from './types'
 
 type PurchaseLedgerProps = {
+  isLoadingPage: boolean
+  pagination: AdminPagePagination
   purchases: AdminPurchase[]
   onCreatePurchase: () => void
   onEditPurchase: (purchase: AdminPurchase) => void
+  onPageChange: (input: { page: number; pageSize: number }) => void
   onRemovePurchase: (target: RemovePurchaseTarget) => void
 }
 
 export function PurchaseLedger({
+  isLoadingPage,
   onCreatePurchase,
+  pagination,
   purchases,
   onEditPurchase,
+  onPageChange,
   onRemovePurchase
 }: PurchaseLedgerProps) {
   const [selectedId, setSelectedId] = useState<string | null>(purchases[0]?.id ?? null)
   const selectedPurchase = purchases.find((purchase) => purchase.id === selectedId) ?? null
+
+  useEffect(() => {
+    if (purchases.length === 0) {
+      setSelectedId(null)
+      return
+    }
+
+    if (!purchases.some((purchase) => purchase.id === selectedId)) {
+      setSelectedId(purchases[0].id)
+    }
+  }, [purchases, selectedId])
 
   function removePurchase(purchase: AdminPurchase) {
     onRemovePurchase({
@@ -60,6 +78,8 @@ export function PurchaseLedger({
       />
 
       <ManagementTable
+        isLoadingRows={isLoadingPage}
+        loadingRowCount={Math.min(pagination.pageSize, 10)}
         rows={purchases}
         getRowKey={(purchase) => purchase.id}
         selectedRowKey={selectedId}
@@ -155,6 +175,11 @@ export function PurchaseLedger({
             )
           }
         ]}
+      />
+      <ManagementPagination
+        isLoading={isLoadingPage}
+        pagination={pagination}
+        onPageChange={onPageChange}
       />
     </div>
   )

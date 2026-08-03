@@ -39,6 +39,7 @@ type CafeAccountRow = {
   active_tables: number
   cafe_status: CafeSettings['status']
   daily_orders: number
+  daily_order_soft_limit: number | null
   max_active_menu_categories: number | null
   max_active_menu_items: number | null
   max_active_tables: number | null
@@ -159,6 +160,7 @@ export async function getCafeAccount(
           plans.max_active_menu_categories
         ) as max_active_menu_categories,
         coalesce(entitlements.max_active_menu_items, plans.max_active_menu_items) as max_active_menu_items,
+        coalesce(entitlements.daily_order_soft_limit, plans.daily_order_soft_limit) as daily_order_soft_limit,
         coalesce(usage.staff_users, 0)::int as staff_users,
         coalesce(usage.active_tables, 0)::int as active_tables,
         coalesce(usage.active_menu_categories, 0)::int as active_menu_categories,
@@ -235,7 +237,7 @@ export async function getCafeAccount(
           limit: row.max_active_menu_categories
         },
         { key: 'items', label: 'Available items', used: row.active_menu_items, limit: row.max_active_menu_items },
-        { key: 'orders', label: 'Orders today', used: row.daily_orders, limit: null }
+        { key: 'orders', label: 'Orders today', used: row.daily_orders, limit: row.daily_order_soft_limit }
       ]
     }
   }

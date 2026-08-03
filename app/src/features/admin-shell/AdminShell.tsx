@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
-import type { CafeColorScheme } from '@cafepos/backend-contract'
+import type { CafeAccount, CafeColorScheme } from '@cafepos/backend-contract'
 import { CafeColorSchemeProvider } from '@/components/CafeColorSchemeProvider'
 import AdminProfileMenu, { type AdminProfileMenuAuth } from '@/components/AdminProfileMenu'
 import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
@@ -21,6 +21,7 @@ import {
   canSeeAdminShellItem,
   type AdminShellRole
 } from '@/features/admin-shell/navigation'
+import { AdminLimitWarningBar } from '@/features/admin-shell/AdminLimitWarningBar'
 import { platformBranding } from '@/lib/platform-branding'
 
 type AdminShellCafe = {
@@ -44,6 +45,7 @@ type AdminShellProps = {
   auth: AdminProfileMenuAuth | null
   children: ReactNode
   hasLiveSync?: boolean
+  usage?: CafeAccount['usage'] | null
 }
 
 function isActivePath(pathname: string, href: string) {
@@ -104,7 +106,13 @@ function getCafeLogoSources(activeCafe: AdminShellCafe | null) {
   }
 }
 
-export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: AdminShellProps) {
+export function AdminShell({
+  activeCafe,
+  auth,
+  children,
+  hasLiveSync = false,
+  usage = null
+}: AdminShellProps) {
   const pathname = usePathname()
   const router = useRouter()
   const isLoginPage = pathname === '/admin/login' || pathname.startsWith('/admin/login/')
@@ -213,6 +221,7 @@ export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: 
       ) : null}
 
       <div className="adminShellMain">
+        {activeCafe ? <AdminLimitWarningBar cafeId={activeCafe.id} usage={usage} /> : null}
         <header className="adminShellTopbar">
           <div className="adminShellCafeContext">
             <strong>{activeCafe?.name ?? 'CafePOS Admin'}</strong>

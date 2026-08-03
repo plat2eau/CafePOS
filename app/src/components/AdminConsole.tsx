@@ -296,6 +296,7 @@ export default function AdminConsole({
       orderMutations={orderMutations}
       tableLabelById={tableLabelById}
       onAddOrder={openAddOrderDialog}
+      onOpenOrderKotDialog={kotPrint.openOrderDialog}
     />
   )
 

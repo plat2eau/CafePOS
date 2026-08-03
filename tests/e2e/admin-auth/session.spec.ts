@@ -1,6 +1,11 @@
 import { expect, test, type BrowserContext } from '@playwright/test'
 
-import { adminUser, cleanMutableData, loginAdminInBrowser } from '../helpers'
+import {
+  adminUser,
+  cleanMutableData,
+  expireAdminSessionAccessToken,
+  loginAdminInBrowser
+} from '../helpers'
 
 async function closeContextWithoutBlockingTest(context: BrowserContext) {
   await Promise.race([
@@ -53,4 +58,31 @@ test('admin logout revokes only the current browser session', async ({ browser }
     await closeContextWithoutBlockingTest(firstContext)
     await closeContextWithoutBlockingTest(secondContext)
   }
+})
+
+test('admin background requests refresh an expired access token without logging out', async ({ page }) => {
+  test.setTimeout(60_000)
+
+  const session = await loginAdminInBrowser(page)
+  await expireAdminSessionAccessToken(session.refreshToken)
+
+  const results = await page.evaluate(async () => {
+    const [overview, ticket] = await Promise.all([
+      fetch('/api/admin/overview', { cache: 'no-store' }),
+      fetch('/api/live/admin-ticket', { cache: 'no-store', method: 'POST' })
+    ])
+
+    return {
+      overviewStatus: overview.status,
+      ticketStatus: ticket.status
+    }
+  })
+
+  expect(results).toEqual({
+    overviewStatus: 200,
+    ticketStatus: 200
+  })
+
+  await page.goto('/admin/orders')
+  await expect(page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible()
 })

@@ -91,7 +91,7 @@ test('admin creates and closes an out check with cash', async ({ page }) => {
   await page.getByRole('button', { name: /Open actions for check/ }).click()
   await page.getByRole('menuitem', { name: 'Close' }).click()
   await expect(page.getByRole('heading', { name: /Settle Check/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Record cash payment' }).click()
+  await page.getByRole('button', { name: 'Record payment' }).click()
 
   await expect(page.getByText('Out check closed.')).toBeVisible()
   await expect(page.getByText(/Walk-in Cash/)).toBeHidden()

@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 type SettingsDetailValue = number | string | null | undefined
 
 export type SettingsDetailItem = {
+  content?: ReactNode
   label: string
   span?: 'full'
   value: SettingsDetailValue
@@ -37,7 +39,7 @@ export function SettingsDetailGrid({ className, items }: SettingsDetailGridProps
         >
           <span className="text-sm font-medium text-muted-foreground">{item.label}</span>
           <div className="min-h-10">
-            <SettingsDetailValue value={item.value} />
+            {item.content ?? <SettingsDetailValue value={item.value} />}
           </div>
         </div>
       ))}

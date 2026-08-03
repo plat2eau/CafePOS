@@ -672,9 +672,12 @@ export function createHttpBackend(): Backend {
         const context = await getAdminRequestContext()
         return client.getPurchases(context.accessToken, limit, { cafeId: context.cafeId }) as never
       },
-      getPurchasesData: async () => {
+      getPurchasesData: async (input) => {
         const context = await getAdminRequestContext()
-        return client.getPurchasesData(context.accessToken, { cafeId: context.cafeId }) as never
+        return client.getPurchasesData(context.accessToken, {
+          ...input,
+          cafeId: context.cafeId
+        }) as never
       },
       createVendor: async (input): Promise<VendorMutationResult> => {
         try {

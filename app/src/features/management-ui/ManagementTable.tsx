@@ -21,6 +21,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -66,6 +67,8 @@ type ManagementTableProps<Row> = {
   getRowKey: (row: Row) => string
   emptyState: ReactNode
   groups?: Array<ManagementTableGroup<Row>>
+  isLoadingRows?: boolean
+  loadingRowCount?: number
   rows?: Row[]
   rowClassName?: (row: Row) => string | undefined
   selectedRowKey?: string | null
@@ -270,6 +273,8 @@ function ManagementTableFrame<Row>({
   rows,
   rowClassName,
   selectedRowKey,
+  isLoadingRows,
+  loadingRowCount = 5,
   sortState,
   sortable
 }: {
@@ -279,6 +284,8 @@ function ManagementTableFrame<Row>({
   rows: Row[]
   rowClassName?: (row: Row) => string | undefined
   selectedRowKey?: string | null
+  isLoadingRows?: boolean
+  loadingRowCount?: number
   sortState?: ManagementTableSortState
   sortable?: ManagementTableProps<Row>['sortable']
 }) {
@@ -321,7 +328,22 @@ function ManagementTableFrame<Row>({
         sortState={sortState}
       />
       <TableBody>
-        {isSortable ? (
+        {isLoadingRows ? (
+          Array.from({ length: loadingRowCount }).map((_, rowIndex) => (
+            <TableRow key={`loading-${rowIndex}`} className="hover:bg-transparent">
+              {isSortable ? (
+                <TableCell className="w-10">
+                  <Skeleton className="h-8 w-8 rounded-md" />
+                </TableCell>
+              ) : null}
+              {columns.map((column) => (
+                <TableCell key={column.key} className={column.className}>
+                  <Skeleton className="h-5 w-full max-w-[220px]" />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))
+        ) : isSortable ? (
           <SortableContext items={rows.map(getRowKey)} strategy={verticalListSortingStrategy}>
             {rows.map((row) => (
               <SortableManagementTableRow
@@ -556,6 +578,8 @@ export function ManagementTable<Row>({
   emptyState,
   getRowKey,
   groups,
+  isLoadingRows = false,
+  loadingRowCount,
   rowClassName,
   rows = [],
   selectedRowKey,
@@ -618,7 +642,7 @@ export function ManagementTable<Row>({
     })
   }
 
-  if (renderedGroups.every((group) => group.rows.length === 0)) {
+  if (!isLoadingRows && renderedGroups.every((group) => group.rows.length === 0)) {
     return <>{emptyState}</>
   }
 
@@ -677,6 +701,8 @@ export function ManagementTable<Row>({
                 rows={group.rows}
                 rowClassName={rowClassName}
                 selectedRowKey={selectedRowKey}
+                isLoadingRows={isLoadingRows}
+                loadingRowCount={loadingRowCount}
                 sortState={sortState}
               />
             </section>
@@ -685,7 +711,7 @@ export function ManagementTable<Row>({
     )
   }
 
-  if (rows.length === 0) {
+  if (!isLoadingRows && rows.length === 0) {
     return <>{emptyState}</>
   }
 
@@ -699,6 +725,8 @@ export function ManagementTable<Row>({
         rows={sortedRows}
         rowClassName={rowClassName}
         selectedRowKey={selectedRowKey}
+        isLoadingRows={isLoadingRows}
+        loadingRowCount={loadingRowCount}
         sortState={sortState}
         sortable={sortable}
       />

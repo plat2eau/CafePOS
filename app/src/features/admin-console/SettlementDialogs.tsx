@@ -95,7 +95,7 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
                 <p className="eyebrow">{target.kind === 'table' ? 'Settle table' : 'Settle out check'}</p>
                 <DialogTitle id="clear-table-dialog-title">Settle {target.label}</DialogTitle>
                 <DialogDescription>
-                  Print the receipt, then record cash payment or move this service to a customer tab.
+                  Print the receipt, then record payment or move this service to a customer tab.
                 </DialogDescription>
               </DialogHeader>
 
@@ -227,7 +227,7 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
                     disabled={isBusy}
                     onClick={onRecordCashPayment}
                   >
-                    Record cash payment
+                    Record payment
                   </LoadingButton>
                   <Button
                     variant="secondary"

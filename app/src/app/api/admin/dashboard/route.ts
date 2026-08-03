@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { backendApiError } from '@/lib/api-errors'
+import { withAdminApiSession } from '@/lib/admin-api-session'
 import { backend } from '@/lib/backend'
 
 export async function GET(request: Request) {
@@ -8,14 +8,14 @@ export async function GET(request: Request) {
   const toTimestamp = searchParams.get('to')
   const timezone = searchParams.get('timezone')?.trim() || 'Asia/Kolkata'
 
-  try {
-    const data = await backend.admin.getDashboard({ fromTimestamp, toTimestamp, timezone })
-    return NextResponse.json(data)
-  } catch (error) {
-    return backendApiError(error, {
+  return withAdminApiSession(
+    async () => NextResponse.json(
+      await backend.admin.getDashboard({ fromTimestamp, toTimestamp, timezone })
+    ),
+    {
       message: 'Could not load admin dashboard data.',
       code: 'admin_dashboard_load_failed',
       context: 'admin.dashboard.get'
-    })
-  }
+    }
+  )
 }

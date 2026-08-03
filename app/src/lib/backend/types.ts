@@ -203,7 +203,7 @@ export type PurchasesBackend = {
   getVendors(): Promise<AdminVendor[]>
   getPurchaseItems(): Promise<AdminPurchaseItem[]>
   getPurchases(limit?: number): Promise<AdminPurchase[]>
-  getPurchasesData(): Promise<AdminPurchasesData>
+  getPurchasesData(input?: PurchasesDataInput): Promise<AdminPurchasesData>
   createVendor(input: CreateVendorInput): Promise<VendorMutationResult>
   updateVendorStatus(input: UpdateVendorStatusInput): Promise<VendorMutationResult>
   createPurchaseItem(input: CreatePurchaseItemInput): Promise<PurchaseItemMutationResult>
@@ -213,6 +213,11 @@ export type PurchasesBackend = {
   createPurchase(input: CreatePurchaseInput): Promise<PurchaseMutationResult>
   updatePurchase(input: UpdatePurchaseInput): Promise<PurchaseMutationResult>
   deletePurchase(input: DeletePurchaseInput): Promise<PurchaseMutationResult>
+}
+
+export type PurchasesDataInput = {
+  page?: number
+  pageSize?: number
 }
 
 export type StaffBackend = {

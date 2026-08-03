@@ -1,16 +1,14 @@
 import { NextResponse } from 'next/server'
-import { backendApiError } from '@/lib/api-errors'
+import { withAdminApiSession } from '@/lib/admin-api-session'
 import { backend } from '@/lib/backend'
 
 export async function GET() {
-  try {
-    const data = await backend.admin.getOverview()
-    return NextResponse.json(data)
-  } catch (error) {
-    return backendApiError(error, {
+  return withAdminApiSession(
+    async () => NextResponse.json(await backend.admin.getOverview()),
+    {
       message: 'Could not load admin overview data.',
       code: 'admin_overview_load_failed',
       context: 'admin.overview.get'
-    })
-  }
+    }
+  )
 }

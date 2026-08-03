@@ -49,9 +49,12 @@ export default function AdminPurchasesClient({ initialData }: AdminPurchasesClie
       />
 
       <PurchaseLedger
+        isLoadingPage={purchases.isLoadingPage}
+        pagination={purchases.data.pagination}
         purchases={purchases.data.purchases}
         onCreatePurchase={() => purchases.actions.openCreatePanel('purchase')}
         onEditPurchase={purchases.actions.editPurchase}
+        onPageChange={purchases.actions.loadPurchasesPage}
         onRemovePurchase={purchases.setRemovePurchaseTarget}
       />
     </div>

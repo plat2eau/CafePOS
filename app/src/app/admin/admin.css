@@ -103,6 +103,7 @@ html[data-color-scheme='dark'] .adminTopNavigatorLogoAssetDark {
   display: inline-flex;
   width: 48px;
   height: 48px;
+  padding: 0;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border);
@@ -535,7 +536,7 @@ html[data-color-scheme='dark'] {
   opacity: 0.65;
 }
 
-.settlementTabCard > span {
+.settlementTabCard>span {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -615,16 +616,14 @@ html[data-color-scheme='dark'] {
   border-radius: inherit;
   padding: 2px;
   background:
-    conic-gradient(
-      from var(--live-order-border-angle, 0deg),
+    conic-gradient(from var(--live-order-border-angle, 0deg),
       transparent 0deg,
       transparent 30deg,
       rgb(var(--accent-rgb) / 0.16) 58deg,
       rgb(var(--accent-rgb) / 0.95) 86deg,
       rgb(var(--accent-rgb) / 0.5) 112deg,
       transparent 158deg,
-      transparent 360deg
-    );
+      transparent 360deg);
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -797,8 +796,8 @@ html[data-color-scheme='dark'] .adminProcessedOrderPreview {
   font-size: 0.98rem;
 }
 
-.adminMenuItemRow > .contentStack,
-.adminOrderSummaryItem > .contentStack {
+.adminMenuItemRow>.contentStack,
+.adminOrderSummaryItem>.contentStack {
   min-width: 0;
   flex: 1 1 auto;
 }

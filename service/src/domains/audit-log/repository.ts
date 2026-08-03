@@ -29,7 +29,30 @@ export type AuditLogEntry = {
   createdAt: string
 }
 
+type AuditCursor = {
+  createdAt: string
+  id: string
+}
+
 const blockedMetadataKeyPattern = /(authorization|cookie|password|secret|token)/i
+
+function encodeAuditCursor(event: AuditLogEntry) {
+  return Buffer.from(JSON.stringify({ createdAt: event.createdAt, id: event.id })).toString('base64url')
+}
+
+function decodeAuditCursor(value: string | undefined): AuditCursor | null {
+  if (!value) return null
+
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Partial<AuditCursor>
+
+    return typeof parsed.createdAt === 'string' && typeof parsed.id === 'string'
+      ? { createdAt: parsed.createdAt, id: parsed.id }
+      : null
+  } catch {
+    return null
+  }
+}
 
 export function sanitizeAuditMetadata(
   metadata: Record<string, unknown> = {}
@@ -75,9 +98,17 @@ export async function writeAuditEvent(
 
 export async function listAuditEvents(
   database: Queryable,
-  input: { cafeId: string; limit?: number }
-): Promise<AuditLogEntry[]> {
+  input: { cafeId: string; cursor?: string; limit?: number }
+): Promise<{ events: AuditLogEntry[]; nextCursor: string | null }> {
   const limit = Math.min(Math.max(Math.floor(input.limit ?? 100), 1), 200)
+  const cursor = decodeAuditCursor(input.cursor)
+  const cursorClause = cursor
+    ? 'and (audit_logs.created_at, audit_logs.id) < ($2::timestamptz, $3::uuid)'
+    : ''
+  const limitParam = cursor ? 4 : 2
+  const params = cursor
+    ? [input.cafeId, cursor.createdAt, cursor.id, limit + 1]
+    : [input.cafeId, limit + 1]
   const result = await database.query<{
     id: string
     action: string
@@ -107,13 +138,14 @@ export async function listAuditEvents(
       from public.audit_logs
       left join public.admin_users on admin_users.id = audit_logs.actor_user_id
       where audit_logs.cafe_id = $1
+        ${cursorClause}
       order by audit_logs.created_at desc, audit_logs.id desc
-      limit $2
+      limit $${limitParam}
     `,
-    [input.cafeId, limit]
+    params
   )
 
-  return result.rows.map((row) => ({
+  const events = result.rows.slice(0, limit).map((row) => ({
     id: row.id,
     action: row.action,
     actorType: row.actor_type,
@@ -126,4 +158,11 @@ export async function listAuditEvents(
     metadata: row.metadata,
     createdAt: row.created_at.toISOString()
   }))
+
+  return {
+    events,
+    nextCursor: result.rows.length > limit && events.length > 0
+      ? encodeAuditCursor(events[events.length - 1])
+      : null
+  }
 }

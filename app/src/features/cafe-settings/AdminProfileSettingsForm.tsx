@@ -15,7 +15,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SectionCard } from '@/components/ui/section-card'
-import { ImagePickerDialog } from '@/features/cafe-settings/ImagePickerDialog'
 import { SettingsDetailGrid } from '@/features/cafe-settings/SettingsDetailGrid'
 import { Pencil, Save } from 'lucide-react'
 
@@ -80,6 +79,31 @@ function TextField({
   )
 }
 
+function ProfilePhotoDetail({
+  displayName,
+  email,
+  url
+}: {
+  displayName: string
+  email: string | null
+  url: string
+}) {
+  const fallbackInitial = (displayName || email || 'A').slice(0, 1).toUpperCase()
+
+  return (
+    <div className="flex min-h-10 items-center">
+      <div
+        className="grid size-12 shrink-0 place-items-center rounded-full border border-border bg-[var(--card-bg)] bg-cover bg-center text-base font-semibold"
+        style={url.trim() ? { backgroundImage: `url("${url}")` } : undefined}
+        aria-label={url.trim() ? 'Profile photo' : 'Profile photo not set'}
+        role="img"
+      >
+        {url.trim() ? null : fallbackInitial}
+      </div>
+    </div>
+  )
+}
+
 export function AdminProfileSettingsForm({ action, auth, passwordAction }: AdminProfileSettingsFormProps) {
   const [state, formAction, isPending] = useActionState(action, initialState)
   const [passwordState, passwordFormAction, isPasswordPending] = useActionState(
@@ -88,13 +112,10 @@ export function AdminProfileSettingsForm({ action, auth, passwordAction }: Admin
   )
   const [isEditing, setIsEditing] = useState(false)
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false)
-  const [isPhotoDialogOpen, setIsPhotoDialogOpen] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState(auth.profile.avatar_url ?? '')
-  const [localAvatarPreviewUrl, setLocalAvatarPreviewUrl] = useState<string | null>(null)
   const errors = state.fieldErrors ?? {}
   const passwordErrors = passwordState.fieldErrors ?? {}
   const displayName = auth.profile.display_name ?? ''
-  const resolvedAvatarUrl = localAvatarPreviewUrl ?? avatarUrl
 
   useEffect(() => {
     if (state.ok) {
@@ -110,162 +131,121 @@ export function AdminProfileSettingsForm({ action, auth, passwordAction }: Admin
 
   useEffect(() => {
     setAvatarUrl(auth.profile.avatar_url ?? '')
-    setLocalAvatarPreviewUrl(null)
   }, [auth.profile.avatar_url])
 
   return (
     <>
       <form action={formAction} className="flex flex-col gap-4">
-      {state.message ? (
-        <Alert variant={state.ok ? 'success' : 'destructive'}>{state.message}</Alert>
-      ) : null}
+        {state.message ? (
+          <Alert variant={state.ok ? 'success' : 'destructive'}>{state.message}</Alert>
+        ) : null}
 
-      <SectionCard as="section" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold">Your profile</h2>
-            <p>Manage the account details used for admin login and workspace identity.</p>
-          </div>
-          {isEditing ? (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isPending}
-                onClick={(event) => {
-                  event.preventDefault()
-                  setIsEditing(false)
-                }}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isPending} data-loading={isPending ? 'true' : undefined}>
-                <Save className="size-4" aria-hidden="true" />
-                {isPending ? 'Saving...' : 'Save changes'}
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={(event) => {
-                  event.preventDefault()
-                  setIsEditing(true)
-                }}
-              >
-                <Pencil className="size-4" aria-hidden="true" />
-                Edit
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={(event) => {
-                  event.preventDefault()
-                  setIsPasswordDialogOpen(true)
-                }}
-              >
-                Change password
-              </Button>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 border-t border-border pt-4">
-          <div className="relative">
-            <div
-              className="grid size-16 shrink-0 place-items-center rounded-full border border-border bg-[var(--card-bg)] bg-cover bg-center text-xl font-semibold"
-              style={resolvedAvatarUrl ? { backgroundImage: `url("${resolvedAvatarUrl}")` } : undefined}
-              aria-label="Profile photo preview"
-            >
-              {resolvedAvatarUrl ? null : (displayName || auth.email || 'A').slice(0, 1).toUpperCase()}
+        <SectionCard as="section" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Your profile</h2>
+              <p>Manage the account details used for admin login and workspace identity.</p>
             </div>
             {isEditing ? (
-              <button
-                type="button"
-                className="absolute inset-0 z-10 flex items-center justify-center rounded-full bg-background/35 text-foreground backdrop-blur-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={(event) => {
-                  event.preventDefault()
-                  setIsPhotoDialogOpen(true)
-                }}
-              >
-                <span className="grid size-9 place-items-center rounded-full bg-background/95 text-foreground shadow-md">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    setIsEditing(false)
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isPending} data-loading={isPending ? 'true' : undefined}>
+                  <Save className="size-4" aria-hidden="true" />
+                  {isPending ? 'Saving...' : 'Save changes'}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    setIsEditing(true)
+                  }}
+                >
                   <Pencil className="size-4" aria-hidden="true" />
-                  <span className="sr-only">Edit profile photo</span>
-                </span>
-              </button>
-            ) : null}
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    setIsPasswordDialogOpen(true)
+                  }}
+                >
+                  Change password
+                </Button>
+              </div>
+            )}
           </div>
-          <div className="min-w-0">
-            <strong className="block truncate">{displayName || auth.email}</strong>
-            <span className="block truncate text-sm text-muted-foreground">{auth.email}</span>
-          </div>
-        </div>
 
         {isEditing ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              label="Name"
-              name="displayName"
-              value={displayName}
-              autoComplete="name"
-              error={errors.displayName}
-            />
-            <TextField
-              label="Email"
-              name="email"
-              type="email"
-              value={auth.email}
-              autoComplete="email"
-              required
-              error={errors.email}
-            />
-            <div className="flex min-w-0 flex-col gap-2">
-              <Label htmlFor="avatarUrl">Photo URL</Label>
-              <Input
-                id="avatarUrl"
-                name="avatarUrl"
-                type="url"
-                autoComplete="url"
+              <TextField
+                label="Name"
+                name="displayName"
+                value={displayName}
+                autoComplete="name"
+                error={errors.displayName}
+              />
+              <TextField
+                label="Email"
+                name="email"
+                type="email"
+                value={auth.email}
+                autoComplete="email"
+                required
+                error={errors.email}
+              />
+              <div className="flex min-w-0 flex-col gap-2">
+                <Label htmlFor="avatarUrl">Photo URL</Label>
+                <Input
+                  id="avatarUrl"
+                  name="avatarUrl"
+                  type="url"
+                  autoComplete="url"
                 value={avatarUrl}
                 onChange={(event) => {
                   setAvatarUrl(event.target.value)
-                  setLocalAvatarPreviewUrl(null)
                 }}
               />
-              <FieldError message={errors.avatarUrl} />
+                <FieldError message={errors.avatarUrl} />
+              </div>
             </div>
-          </div>
-        ) : (
-          <SettingsDetailGrid
-            items={[
-              { label: 'Name', value: displayName },
-              { label: 'Email', value: auth.email },
-              { label: 'Photo', value: avatarUrl },
-              { label: 'Password', value: 'Password is set' }
-            ]}
-          />
-        )}
+          ) : (
+            <SettingsDetailGrid
+              items={[
+                { label: 'Name', value: displayName },
+                { label: 'Email', value: auth.email },
+                {
+                  label: 'Photo',
+                  value: avatarUrl,
+                  content: (
+                    <ProfilePhotoDetail
+                      displayName={displayName}
+                      email={auth.email}
+                      url={avatarUrl}
+                    />
+                  )
+                },
+                { label: 'Password', value: 'Password is set' }
+              ]}
+            />
+          )}
       </SectionCard>
       </form>
-      <ImagePickerDialog
-        context={{ purpose: 'admin-profile-photo', userId: auth.userId }}
-        description="Choose your profile photo from an image URL or local image."
-        imageAlt="Profile photo preview"
-        initialUrl={avatarUrl || null}
-        open={isPhotoDialogOpen}
-        title="Edit profile photo"
-        onOpenChange={setIsPhotoDialogOpen}
-        onRemove={() => {
-          setAvatarUrl('')
-          setLocalAvatarPreviewUrl(null)
-        }}
-        onSave={({ previewUrl, url }) => {
-          setAvatarUrl(url)
-          setLocalAvatarPreviewUrl(previewUrl)
-        }}
-        removeLabel="Remove photo"
-      />
       <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
         <DialogContent>
           <DialogHeader>

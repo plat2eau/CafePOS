@@ -18,6 +18,27 @@ async function chooseSelectOption(page: Page, scope: Locator, label: string, opt
   await page.getByRole('option', { name: optionName, exact: true }).click()
 }
 
+async function createPurchaseReferences(page: Page, input: { itemName: string; vendorName: string }) {
+  await page.evaluate(async ({ itemName, vendorName }) => {
+    const [vendorResponse, itemResponse] = await Promise.all([
+      fetch('/api/admin/vendors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: vendorName })
+      }),
+      fetch('/api/admin/purchase-items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: itemName })
+      })
+    ])
+
+    if (!vendorResponse.ok || !itemResponse.ok) {
+      throw new Error('Could not create purchase reference data.')
+    }
+  }, input)
+}
+
 async function getPurchaseReferenceIdsByName(input: { itemName: string; vendorName: string }) {
   const pool = new pg.Pool({
     connectionString: databaseUrl,
@@ -49,22 +70,11 @@ test('inactive purchase vendors and items stay in history but leave new purchase
 
   await loginAdminInBrowser(page)
   await page.goto('/admin/purchases')
-  await expect(page.locator('h1').filter({ hasText: 'Purchases' })).toBeVisible()
+  await expect(page.locator('h1').filter({ hasText: 'Purchase ledger' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Open create menu' }).click()
-  await page.getByRole('menuitem', { name: 'Add vendor' }).click()
-  await page.getByPlaceholder('Vendor name').fill(vendorName)
-  await page.getByRole('button', { name: 'Add vendor' }).click()
-  await expect(page.getByText('Vendor added.')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Open create menu' }).click()
-  await page.getByRole('menuitem', { name: 'Add item' }).click()
-  await page.getByPlaceholder('Item name').fill(itemName)
-  await page.getByRole('button', { name: 'Add item' }).click()
-  await expect(page.getByText('Purchase item added.')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Open create menu' }).click()
-  await page.getByRole('menuitem', { name: 'Add purchase' }).click()
+  await createPurchaseReferences(page, { itemName, vendorName })
+  await page.reload()
+  await page.getByRole('button', { name: 'Add purchase' }).click()
   let purchaseDialog = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'Add purchase' })
   })
@@ -100,12 +110,9 @@ test('inactive purchase vendors and items stay in history but leave new purchase
     { itemId, vendorId }
   )
   await page.reload()
-  await expect(page.getByRole('switch', { name: `Reactivate ${vendorName}` })).toBeVisible()
-  await expect(page.getByRole('switch', { name: `Reactivate ${itemName}` })).toBeVisible()
   await expect(page.getByRole('row', { name: new RegExp(vendorName) })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Open create menu' }).click()
-  await page.getByRole('menuitem', { name: 'Add purchase' }).click()
+  await page.getByRole('button', { name: 'Add purchase' }).click()
   purchaseDialog = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'Add purchase' })
   })

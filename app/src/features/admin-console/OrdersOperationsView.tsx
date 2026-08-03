@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { Printer } from 'lucide-react'
 import type { AdminOrder } from '@/lib/admin-data'
 import {
   AdminOrderIconStatusActions,
@@ -20,6 +21,7 @@ type OrdersOperationsViewProps = {
   tableLabelById: Map<string, string>
   orderMutations: ReturnType<typeof useAdminOrderMutations>
   onAddOrder: () => void
+  onOpenOrderKotDialog: (order: AdminOrder) => void
 }
 
 type OrderStatusFilter = AdminOrder['status'] | null
@@ -110,11 +112,13 @@ function OrdersSectionHeader({
 function OrderCard({
   order,
   orderMutations,
+  onOpenOrderKotDialog,
   tableLabelById,
   visualState
 }: {
   order: AdminOrder
   orderMutations: ReturnType<typeof useAdminOrderMutations>
+  onOpenOrderKotDialog: (order: AdminOrder) => void
   tableLabelById: Map<string, string>
   visualState: 'active' | 'processed'
 }) {
@@ -142,7 +146,21 @@ function OrderCard({
             <p className="eyebrow !mb-0 leading-4">{sourceLabel}</p>
             <h3 className="m-0 truncate text-base font-extrabold leading-6">#{order.id.slice(0, 8)}</h3>
           </div>
-          <StatusBadge>{statusLabel}</StatusBadge>
+          <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+            <StatusBadge>{statusLabel}</StatusBadge>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="min-h-0 rounded-full border border-[rgb(var(--accent-rgb)/0.34)] bg-[var(--card-bg-strong)] px-2.5 py-1 text-xs font-bold text-[var(--accent)] shadow-none hover:border-[rgb(var(--accent-rgb)/0.58)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+              title="Print KOT"
+              aria-label={`Print KOT for order ${order.id.slice(0, 8)}`}
+              onClick={() => onOpenOrderKotDialog(order)}
+            >
+              <Printer aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
+              KOT
+            </Button>
+          </div>
         </div>
 
         <div className="min-w-0">
@@ -193,12 +211,14 @@ function OrdersCardGrid({
   emptyMessage,
   orders,
   orderMutations,
+  onOpenOrderKotDialog,
   tableLabelById,
   visualState
 }: {
   emptyMessage: string
   orders: AdminOrder[]
   orderMutations: ReturnType<typeof useAdminOrderMutations>
+  onOpenOrderKotDialog: (order: AdminOrder) => void
   tableLabelById: Map<string, string>
   visualState: 'active' | 'processed'
 }) {
@@ -213,6 +233,7 @@ function OrdersCardGrid({
           key={order.id}
           order={order}
           orderMutations={orderMutations}
+          onOpenOrderKotDialog={onOpenOrderKotDialog}
           tableLabelById={tableLabelById}
           visualState={visualState}
         />
@@ -224,6 +245,7 @@ function OrdersCardGrid({
 export function OrdersOperationsView({
   activeOrders,
   onAddOrder,
+  onOpenOrderKotDialog,
   orderMutations,
   processedOrders,
   tableLabelById
@@ -266,6 +288,7 @@ export function OrdersOperationsView({
         <OrdersCardGrid
           orders={visibleActiveOrders}
           orderMutations={orderMutations}
+          onOpenOrderKotDialog={onOpenOrderKotDialog}
           tableLabelById={tableLabelById}
           visualState="active"
           emptyMessage="No active orders."
@@ -290,6 +313,7 @@ export function OrdersOperationsView({
         <OrdersCardGrid
           orders={visibleProcessedOrders}
           orderMutations={orderMutations}
+          onOpenOrderKotDialog={onOpenOrderKotDialog}
           tableLabelById={tableLabelById}
           visualState="processed"
           emptyMessage="No processed orders yet."

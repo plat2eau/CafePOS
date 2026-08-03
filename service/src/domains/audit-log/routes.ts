@@ -15,13 +15,13 @@ export async function registerAuditLogRoutes(
   const requireOwner = createRequireOwner(options.database)
 
   app.get('/admin/audit-logs', { preHandler: requireOwner }, async (request) => {
-    const query = request.query as { limit?: string }
+    const query = request.query as { cursor?: string; limit?: string }
+    const limit = query.limit ? Number(query.limit) : undefined
 
-    return {
-      events: await listAuditEvents(options.database.pool, {
-        cafeId: request.cafe!.cafeId,
-        limit: query.limit ? Number(query.limit) : undefined
-      })
-    }
+    return listAuditEvents(options.database.pool, {
+      cafeId: request.cafe!.cafeId,
+      cursor: query.cursor,
+      limit: Number.isInteger(limit) ? limit : undefined
+    })
   })
 }

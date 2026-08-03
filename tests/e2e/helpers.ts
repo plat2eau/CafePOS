@@ -88,6 +88,7 @@ export async function loginAdminInBrowser(page: Page) {
   ])
   await page.goto('/admin/orders')
   await expect(page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible()
+  return session
 }
 
 export async function createAdminSessionDirect() {
@@ -129,6 +130,26 @@ export async function createAdminSessionDirect() {
       accessToken,
       refreshToken
     }
+  } finally {
+    await pool.end()
+  }
+}
+
+export async function expireAdminSessionAccessToken(refreshToken: string) {
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    ssl: false
+  })
+
+  try {
+    await pool.query(
+      `
+        update public.admin_sessions
+        set access_expires_at = now() - interval '1 minute'
+        where refresh_token_hash = $1
+      `,
+      [hashSessionToken(refreshToken)]
+    )
   } finally {
     await pool.end()
   }
