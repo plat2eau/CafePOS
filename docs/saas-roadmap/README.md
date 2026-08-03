@@ -49,6 +49,7 @@ business workflow is scoped to one cafe tenant.
 
 | Phase | File | Goal |
 | --- | --- | --- |
+| GTM V1 | [GTM V1 Scope](gtm-v1-scope.md) | Release scope for first founder-led paid pilots before growth automation. |
 | Summary | [Phases and Features](phases-and-features.md) | Quick feature map across the full roadmap. |
 | 00 | [Foundation and Design Direction](phase-00-foundation-and-design-direction.md) | Completed: professional operating, product, and design foundations before larger SaaS changes. |
 | 01 | [Tenant Data Model](phase-01-tenant-data-model.md) | Add cafes, memberships, settings, tenant keys, migrations, and seed strategy. |

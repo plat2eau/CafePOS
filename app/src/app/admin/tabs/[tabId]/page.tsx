@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import AdminTabsClient from '@/components/AdminTabsClient'
-import { requireAdminAuth } from '@/lib/admin-auth'
+import { requireAdminAuth, withAdminAuthRedirect } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 
 type AdminTabDetailPageProps = {
@@ -11,10 +11,10 @@ type AdminTabDetailPageProps = {
 
 export default async function AdminTabDetailPage({ params }: AdminTabDetailPageProps) {
   const { tabId } = await params
-  const [, initialDetail] = await Promise.all([
-    requireAdminAuth(),
-    backend.tabs.getTabDetail(tabId)
-  ])
+  const initialDetail = await withAdminAuthRedirect(async () => {
+    await requireAdminAuth()
+    return backend.tabs.getTabDetail(tabId)
+  })
 
   if (!initialDetail) {
     notFound()

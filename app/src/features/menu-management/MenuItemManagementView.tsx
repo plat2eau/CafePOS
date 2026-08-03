@@ -16,7 +16,6 @@ import {
   ManagementRowEditButton,
   ManagementRowSelector,
   ManagementTable,
-  ManagementToolbar,
   useSuccessToast
 } from '@/features/management-ui'
 import { groupMenuItemsByCategory, toRupees } from '@/features/menu-management/helpers'
@@ -221,7 +220,6 @@ export function MenuItemManagementView({
   updateAvailabilityAction,
   updateOrderAction
 }: MenuItemManagementViewProps) {
-  const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(items[0]?.id ?? null)
   const [formMode, setFormMode] = useState<ItemFormMode>(null)
   const [itemOrder, setItemOrder] = useState(() => items.map((item) => item.id))
@@ -290,21 +288,11 @@ export function MenuItemManagementView({
     })
   }, [categoriesById, items])
 
-  const filteredItems = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-
-    return normalizedQuery
-      ? displayItems.filter((item) =>
-          `${item.name} ${item.categoryName}`.toLowerCase().includes(normalizedQuery)
-        )
-      : displayItems
-  }, [displayItems, query])
   const groupedItems = useMemo(
-    () => groupMenuItemsByCategory(categories, filteredItems),
-    [categories, filteredItems]
+    () => groupMenuItemsByCategory(categories, displayItems),
+    [categories, displayItems]
   )
   const drawerTitle = formMode === 'edit' ? 'Edit item' : 'Create item'
-  const canSort = query.trim().length === 0
 
   function persistItemReorder(
     nextTargetRows: AdminMenuItem[],
@@ -444,15 +432,6 @@ export function MenuItemManagementView({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <ManagementToolbar>
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search menu items"
-          aria-label="Search menu items"
-        />
-        </ManagementToolbar>
       <StateMessage state={orderState} />
       <ManagementTable
         groups={groupedItems.map((group) => ({
@@ -466,16 +445,17 @@ export function MenuItemManagementView({
         emptyState={
           <ManagementEmptyState title="No menu items" description="Create an item to start selling it." />
         }
-        sortable={canSort ? {
+        sortable={{
           disabled: isReordering,
           label: (item) => `Reorder ${item.name}`,
           onReorder: handleItemReorder
-        } : undefined}
+        }}
         columns={[
           {
             key: 'select',
             header: '',
             className: 'w-10',
+            hideable: false,
             render: (item) => (
               <ManagementRowSelector
                 checked={selectedId === item.id}
@@ -488,6 +468,8 @@ export function MenuItemManagementView({
           {
             key: 'item',
             header: 'Item',
+            searchValue: (item) => `${item.name} ${item.categoryName} ${item.description ?? ''}`,
+            sortValue: (item) => item.name,
             render: (item) => (
               <div className="flex min-w-[180px] flex-col gap-1">
                 <strong>{item.name}</strong>
@@ -498,6 +480,8 @@ export function MenuItemManagementView({
           {
             key: 'status',
             header: 'Availability',
+            searchValue: (item) => item.isAvailable ? 'active available visible' : 'inactive unavailable hidden',
+            sortValue: (item) => item.isAvailable,
             render: (item) => (
               <ItemAvailabilityToggle
                 item={item}
@@ -508,12 +492,15 @@ export function MenuItemManagementView({
           {
             key: 'price',
             header: 'Price',
+            searchValue: (item) => toRupees(item.priceCents),
+            sortValue: (item) => item.priceCents,
             render: (item) => toRupees(item.priceCents)
           },
           {
             key: 'edit',
             header: '',
             className: 'w-10 text-right',
+            hideable: false,
             render: (item) => (
               <ManagementRowEditButton
                 label={`Edit ${item.name}`}

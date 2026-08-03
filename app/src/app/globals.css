@@ -140,8 +140,8 @@
   --bg-gradient-start: #faf3e8;
   --bg-gradient-end: #efe3d1;
   --shadow: 0 18px 48px rgb(var(--shadow-rgb) / 0.08);
-  --success-glow: rgb(84 133 94 / 0.14);
-  --success: #54855e;
+  --success-glow: rgb(63 115 74 / 0.14);
+  --success: #3f734a;
   --success-surface-start: rgb(245 255 246 / 0.98);
   --success-surface-end: rgb(255 255 255 / 0.92);
   --radius: 18px;
@@ -322,13 +322,7 @@ main {
   width: 100%;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: clamp(14px, 2vw, 20px);
-}
-
-.stack {
+.contentStack {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -431,7 +425,7 @@ html[data-color-scheme='dark'] .menuFloatingNavigatorPill.isActive {
     font-size: 0.8rem;
   }
 
-  .stack {
+  .contentStack {
     margin-top: 8px;
   }
 
@@ -785,10 +779,6 @@ html[data-color-scheme='dark'] .menuFloatingNavigatorPill.isActive {
   .buttonRow {
     flex-direction: row;
     flex-wrap: wrap;
-  }
-
-  .button {
-    width: auto;
   }
 
   .requestTypeRow {

@@ -233,6 +233,7 @@ export function MenuCategoryManagementView({
             key: 'select',
             header: '',
             className: 'w-10',
+            hideable: false,
             render: (category) => (
               <ManagementRowSelector
                 checked={selectedId === category.id}
@@ -245,6 +246,8 @@ export function MenuCategoryManagementView({
           {
             key: 'category',
             header: 'Category',
+            searchValue: (category) => `${category.name} ${category.id}`,
+            sortValue: (category) => category.name,
             render: (category) => (
               <div className="flex min-w-[180px] flex-col gap-1">
                 <strong>{category.name}</strong>
@@ -255,6 +258,8 @@ export function MenuCategoryManagementView({
           {
             key: 'availability',
             header: 'Availability',
+            searchValue: (category) => category.isActive ? 'active available visible' : 'inactive unavailable hidden',
+            sortValue: (category) => category.isActive,
             render: (category) => (
               <CategoryAvailabilityToggle
                 category={category}
@@ -266,6 +271,7 @@ export function MenuCategoryManagementView({
             key: 'edit',
             header: '',
             className: 'w-10 text-right',
+            hideable: false,
             render: (category) => (
               <ManagementRowEditButton
                 label={`Edit ${category.name}`}

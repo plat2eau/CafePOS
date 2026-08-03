@@ -1,7 +1,7 @@
 import { EmptyStateCard } from '@/components/AppCards'
 import { ManagementPageHeader } from '@/features/management-ui'
 import { TableManagementView } from '@/features/table-management/TableManagementView'
-import { requireActiveAdminCafe } from '@/lib/admin-auth'
+import { requireActiveAdminCafe, withAdminAuthRedirect } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import {
   createTableAction,
@@ -26,7 +26,7 @@ export default async function AdminMenuTablesPage() {
     )
   }
 
-  const tables = await backend.menu.getManagedTables()
+  const tables = await withAdminAuthRedirect(() => backend.menu.getManagedTables())
 
   return (
     <main>

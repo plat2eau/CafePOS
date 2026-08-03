@@ -1,15 +1,19 @@
 import AdminConsole from '@/components/AdminConsole'
-import { requireActiveAdminCafe } from '@/lib/admin-auth'
+import { requireActiveAdminCafe, withAdminAuthRedirect } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 
 export default async function AdminOrdersPage() {
-  const [, settings, menuCategories, menuItems, tables] = await Promise.all([
-    requireActiveAdminCafe(),
-    backend.cafeSettings.getSettings(),
-    backend.menu.getCategories(),
-    backend.menu.getItems(),
-    backend.menu.getTables()
-  ])
+  const { settings, menuCategories, menuItems, tables } = await withAdminAuthRedirect(async () => {
+    await requireActiveAdminCafe()
+    const [settings, menuCategories, menuItems, tables] = await Promise.all([
+      backend.cafeSettings.getSettings(),
+      backend.menu.getCategories(),
+      backend.menu.getItems(),
+      backend.menu.getTables()
+    ])
+
+    return { settings, menuCategories, menuItems, tables }
+  })
 
   return (
     <main>

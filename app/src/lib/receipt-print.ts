@@ -1,23 +1,7 @@
 import type { AdminOrder, AdminSession } from '@/lib/admin-data'
-import {
-  cafeReceiptHeader,
-  getReceiptDisplaySettings,
-  getReceiptUpiId,
-  getReceiptTaxRegistrationLine,
-  hasReceiptUpiId,
-  missingUpiIdMessage,
-  type ReceiptSettings
-} from '@/lib/receipt-settings'
+import { cafeReceiptHeader, getReceiptDisplaySettings, getReceiptUpiId, getReceiptTaxRegistrationLine, hasReceiptUpiId, missingUpiIdMessage, type ReceiptSettings } from '@/lib/receipt-settings'
 
-export {
-  cafeReceiptHeader,
-  getReceiptDisplaySettings,
-  getReceiptUpiId,
-  getReceiptTaxRegistrationLine,
-  hasReceiptUpiId,
-  missingUpiIdMessage,
-  type ReceiptSettings
-} from '@/lib/receipt-settings'
+export { cafeReceiptHeader, getReceiptDisplaySettings, getReceiptUpiId, getReceiptTaxRegistrationLine, hasReceiptUpiId, missingUpiIdMessage, type ReceiptSettings } from '@/lib/receipt-settings'
 
 export type ReceiptPayloadItem = {
   name: string
@@ -40,6 +24,8 @@ export type ReceiptPayload = {
   subtotalCents: number
   discountPercentage: number | null
   discountAmountCents: number | null
+  serviceChargePercentage: number | null
+  serviceChargeAmountCents: number | null
   taxPercentage: number | null
   taxAmountCents: number | null
   grandTotalCents: number
@@ -171,9 +157,15 @@ export function buildReceiptPayloadForOrders({
     ? Math.round((subtotalCents * normalizedDiscountPercentage) / 100)
     : normalizedDiscountAmountCents
   const taxableAmountCents = subtotalCents - (resolvedDiscountAmountCents ?? 0)
-  const normalizedTaxPercentage = getReceiptDisplaySettings({ receiptSettings }).taxPercentage
+  const receiptDisplaySettings = getReceiptDisplaySettings({ receiptSettings })
+  const normalizedServiceChargePercentage = receiptDisplaySettings.serviceChargePercentage
+  const serviceChargeAmountCents = normalizedServiceChargePercentage
+    ? Math.round((taxableAmountCents * normalizedServiceChargePercentage) / 100)
+    : null
+  const normalizedTaxPercentage = receiptDisplaySettings.taxPercentage
+  const taxableWithServiceChargeCents = taxableAmountCents + (serviceChargeAmountCents ?? 0)
   const taxAmountCents = normalizedTaxPercentage
-    ? Math.round((taxableAmountCents * normalizedTaxPercentage) / 100)
+    ? Math.round((taxableWithServiceChargeCents * normalizedTaxPercentage) / 100)
     : null
 
   return {
@@ -196,9 +188,11 @@ export function buildReceiptPayloadForOrders({
     subtotalCents,
     discountPercentage: normalizedDiscountPercentage,
     discountAmountCents: resolvedDiscountAmountCents,
+    serviceChargePercentage: normalizedServiceChargePercentage,
+    serviceChargeAmountCents,
     taxPercentage: normalizedTaxPercentage,
     taxAmountCents,
-    grandTotalCents: taxableAmountCents + (taxAmountCents ?? 0),
+    grandTotalCents: taxableWithServiceChargeCents + (taxAmountCents ?? 0),
     receiptSettings: receiptSettings ?? null
   }
 }
@@ -236,20 +230,28 @@ export function buildBluetoothPrintJson(payload: ReceiptPayload) {
       align: 1,
       format: 2
     },
-    {
-      type: 0,
-      content: settings.address,
-      bold: 0,
-      align: 1,
-      format: 0
-    },
-    {
-      type: 0,
-      content: settings.phone,
-      bold: 0,
-      align: 1,
-      format: 0
-    },
+    ...(settings.address
+      ? [
+          {
+            type: 0,
+            content: settings.address,
+            bold: 0,
+            align: 1,
+            format: 0
+          } satisfies Record<string, number | string>
+        ]
+      : []),
+    ...(settings.phone
+      ? [
+          {
+            type: 0,
+            content: settings.phone,
+            bold: 0,
+            align: 1,
+            format: 0
+          } satisfies Record<string, number | string>
+        ]
+      : []),
     ...(settings.receiptHeader
       ? [
           {
@@ -389,6 +391,17 @@ export function buildBluetoothPrintJson(payload: ReceiptPayload) {
           } satisfies Record<string, number | string>
         ]
       : []),
+    ...(payload.serviceChargePercentage && payload.serviceChargeAmountCents
+      ? [
+          {
+            type: 0,
+            content: `Service charge (${payload.serviceChargePercentage}%)  ${toReceiptPrice(payload.serviceChargeAmountCents)}`,
+            bold: 0,
+            align: 2,
+            format: 0
+          } satisfies Record<string, number | string>
+        ]
+      : []),
     ...(payload.taxPercentage && payload.taxAmountCents
       ? [
           {
@@ -469,17 +482,17 @@ export function isReceiptPayload(value: unknown): value is ReceiptPayload {
   }
 
   const candidate = value as ReceiptPayload
+  const isOptionalNumber = (item: unknown) =>
+    item === undefined || item === null || typeof item === 'number'
 
   return (
     typeof candidate.generatedAt === 'string' &&
     typeof candidate.guestName === 'string' &&
     typeof candidate.subtotalCents === 'number' &&
-    (candidate.taxPercentage === undefined ||
-      candidate.taxPercentage === null ||
-      typeof candidate.taxPercentage === 'number') &&
-    (candidate.taxAmountCents === undefined ||
-      candidate.taxAmountCents === null ||
-      typeof candidate.taxAmountCents === 'number') &&
+    isOptionalNumber(candidate.serviceChargePercentage) &&
+    isOptionalNumber(candidate.serviceChargeAmountCents) &&
+    isOptionalNumber(candidate.taxPercentage) &&
+    isOptionalNumber(candidate.taxAmountCents) &&
     typeof candidate.grandTotalCents === 'number' &&
     (candidate.receiptSettings === undefined ||
       candidate.receiptSettings === null ||

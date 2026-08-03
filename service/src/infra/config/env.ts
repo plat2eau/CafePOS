@@ -12,6 +12,9 @@ const envSchema = z.object({
   ),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:3000'),
   SERVICE_HOST: z.string().min(1).default('0.0.0.0'),
+  SUPABASE_MEDIA_BUCKET: z.string().min(1).default('cafepos-media'),
+  SUPABASE_SECRET_KEY: z.string().min(1).optional(),
+  SUPABASE_URL: z.string().url().optional(),
   SUPPORT_CONSOLE_KEY: z.string().min(16).optional(),
   PORT: z.coerce.number().int().positive().default(4000)
 })

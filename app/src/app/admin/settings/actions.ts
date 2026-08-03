@@ -38,6 +38,8 @@ export async function updateCafeSettingsAction(
     }
   }
 
+  revalidatePath('/admin', 'layout')
+  revalidatePath('/admin/owner/account')
   revalidatePath('/admin/settings')
 
   return {

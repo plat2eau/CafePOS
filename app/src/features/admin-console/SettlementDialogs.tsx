@@ -123,6 +123,12 @@ export function SettlementDialogs({ workflow }: SettlementDialogsProps) {
                       <strong>-{toPrice(receiptPayload.discountAmountCents)}</strong>
                     </SummaryRow>
                   ) : null}
+                  {receiptPayload?.serviceChargePercentage && receiptPayload.serviceChargeAmountCents ? (
+                    <SummaryRow>
+                      <span>Service charge ({receiptPayload.serviceChargePercentage}%)</span>
+                      <strong>{toPrice(receiptPayload.serviceChargeAmountCents)}</strong>
+                    </SummaryRow>
+                  ) : null}
                   {receiptPayload?.taxPercentage && receiptPayload.taxAmountCents ? (
                     <SummaryRow>
                       <span>Tax ({receiptPayload.taxPercentage}%)</span>

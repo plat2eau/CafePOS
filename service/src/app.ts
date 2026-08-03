@@ -1,5 +1,6 @@
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
+import multipart from '@fastify/multipart'
 import rateLimit from '@fastify/rate-limit'
 import websocket from '@fastify/websocket'
 import Fastify from 'fastify'
@@ -11,6 +12,7 @@ import { registerCafeSettingsRoutes } from './domains/cafe-settings/routes.js'
 import { registerCafeContextRoutes } from './domains/auth/cafe-context-routes.js'
 import { registerAuthRoutes } from './domains/auth/routes.js'
 import { registerLiveOrderingRoutes } from './domains/live-ordering/routes.js'
+import { registerMediaRoutes } from './domains/media/routes.js'
 import { registerItemManagementRoutes } from './domains/menu/item-management-routes.js'
 import { registerMenuRoutes } from './domains/menu/routes.js'
 import { registerTableManagementRoutes } from './domains/menu/table-management-routes.js'
@@ -61,6 +63,12 @@ export async function buildApp(config: ServiceConfig) {
   })
 
   await app.register(helmet)
+  await app.register(multipart, {
+    limits: {
+      fileSize: 5 * 1024 * 1024,
+      files: 1
+    }
+  })
   await app.register(websocket)
   await app.register(cors, {
     origin: config.FRONTEND_ORIGIN,
@@ -80,6 +88,7 @@ export async function buildApp(config: ServiceConfig) {
   await app.register(registerAuthRoutes, { database })
   await app.register(registerCafeContextRoutes, { database })
   await app.register(registerCafeSettingsRoutes, { database })
+  await app.register(registerMediaRoutes, { config, database })
   await app.register(registerMenuRoutes, { database })
   await app.register(registerItemManagementRoutes, { database })
   await app.register(registerTableManagementRoutes, { database })

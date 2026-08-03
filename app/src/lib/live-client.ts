@@ -299,9 +299,12 @@ export function useLiveSocket({
     const connection = getConnection(ticketPath)
     const subscriber = subscriberRef.current
     connection.subscribers.add(subscriber)
-    void connect(connection)
+    const connectTimeoutId = window.setTimeout(() => {
+      void connect(connection)
+    }, 0)
 
     return () => {
+      window.clearTimeout(connectTimeoutId)
       connection.subscribers.delete(subscriber)
       closeConnectionIfIdle(connection)
     }

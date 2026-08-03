@@ -173,8 +173,8 @@ export function ActiveServicePanel({
                   </button>
 
                   {isExpanded ? (
-                    <div className="stack pt-2">
-                      <div className="stack">
+                    <div className="contentStack pt-2">
+                      <div className="contentStack">
                         <SummaryRow>
                           <strong>Open service requests</strong>
                           <span>{tableServiceRequests.length}</span>
@@ -194,7 +194,7 @@ export function ActiveServicePanel({
                         )}
                       </div>
 
-                      <div className="stack">
+                      <div className="contentStack">
                         <SummaryRow>
                           <strong>Current orders</strong>
                           <span>{tableOrders.length}</span>
@@ -347,7 +347,7 @@ function OutCheckCard({
         <span aria-hidden="true">{isExpanded ? '-' : '+'}</span>
       </button>
       {isExpanded ? (
-        <div className="stack pt-2">
+        <div className="contentStack pt-2">
           {outCheck.orders.map((order) => (
             <OrderCard
               key={order.id}

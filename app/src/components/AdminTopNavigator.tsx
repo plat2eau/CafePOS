@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import AdminProfileMenu, { type AdminProfileMenuAuth } from '@/components/AdminProfileMenu'
+import { platformBranding } from '@/lib/platform-branding'
 
 const adminTabs = [
   {
@@ -78,7 +79,7 @@ export default function AdminTopNavigator({ activeCafe, auth }: AdminTopNavigato
           <span className="adminTopNavigatorLogoFrame">
             <Image
               className="adminTopNavigatorLogoAsset adminTopNavigatorLogoAssetLight"
-              src="/cheekoo-dark.png"
+              src={platformBranding.logoDarkPath}
               alt=""
               fill
               sizes="260px"
@@ -86,7 +87,7 @@ export default function AdminTopNavigator({ activeCafe, auth }: AdminTopNavigato
             />
             <Image
               className="adminTopNavigatorLogoAsset adminTopNavigatorLogoAssetDark"
-              src="/cheekoo-light.png"
+              src={platformBranding.logoLightPath}
               alt=""
               fill
               sizes="260px"

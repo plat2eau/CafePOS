@@ -234,6 +234,7 @@ export function TableManagementView({
             key: 'select',
             header: '',
             className: 'w-10',
+            hideable: false,
             render: (table) => (
               <ManagementRowSelector
                 checked={selectedId === table.id}
@@ -246,6 +247,8 @@ export function TableManagementView({
           {
             key: 'table',
             header: 'Table',
+            searchValue: (table) => `${table.label} ${table.id}`,
+            sortValue: (table) => table.label,
             render: (table) => (
               <div className="flex min-w-[180px] flex-col gap-1">
                 <strong>{table.label}</strong>
@@ -256,11 +259,15 @@ export function TableManagementView({
           {
             key: 'qr',
             header: 'QR path',
+            searchValue: (table) => table.qrPath,
+            sortValue: (table) => table.qrPath,
             render: (table) => <code className="text-sm">{table.qrPath}</code>
           },
           {
             key: 'status',
             header: 'Availability',
+            searchValue: (table) => table.isActive ? 'active available visible' : 'inactive unavailable hidden',
+            sortValue: (table) => table.isActive,
             render: (table) => (
               <TableAvailabilityToggle table={table} updateStatusAction={updateStatusAction} />
             )
@@ -269,6 +276,7 @@ export function TableManagementView({
             key: 'edit',
             header: '',
             className: 'w-[88px] text-right',
+            hideable: false,
             render: (table) => (
               <div className="flex justify-end gap-2">
                 <CopyTableLinkButton table={table} />

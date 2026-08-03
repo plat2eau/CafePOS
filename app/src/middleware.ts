@@ -18,7 +18,14 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl)
   }
 
-  const response = NextResponse.next()
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set('x-cafepos-pathname', pathname)
+
+  const response = NextResponse.next({
+    request: {
+      headers: requestHeaders
+    }
+  })
 
   if (hasAdminSession && accessToken && refreshToken && pathname !== '/admin/login') {
     const cookieOptions = getAdminCookieOptions()

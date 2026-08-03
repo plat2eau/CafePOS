@@ -212,7 +212,7 @@ function GuestTableLoading() {
           {Array.from({ length: 3 }).map((_, sectionIndex) => (
             <section key={sectionIndex} className="flex flex-col gap-3">
               <Skeleton className="h-6 w-40 rounded-full" />
-              <div className="stack">
+              <div className="contentStack">
                 {Array.from({ length: 3 }).map((_, itemIndex) => (
                   <SectionCard key={itemIndex} className="flex flex-col gap-3 p-3">
                     <div className="flex justify-between gap-3">

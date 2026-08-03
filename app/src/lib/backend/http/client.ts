@@ -1,6 +1,7 @@
 import {
   adminLoginResponseSchema,
   adminLogoutResponseSchema,
+  adminProfileUpdateResponseSchema,
   adminRefreshSessionResponseSchema,
   addTabPaymentResponseSchema,
   adminVerifySessionResponseSchema,
@@ -34,6 +35,8 @@ import {
   type AdminLoginResponse,
   type AdminLogoutRequest,
   type AdminLogoutResponse,
+  type AdminProfileUpdateRequest,
+  type AdminProfileUpdateResponse,
   type AdminRefreshSessionRequest,
   type AdminRefreshSessionResponse,
   type AdminVerifySessionResponse,
@@ -136,6 +139,18 @@ export class BackendHttpClient {
       method: 'POST',
       body: input,
       schema: adminLogoutResponseSchema
+    })
+  }
+
+  async updateAdminProfile(
+    accessToken: string,
+    input: AdminProfileUpdateRequest
+  ): Promise<AdminProfileUpdateResponse> {
+    return this.request('/auth/admin/profile', {
+      accessToken,
+      method: 'PATCH',
+      body: input,
+      schema: adminProfileUpdateResponseSchema
     })
   }
 

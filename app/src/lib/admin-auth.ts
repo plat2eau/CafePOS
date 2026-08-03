@@ -5,6 +5,7 @@ import {
   getAdminCookieOptions,
   refreshTokenCookieName
 } from '@/lib/admin-session-cookies'
+import { BackendHttpError } from '@/lib/backend/http/client'
 import { loadAdminContextFromServiceTokens } from '@/lib/backend/http/admin-auth'
 import type { CafeMembershipSummary, SelectedCafeSummary } from '@cafepos/backend-contract'
 
@@ -18,6 +19,7 @@ export type AdminAuthContext = {
   profile: {
     user_id: string
     display_name: string | null
+    avatar_url: string | null
     created_at: string
   }
   memberships?: CafeMembershipSummary[]
@@ -120,7 +122,11 @@ export async function getAdminAuthContext(
     refreshedSession &&
     (refreshedSession.accessToken !== accessToken || refreshedSession.refreshToken !== refreshToken)
   ) {
-    await setAdminAuthCookies(refreshedSession.accessToken, refreshedSession.refreshToken)
+    try {
+      await setAdminAuthCookies(refreshedSession.accessToken, refreshedSession.refreshToken)
+    } catch {
+      // Server components can use the refreshed auth context for this render, but cannot write cookies.
+    }
   }
 
   return {
@@ -130,7 +136,10 @@ export async function getAdminAuthContext(
 }
 
 export async function requireAdminAuth() {
-  const auth = await getAdminAuthContext()
+  const auth = await getAdminAuthContext({
+    clearInvalidSession: true,
+    persistRefreshedSession: true
+  })
 
   if (!auth) {
     redirect('/admin/login?error=unauthorized')
@@ -149,5 +158,22 @@ export async function requireActiveAdminCafe() {
   return {
     ...auth,
     activeCafe: auth.activeCafe
+  }
+}
+
+export async function withAdminAuthRedirect<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load()
+  } catch (error) {
+    await redirectIfAdminAuthError(error)
+
+    throw error
+  }
+}
+
+export async function redirectIfAdminAuthError(error: unknown): Promise<void> {
+  if (error instanceof BackendHttpError && error.status === 401) {
+    await clearAdminAuthCookies()
+    redirect('/admin/login?error=unauthorized')
   }
 }

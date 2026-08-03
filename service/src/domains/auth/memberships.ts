@@ -10,6 +10,11 @@ type CafeMembershipRow = {
   cafe_id: string
   cafe_slug: string
   cafe_name: string
+  cafe_logo_url: string | null
+  cafe_logo_light_url: string | null
+  cafe_logo_dark_url: string | null
+  cafe_light_color_scheme: CafeMembershipSummary['cafe']['lightColorScheme']
+  cafe_dark_color_scheme: CafeMembershipSummary['cafe']['darkColorScheme']
   plan_code: string | null
   plan_is_active: boolean | null
   plan_name: string | null
@@ -31,6 +36,11 @@ function toMembershipSummary(row: CafeMembershipRow): CafeMembershipSummary {
       slug: row.cafe_slug,
       name: row.cafe_name,
       status: row.cafe_status,
+      logoUrl: row.cafe_logo_url,
+      logoLightUrl: row.cafe_logo_light_url,
+      logoDarkUrl: row.cafe_logo_dark_url,
+      lightColorScheme: row.cafe_light_color_scheme,
+      darkColorScheme: row.cafe_dark_color_scheme,
       planCode: row.plan_code,
       planIsActive: row.plan_is_active,
       planName: row.plan_name
@@ -63,6 +73,11 @@ export async function loadActiveCafeMemberships(
         cafes.slug as cafe_slug,
         cafes.name as cafe_name,
         cafes.status as cafe_status,
+        cafe_settings.logo_url as cafe_logo_url,
+        cafe_settings.logo_light_url as cafe_logo_light_url,
+        cafe_settings.logo_dark_url as cafe_logo_dark_url,
+        coalesce(cafe_settings.light_color_scheme, 'cafepos-house') as cafe_light_color_scheme,
+        coalesce(cafe_settings.dark_color_scheme, 'cafepos-house') as cafe_dark_color_scheme,
         subscriptions.plan_code,
         plans.is_active as plan_is_active,
         plans.name as plan_name,
@@ -70,6 +85,7 @@ export async function loadActiveCafeMemberships(
         memberships.status
       from public.cafe_memberships as memberships
       join public.cafes as cafes on cafes.id = memberships.cafe_id
+      left join public.cafe_settings on cafe_settings.cafe_id = cafes.id
       left join public.cafe_subscriptions as subscriptions
         on subscriptions.cafe_id = cafes.id
       left join public.plans on plans.code = subscriptions.plan_code

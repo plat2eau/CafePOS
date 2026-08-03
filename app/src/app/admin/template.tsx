@@ -2,10 +2,11 @@ import AdminGlobalNotifier from '@/components/AdminGlobalNotifier'
 import { AdminLiveSyncProvider } from '@/components/AdminLiveSyncProvider'
 import { EmptyStateCard } from '@/components/AppCards'
 import { AdminShell } from '@/features/admin-shell/AdminShell'
-import { getAdminAuthContext } from '@/lib/admin-auth'
+import { getAdminAuthContext, redirectIfAdminAuthError } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import { BackendHttpError } from '@/lib/backend/http/client'
 import type { AdminOverviewData } from '@/lib/admin-data'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 async function getInitialOverview(activeCafeId: string | null): Promise<AdminOverviewData | null> {
@@ -16,7 +17,9 @@ async function getInitialOverview(activeCafeId: string | null): Promise<AdminOve
   try {
     return await backend.admin.getOverview()
   } catch (error) {
-    if (error instanceof BackendHttpError && error.status === 401) {
+    await redirectIfAdminAuthError(error)
+
+    if (error instanceof BackendHttpError) {
       return null
     }
 
@@ -27,11 +30,25 @@ async function getInitialOverview(activeCafeId: string | null): Promise<AdminOve
 export default async function AdminTemplate({
   children
 }: Readonly<{ children: React.ReactNode }>) {
+  const headerStore = await headers()
+  const pathname = headerStore.get('x-cafepos-pathname') ?? ''
+  const isLoginPage = pathname === '/admin/login' || pathname.startsWith('/admin/login/')
+  const isCafeSelectionPage = pathname === '/admin/cafe' || pathname.startsWith('/admin/cafe/')
+
+  if (isLoginPage) {
+    return children
+  }
+
   const auth = await getAdminAuthContext()
   const activeCafeId = auth?.activeCafe?.id ?? null
   const activeCafe = auth?.activeCafe
     ? {
         id: auth.activeCafe.id,
+        logoUrl: auth.activeCafe.logoUrl ?? null,
+        logoLightUrl: auth.activeCafe.logoLightUrl ?? null,
+        logoDarkUrl: auth.activeCafe.logoDarkUrl ?? null,
+        lightColorScheme: auth.activeCafe.lightColorScheme ?? null,
+        darkColorScheme: auth.activeCafe.darkColorScheme ?? null,
         name: auth.activeCafe.name,
         planCode: auth.activeCafe.planCode,
         planIsActive: auth.activeCafe.planIsActive,
@@ -42,18 +59,20 @@ export default async function AdminTemplate({
       }
     : null
   const hasActivePlan = Boolean(activeCafe?.planCode && activeCafe.planIsActive)
-  const initialOverview = hasActivePlan ? await getInitialOverview(activeCafeId) : null
+  const initialOverview =
+    hasActivePlan && !isCafeSelectionPage ? await getInitialOverview(activeCafeId) : null
   const shellAuth = auth
     ? {
         canSwitchCafe:
           (auth.memberships ?? []).filter((membership) => membership.status === 'active').length >
           1,
+        avatarUrl: auth.profile.avatar_url,
         displayName: auth.profile.display_name,
         email: auth.email
       }
     : null
 
-  if (!activeCafeId) {
+  if (!activeCafeId || isCafeSelectionPage) {
     return <AdminShell activeCafe={activeCafe} auth={shellAuth}>{children}</AdminShell>
   }
 

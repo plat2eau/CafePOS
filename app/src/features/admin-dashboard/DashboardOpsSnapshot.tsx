@@ -48,7 +48,7 @@ export function DashboardOpsSnapshot({ dashboard }: DashboardOpsSnapshotProps) {
       </div>
 
       {dashboard.opsSnapshot.longestOpenTableSession ? (
-        <SurfaceCard className="stack">
+        <SurfaceCard className="contentStack">
           <SummaryRow>
             <strong>Longest open table</strong>
             <span>Table {dashboard.opsSnapshot.longestOpenTableSession.tableId}</span>

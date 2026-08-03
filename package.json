@@ -11,7 +11,7 @@
     "service"
   ],
   "scripts": {
-    "dev": "npm run dev -w app",
+    "dev": "node scripts/dev-zellij.mjs",
     "dev:app": "npm run dev -w app",
     "dev:service": "npm run dev -w service",
     "dev:frontend": "npm run dev -w app",

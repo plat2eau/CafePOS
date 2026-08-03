@@ -38,7 +38,7 @@ export function DashboardExports({ range }: DashboardExportsProps) {
   return (
     <section className="grid" aria-labelledby="dashboard-exports-title">
       <div className="sectionCard">
-        <div className="stack">
+        <div className="contentStack">
           <div>
             <p className="eyebrow">Exports</p>
             <h2 id="dashboard-exports-title">Download cafe CSVs</h2>
@@ -49,7 +49,7 @@ export function DashboardExports({ range }: DashboardExportsProps) {
           <div className="compactGrid">
             {exports.map((item) => (
               <article className="metricCard" key={item.href}>
-                <div className="stack">
+                <div className="contentStack">
                   <div>
                     <p className="eyebrow">CSV</p>
                     <h3>{item.label}</h3>

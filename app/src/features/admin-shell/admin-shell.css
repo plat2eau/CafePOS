@@ -33,6 +33,10 @@
 }
 
 .adminShellLogoAsset {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: left center;
   opacity: 0;
@@ -46,11 +50,27 @@
   opacity: 0;
 }
 
+.adminShellLogoAssetCustomLight {
+  opacity: 1;
+}
+
+.adminShellLogoAssetCustomDark {
+  opacity: 0;
+}
+
 html[data-color-scheme='dark'] .adminShellLogoAssetLight {
   opacity: 0;
 }
 
 html[data-color-scheme='dark'] .adminShellLogoAssetDark {
+  opacity: 1;
+}
+
+html[data-color-scheme='dark'] .adminShellLogoAssetCustomLight {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .adminShellLogoAssetCustomDark {
   opacity: 1;
 }
 
@@ -182,14 +202,20 @@ html[data-color-scheme='dark'] .adminShellLogoAssetDark {
 }
 
 .adminShellStatus[data-state='online'] {
-  color: #9affac;
+  border-color: color-mix(in srgb, var(--success) 42%, var(--border));
+  background: var(--success-glow);
+  color: var(--success);
 }
 
 .adminShellStatus[data-state='loading'] {
+  border-color: rgb(var(--accent-rgb) / 0.36);
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
 .adminShellStatus[data-state='error'] {
+  border-color: color-mix(in srgb, var(--destructive) 38%, var(--border));
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
   color: var(--destructive);
 }
 
@@ -226,7 +252,19 @@ html[data-color-scheme='dark'] .adminShellLogoAssetDark {
 
 .adminShellRefreshButton:disabled {
   cursor: wait;
-  opacity: 0.8;
+  opacity: 1;
+}
+
+.adminShellRefreshButton[data-state='loading'] {
+  border-color: rgb(var(--accent-rgb) / 0.36);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.adminShellRefreshButton[data-state='error'] {
+  border-color: color-mix(in srgb, var(--destructive) 38%, var(--border));
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
 }
 
 .adminShellMobileNav {

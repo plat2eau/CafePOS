@@ -106,7 +106,7 @@ export default async function DatabaseStatus() {
               : 'backend unavailable'}
         </strong>
       </p>
-      <div className="stack">
+      <div className="contentStack">
         <SummaryRow>
           <span>Backend service</span>
           <Badge variant={isBackendReachable ? 'success' : 'destructive'}>

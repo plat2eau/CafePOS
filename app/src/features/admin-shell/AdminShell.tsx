@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
+import type { CafeColorScheme } from '@cafepos/backend-contract'
+import { CafeColorSchemeProvider } from '@/components/CafeColorSchemeProvider'
 import AdminProfileMenu, { type AdminProfileMenuAuth } from '@/components/AdminProfileMenu'
 import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
 import { ButtonSpinner } from '@/components/ui/button'
@@ -19,9 +21,15 @@ import {
   canSeeAdminShellItem,
   type AdminShellRole
 } from '@/features/admin-shell/navigation'
+import { platformBranding } from '@/lib/platform-branding'
 
 type AdminShellCafe = {
   id: string
+  logoUrl?: string | null
+  logoLightUrl?: string | null
+  logoDarkUrl?: string | null
+  lightColorScheme?: CafeColorScheme | null
+  darkColorScheme?: CafeColorScheme | null
   name: string
   planCode?: string | null
   planIsActive?: boolean | null
@@ -85,6 +93,17 @@ function AdminShellLiveStatus() {
   )
 }
 
+function getCafeLogoSources(activeCafe: AdminShellCafe | null) {
+  if (!activeCafe?.logoLightUrl && !activeCafe?.logoDarkUrl && !activeCafe?.logoUrl) {
+    return null
+  }
+
+  return {
+    dark: activeCafe.logoLightUrl ?? activeCafe.logoUrl ?? activeCafe.logoDarkUrl ?? '',
+    light: activeCafe.logoDarkUrl ?? activeCafe.logoUrl ?? activeCafe.logoLightUrl ?? ''
+  }
+}
+
 export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: AdminShellProps) {
   const pathname = usePathname()
   const router = useRouter()
@@ -104,6 +123,7 @@ export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: 
         : [],
     [activeCafe, hasActivePlan]
   )
+  const cafeLogoSources = getCafeLogoSources(activeCafe)
 
   useEffect(() => {
     for (const group of visibleGroups) {
@@ -119,26 +139,51 @@ export function AdminShell({ activeCafe, auth, children, hasLiveSync = false }: 
 
   return (
     <div className="adminShell" data-sidebar={hasSidebar ? 'true' : undefined}>
+      {activeCafe ? (
+        <CafeColorSchemeProvider
+          lightColorScheme={activeCafe.lightColorScheme}
+          darkColorScheme={activeCafe.darkColorScheme}
+        />
+      ) : null}
       {hasSidebar ? (
         <aside className="adminShellSidebar" aria-label="Admin sections">
           <Link className="adminShellLogo" href="/admin/orders" aria-label="CafePOS admin home">
             <span className="adminShellLogoFrame">
-              <Image
-                className="adminShellLogoAsset adminShellLogoAssetLight"
-                src="/cheekoo-dark.png"
-                alt=""
-                fill
-                sizes="220px"
-                priority
-              />
-              <Image
-                className="adminShellLogoAsset adminShellLogoAssetDark"
-                src="/cheekoo-light.png"
-                alt=""
-                fill
-                sizes="220px"
-                priority
-              />
+              {cafeLogoSources ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="adminShellLogoAsset adminShellLogoAssetCustomLight"
+                    src={cafeLogoSources.light}
+                    alt=""
+                  />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="adminShellLogoAsset adminShellLogoAssetCustomDark"
+                    src={cafeLogoSources.dark}
+                    alt=""
+                  />
+                </>
+              ) : (
+                <>
+                  <Image
+                    className="adminShellLogoAsset adminShellLogoAssetLight"
+                    src={platformBranding.logoDarkPath}
+                    alt=""
+                    fill
+                    sizes="220px"
+                    priority
+                  />
+                  <Image
+                    className="adminShellLogoAsset adminShellLogoAssetDark"
+                    src={platformBranding.logoLightPath}
+                    alt=""
+                    fill
+                    sizes="220px"
+                    priority
+                  />
+                </>
+              )}
             </span>
           </Link>
 

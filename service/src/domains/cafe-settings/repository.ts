@@ -16,10 +16,16 @@ type CafeSettingsRow = {
   display_name: string | null
   address: string | null
   phone: string | null
+  logo_url: string | null
+  logo_light_url: string | null
+  logo_dark_url: string | null
+  light_color_scheme: CafeSettings['lightColorScheme']
+  dark_color_scheme: CafeSettings['darkColorScheme']
   receipt_header: string | null
   receipt_footer: string | null
   upi_id: string | null
   tax_percentage: number | string | null
+  service_charge_percentage: number | string | null
   tax_registration_label: string | null
   tax_registration_number: string | null
   currency_code: string
@@ -62,10 +68,17 @@ function toSettings(row: CafeSettingsRow): CafeSettings {
     displayName: row.display_name,
     address: row.address,
     phone: row.phone,
+    logoUrl: row.logo_url,
+    logoLightUrl: row.logo_light_url,
+    logoDarkUrl: row.logo_dark_url,
+    lightColorScheme: row.light_color_scheme,
+    darkColorScheme: row.dark_color_scheme,
     receiptHeader: row.receipt_header,
     receiptFooter: row.receipt_footer,
     upiId: row.upi_id,
     taxPercentage: row.tax_percentage === null ? null : Number(row.tax_percentage),
+    serviceChargePercentage:
+      row.service_charge_percentage === null ? null : Number(row.service_charge_percentage),
     taxRegistrationLabel: row.tax_registration_label,
     taxRegistrationNumber: row.tax_registration_number,
     currencyCode: row.currency_code,
@@ -88,10 +101,16 @@ async function selectCafeSettings(
         settings.display_name,
         settings.address,
         settings.phone,
+        settings.logo_url,
+        settings.logo_light_url,
+        settings.logo_dark_url,
+        settings.light_color_scheme,
+        settings.dark_color_scheme,
         settings.receipt_header,
         settings.receipt_footer,
         settings.upi_id,
         settings.tax_percentage,
+        settings.service_charge_percentage,
         settings.tax_registration_label,
         settings.tax_registration_number,
         settings.currency_code,
@@ -247,25 +266,37 @@ export async function updateCafeSettings(
           display_name,
           address,
           phone,
+          logo_url,
+          logo_light_url,
+          logo_dark_url,
+          light_color_scheme,
+          dark_color_scheme,
           receipt_header,
           receipt_footer,
           upi_id,
           tax_percentage,
+          service_charge_percentage,
           tax_registration_label,
           tax_registration_number,
           currency_code,
           timezone,
           updated_at
         )
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now())
         on conflict (cafe_id) do update set
           display_name = excluded.display_name,
           address = excluded.address,
           phone = excluded.phone,
+          logo_url = excluded.logo_url,
+          logo_light_url = excluded.logo_light_url,
+          logo_dark_url = excluded.logo_dark_url,
+          light_color_scheme = excluded.light_color_scheme,
+          dark_color_scheme = excluded.dark_color_scheme,
           receipt_header = excluded.receipt_header,
           receipt_footer = excluded.receipt_footer,
           upi_id = excluded.upi_id,
           tax_percentage = excluded.tax_percentage,
+          service_charge_percentage = excluded.service_charge_percentage,
           tax_registration_label = excluded.tax_registration_label,
           tax_registration_number = excluded.tax_registration_number,
           currency_code = excluded.currency_code,
@@ -277,10 +308,16 @@ export async function updateCafeSettings(
         toNullable(input.displayName),
         toNullable(input.address),
         toNullable(input.phone),
+        toNullable(input.logoUrl),
+        toNullable(input.logoLightUrl),
+        toNullable(input.logoDarkUrl),
+        input.lightColorScheme,
+        input.darkColorScheme,
         toNullable(input.receiptHeader),
         toNullable(input.receiptFooter),
         toNullable(input.upiId),
         input.taxPercentage,
+        input.serviceChargePercentage,
         toNullable(input.taxRegistrationLabel),
         toNullable(input.taxRegistrationNumber),
         input.currencyCode,

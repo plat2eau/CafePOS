@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ComponentProps } from 'react'
 import { EmptyStateCard } from '@/components/AppCards'
+import { CafeColorSchemeProvider } from '@/components/CafeColorSchemeProvider'
 import GuestCustomerFlow from '@/components/GuestCustomerFlow'
 import GuestOrderHistory from '@/components/GuestOrderHistory'
 import GuestPaymentTab from '@/components/GuestPaymentTab'
@@ -13,6 +14,7 @@ import { SectionCard } from '@/components/ui/section-card'
 import { CustomerBrandLogo } from '@/features/table-page/CustomerBrandLogo'
 import type { getAdminAuthContext } from '@/lib/admin-auth'
 import type { backend } from '@/lib/backend'
+import { getReceiptDisplaySettings } from '@/lib/receipt-settings'
 
 type TableOrderingData = Awaited<ReturnType<typeof backend.tableSessions.getOrderingPageData>>
 type AdminAuthContext = NonNullable<Awaited<ReturnType<typeof getAdminAuthContext>>>
@@ -46,6 +48,7 @@ export function TableOrderingPageView({
   items,
   orders,
   ordersErrorMessage,
+  receiptSettings,
   accessibleSessionId,
   placed,
   placeOrderAction,
@@ -58,6 +61,10 @@ export function TableOrderingPageView({
 }: TableOrderingPageViewProps) {
   return (
     <main>
+      <CafeColorSchemeProvider
+        lightColorScheme={receiptSettings?.lightColorScheme}
+        darkColorScheme={receiptSettings?.darkColorScheme}
+      />
       <section className="hero heroShell">
         {!isAdminPreview ? (
           <GuestSessionAutoResume
@@ -68,7 +75,14 @@ export function TableOrderingPageView({
           />
         ) : null}
 
-        <TableHero hasError={hasError} table={table} />
+        <TableHero
+          brandName={getReceiptDisplaySettings(receiptPayload ?? {}).name}
+          hasError={hasError}
+          logoDarkUrl={receiptPayload?.receiptSettings?.logoDarkUrl ?? null}
+          logoLightUrl={receiptPayload?.receiptSettings?.logoLightUrl ?? null}
+          logoUrl={receiptPayload?.receiptSettings?.logoUrl ?? null}
+          table={table}
+        />
 
         {!hasError && table && table.is_active && !canAccessOrdering ? (
           <StartTableOrderCard
@@ -131,11 +145,25 @@ export function TableOrderingPageView({
 
 function TableHero({
   hasError,
+  brandName,
+  logoDarkUrl,
+  logoLightUrl,
+  logoUrl,
   table
-}: Pick<TableOrderingData, 'hasError' | 'table'>) {
+}: Pick<TableOrderingData, 'hasError' | 'table'> & {
+  brandName: string
+  logoDarkUrl: string | null
+  logoLightUrl: string | null
+  logoUrl: string | null
+}) {
   return (
     <div className="heroHeader compact">
-      <CustomerBrandLogo />
+      <CustomerBrandLogo
+        brandName={brandName}
+        logoDarkUrl={logoDarkUrl}
+        logoLightUrl={logoLightUrl}
+        logoUrl={logoUrl}
+      />
       <div className="heroHeaderRow">
         <div className="sectionStack">
           {hasError ? (

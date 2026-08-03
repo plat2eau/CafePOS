@@ -74,7 +74,7 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
 
           <div className="receiptRule" />
 
-          <div className="stack">
+          <div className="contentStack">
             {payload.orders.map((order) => (
               <section className="receiptOrderBlock" key={order.id}>
                 <div className="summaryRow receiptOrderHeader">
@@ -120,6 +120,16 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
             </>
           ) : null}
 
+          {payload.serviceChargePercentage && payload.serviceChargeAmountCents ? (
+            <>
+              <div className="summaryRow receiptDiscountRow">
+                <span>Service charge ({payload.serviceChargePercentage}%)</span>
+                <strong>{toReceiptPrice(payload.serviceChargeAmountCents)}</strong>
+              </div>
+              <div className="receiptRule" />
+            </>
+          ) : null}
+
           {payload.taxPercentage && payload.taxAmountCents ? (
             <>
               <div className="summaryRow receiptDiscountRow">
@@ -148,7 +158,15 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
                   height={240}
                   unoptimized
                 />
-                {receiptSettings.receiptFooter ? <p>{receiptSettings.receiptFooter}</p> : null}
+              </div>
+            </>
+          ) : null}
+
+          {receiptSettings.receiptFooter ? (
+            <>
+              <div className="receiptRule" />
+              <div className="receiptQrBlock">
+                <p>{receiptSettings.receiptFooter}</p>
               </div>
             </>
           ) : null}

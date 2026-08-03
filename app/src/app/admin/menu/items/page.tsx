@@ -1,10 +1,8 @@
 import { EmptyStateCard } from '@/components/AppCards'
 import { ManagementPageHeader } from '@/features/management-ui'
 import { MenuItemManagementView } from '@/features/menu-management/MenuItemManagementView'
-import { requireActiveAdminCafe } from '@/lib/admin-auth'
+import { requireActiveAdminCafe, withAdminAuthRedirect } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
-import { BackendHttpError } from '@/lib/backend/http/client'
-import { redirect } from 'next/navigation'
 import {
   createMenuItemAction,
   updateMenuItemAction,
@@ -13,20 +11,14 @@ import {
 } from './actions'
 
 async function getMenuItemsPageData() {
-  try {
+  return withAdminAuthRedirect(async () => {
     const [categories, items] = await Promise.all([
       backend.menu.getManagedCategories(),
       backend.menu.getManagedItems()
     ])
 
     return { categories, items }
-  } catch (error) {
-    if (error instanceof BackendHttpError && error.status === 401) {
-      redirect('/admin/login?error=unauthorized')
-    }
-
-    throw error
-  }
+  })
 }
 
 export default async function AdminMenuItemsPage() {

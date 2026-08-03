@@ -1,7 +1,7 @@
 import { EmptyStateCard } from '@/components/AppCards'
 import { ManagementPageHeader } from '@/features/management-ui'
 import { StaffManagementView } from '@/features/staff-management/StaffManagementView'
-import { requireAdminAuth } from '@/lib/admin-auth'
+import { requireAdminAuth, withAdminAuthRedirect } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import {
   createStaffAction,
@@ -28,7 +28,7 @@ export default async function AdminStaffPage() {
     )
   }
 
-  const staff = await backend.staff.getStaff()
+  const staff = await withAdminAuthRedirect(() => backend.staff.getStaff())
 
   return (
     <main>

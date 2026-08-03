@@ -2,6 +2,8 @@ import type {
   AdminAuthContext,
   AdminLoginRequest,
   AdminLoginResponse,
+  AdminProfileUpdateRequest,
+  AdminProfileUpdateResponse,
   AdminRefreshSessionResponse,
   AdminVerifySessionResponse
 } from '@cafepos/backend-contract'
@@ -17,6 +19,7 @@ type AdminUserRow = {
   password_hash: string
   password_salt: string
   display_name: string | null
+  avatar_url: string | null
   created_at: Date
 }
 
@@ -25,6 +28,7 @@ type SessionAuthRow = {
   user_id: string
   email: string
   display_name: string | null
+  avatar_url: string | null
   created_at: Date
   last_used_at: Date | null
   access_expires_at: Date
@@ -55,7 +59,34 @@ function toAuthContext(row: SessionAuthRow | AdminUserRow): AdminAuthContext {
     profile: {
       user_id: userId,
       display_name: row.display_name,
+      avatar_url: row.avatar_url,
       created_at: row.created_at.toISOString()
+    }
+  }
+}
+
+function toNullable(value: string | null | undefined) {
+  const trimmed = value?.trim() ?? ''
+
+  return trimmed.length > 0 ? trimmed : null
+}
+
+export function clearUserAuthCache(userId: string) {
+  for (const [tokenHash, cached] of accessTokenCache) {
+    if (cached.auth.userId === userId) {
+      accessTokenCache.delete(tokenHash)
+    }
+  }
+}
+
+export function clearCafeAuthCache(cafeId: string) {
+  for (const [tokenHash, cached] of accessTokenCache) {
+    const hasCafeMembership = (cached.auth.memberships ?? []).some(
+      (membership) => membership.cafe.id === cafeId
+    )
+
+    if (cached.auth.activeCafe?.id === cafeId || hasCafeMembership) {
+      accessTokenCache.delete(tokenHash)
     }
   }
 }
@@ -125,7 +156,7 @@ export async function createAdminUser(pool: pg.Pool, input: CreateAdminUserInput
           display_name = excluded.display_name,
           is_active = true,
           updated_at = now()
-        returning id, email, password_hash, password_salt, display_name, created_at
+        returning id, email, password_hash, password_salt, display_name, avatar_url, created_at
       `,
       [email, hash, salt, input.displayName]
     )
@@ -151,6 +182,7 @@ export async function loginAdmin(pool: pg.Pool, input: AdminLoginRequest): Promi
         users.password_hash,
         users.password_salt,
         users.display_name,
+        users.avatar_url,
         users.created_at
       from public.admin_users as users
       where users.email = $1
@@ -209,6 +241,7 @@ export async function verifyAdminAccessToken(
           sessions.user_id,
           users.email,
           users.display_name,
+          users.avatar_url,
           users.created_at,
         sessions.last_used_at,
         sessions.access_expires_at
@@ -275,6 +308,7 @@ export async function refreshAdminSession(
           sessions.user_id,
           users.email,
           users.display_name,
+          users.avatar_url,
           users.created_at,
           sessions.last_used_at,
           sessions.access_expires_at,
@@ -317,6 +351,106 @@ export async function refreshAdminSession(
       ok: true,
       auth: await withActiveCafeMemberships(client, toAuthContext(session)),
       session: { accessToken, refreshToken }
+    }
+  } catch (error) {
+    await client.query('rollback')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+export async function updateAdminProfile(
+  pool: pg.Pool,
+  userId: string,
+  input: AdminProfileUpdateRequest
+): Promise<AdminProfileUpdateResponse | { ok: false; code: 'email_taken' | 'invalid_password'; message: string }> {
+  const client = await pool.connect()
+
+  try {
+    await client.query('begin')
+    const userResult = await client.query<AdminUserRow>(
+      `
+        select
+          id,
+          email,
+          password_hash,
+          password_salt,
+          display_name,
+          avatar_url,
+          created_at
+        from public.admin_users
+        where id = $1
+          and is_active = true
+        limit 1
+        for update
+      `,
+      [userId]
+    )
+    const user = userResult.rows[0]
+
+    if (!user) {
+      await client.query('rollback')
+      return { ok: false, code: 'invalid_password', message: 'Admin account is unavailable.' }
+    }
+
+    const nextEmail = input.email.trim().toLowerCase()
+    const emailChanged = nextEmail !== user.email
+    const hasProtectedChange = Boolean(input.newPassword)
+
+    if (hasProtectedChange) {
+      const hasValidPassword =
+        input.currentPassword &&
+        await verifyPassword(input.currentPassword, user.password_hash, user.password_salt)
+
+      if (!hasValidPassword) {
+        await client.query('rollback')
+        return { ok: false, code: 'invalid_password', message: 'Current password is incorrect.' }
+      }
+    }
+
+    if (emailChanged) {
+      const existingEmail = await client.query<{ id: string }>(
+        'select id from public.admin_users where email = $1 and id <> $2 limit 1',
+        [nextEmail, userId]
+      )
+
+      if (existingEmail.rows[0]) {
+        await client.query('rollback')
+        return { ok: false, code: 'email_taken', message: 'That email is already in use.' }
+      }
+    }
+
+    const password = input.newPassword ? await hashPassword(input.newPassword) : null
+    const updated = await client.query<AdminUserRow>(
+      `
+        update public.admin_users
+        set
+          email = $2,
+          display_name = $3,
+          avatar_url = $4,
+          password_hash = coalesce($5, password_hash),
+          password_salt = coalesce($6, password_salt),
+          updated_at = now()
+        where id = $1
+        returning id, email, password_hash, password_salt, display_name, avatar_url, created_at
+      `,
+      [
+        userId,
+        nextEmail,
+        toNullable(input.displayName),
+        toNullable(input.avatarUrl),
+        password?.hash ?? null,
+        password?.salt ?? null
+      ]
+    )
+
+    await client.query('commit')
+    clearUserAuthCache(userId)
+
+    return {
+      ok: true,
+      auth: await withActiveCafeMemberships(pool, toAuthContext(updated.rows[0]))
     }
   } catch (error) {
     await client.query('rollback')

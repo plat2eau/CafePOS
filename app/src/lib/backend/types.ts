@@ -22,6 +22,7 @@ import type {
   CafeAccount,
   CafeSettings,
   PublicReceiptSettings,
+  AdminProfileUpdateRequest,
   UpdateCafeSettingsRequest
 } from '@cafepos/backend-contract'
 import type {
@@ -87,8 +88,16 @@ export type UpdateCafeSettingsResult =
 export type AuthBackend = {
   getAdminContext(options?: GetAdminAuthContextOptions): Promise<AdminAuthContext | null>
   requireAdmin(): Promise<AdminAuthContext>
+  updateProfile(input: AdminProfileUpdateRequest): Promise<UpdateAdminProfileResult>
   verifySession(input: VerifyAdminSessionInput): Promise<VerifyAdminSessionResult>
 }
+
+export type UpdateAdminProfileResult =
+  | {
+      ok: true
+      auth: AdminAuthContext
+    }
+  | BackendMutationError
 
 export type MenuBackend = {
   getCategories(): Promise<AdminMenuCategory[]>

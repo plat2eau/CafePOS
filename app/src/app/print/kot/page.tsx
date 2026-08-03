@@ -56,7 +56,7 @@ export default async function KotPage({ searchParams }: KotPageProps) {
 
           <div className="receiptRule" />
 
-          <div className="stack">
+          <div className="contentStack">
             {payload.orders.map((order) => (
               <section className="receiptOrderBlock" key={order.id}>
                 <div className="summaryRow receiptOrderHeader">

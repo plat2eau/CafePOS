@@ -1,19 +1,20 @@
 import { MetadataRoute } from 'next'
+import { platformBranding } from '@/lib/platform-branding'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Cheekoo's Admin",
-    short_name: "Cheekoo's",
-    description: "Admin management portal for Cheekoo",
+    name: platformBranding.adminAppName,
+    short_name: platformBranding.appName,
+    description: platformBranding.adminDescription,
     start_url: "/admin/login",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#000000",
     icons: [
       {
-        src: "/cheekoo-dark.png",
+        src: platformBranding.logoDarkPath,
         sizes: "192x192",
-        type: "image/png",
+        type: "image/svg+xml",
       },
     ],
   }

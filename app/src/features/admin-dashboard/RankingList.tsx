@@ -31,7 +31,7 @@ export function RankingList({
       <h2>{title}</h2>
       <p>{description}</p>
 
-      <div className="stack">
+      <div className="contentStack">
         {items.length === 0 ? (
           <EmptyStateCard
             eyebrow="No sales yet"

@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import { createRequireOwner, createRequireOwnerOrAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import { writeAdminAuditEvent } from '../audit-log/route-helpers.js'
+import { clearCafeAuthCache } from '../auth/repository.js'
 import { getCafeAccount, getCafeSettings, updateCafeSettings } from './repository.js'
 
 type CafeSettingsRoutesOptions = {
@@ -51,6 +52,7 @@ export async function registerCafeSettingsRoutes(
         ...parsed.data,
         receiptFooter: current.receiptFooter,
         receiptHeader: current.receiptHeader,
+        serviceChargePercentage: current.serviceChargePercentage,
         taxPercentage: current.taxPercentage,
         taxRegistrationLabel: current.taxRegistrationLabel,
         taxRegistrationNumber: current.taxRegistrationNumber,
@@ -68,6 +70,7 @@ export async function registerCafeSettingsRoutes(
       },
       summary: 'Cafe settings updated.'
     })
+    clearCafeAuthCache(request.cafe!.cafeId)
     return result
   })
 }

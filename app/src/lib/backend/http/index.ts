@@ -141,6 +141,18 @@ export function createHttpBackend(): Backend {
     auth: {
       getAdminContext: notMigrated('auth.getAdminContext'),
       requireAdmin: notMigrated('auth.requireAdmin'),
+      updateProfile: async (input) => {
+        try {
+          const response = await client.updateAdminProfile(await getAdminAccessToken(), input)
+          return {
+            ok: true,
+            auth: response.auth
+          }
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
       verifySession: notMigrated('auth.verifySession')
     },
     cafeSettings: {

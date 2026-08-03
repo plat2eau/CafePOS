@@ -350,10 +350,16 @@ export async function getTableOrderingPageData(
             cafes.name,
             cafe_settings.address,
             cafe_settings.phone,
+            cafe_settings.logo_url as "logoUrl",
+            cafe_settings.logo_light_url as "logoLightUrl",
+            cafe_settings.logo_dark_url as "logoDarkUrl",
+            coalesce(cafe_settings.light_color_scheme, 'cafepos-house') as "lightColorScheme",
+            coalesce(cafe_settings.dark_color_scheme, 'cafepos-house') as "darkColorScheme",
             cafe_settings.receipt_header as "receiptHeader",
             cafe_settings.receipt_footer as "receiptFooter",
             cafe_settings.upi_id as "upiId",
             cafe_settings.tax_percentage::float as "taxPercentage",
+            cafe_settings.service_charge_percentage::float as "serviceChargePercentage",
             cafe_settings.tax_registration_label as "taxRegistrationLabel",
             cafe_settings.tax_registration_number as "taxRegistrationNumber"
           from public.cafes

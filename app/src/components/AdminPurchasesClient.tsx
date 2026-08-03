@@ -3,15 +3,11 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { FlashMessage } from '@/components/ui/flash-message'
-import { PurchaseAdminPanels } from '@/features/purchases/PurchaseAdminPanels'
 import { PurchaseFormDialog } from '@/features/purchases/PurchaseFormDialog'
-import { PurchaseItemDialog } from '@/features/purchases/PurchaseItemDialog'
 import { PurchaseLedger } from '@/features/purchases/PurchaseLedger'
 import { PurchaseRemoveDialog } from '@/features/purchases/PurchaseRemoveDialog'
-import { PurchasesHeader } from '@/features/purchases/PurchasesHeader'
 import type { AdminPurchasesClientProps } from '@/features/purchases/types'
 import { usePurchasesWorkflow } from '@/features/purchases/usePurchasesWorkflow'
-import { VendorDialog } from '@/features/purchases/VendorDialog'
 
 export default function AdminPurchasesClient({ initialData }: AdminPurchasesClientProps) {
   const purchases = usePurchasesWorkflow(initialData)
@@ -23,9 +19,7 @@ export default function AdminPurchasesClient({ initialData }: AdminPurchasesClie
   }, [purchases.flash])
 
   return (
-    <div className="stack">
-      <PurchasesHeader onOpenCreatePanel={purchases.actions.openCreatePanel} />
-
+    <div className="contentStack">
       {purchases.flash?.tone === 'error' ? (
         <FlashMessage tone={purchases.flash.tone}>
           {purchases.flash.message}
@@ -47,28 +41,6 @@ export default function AdminPurchasesClient({ initialData }: AdminPurchasesClie
         onSave={() => void purchases.actions.savePurchase()}
       />
 
-      <VendorDialog
-        open={purchases.activeCreatePanel === 'vendor'}
-        name={purchases.vendorName}
-        phone={purchases.vendorPhone}
-        address={purchases.vendorAddress}
-        isAdding={purchases.isAddingVendor}
-        onClose={purchases.closeCreatePanel}
-        onNameChange={purchases.setVendorName}
-        onPhoneChange={purchases.setVendorPhone}
-        onAddressChange={purchases.setVendorAddress}
-        onSubmit={() => void purchases.actions.addVendor()}
-      />
-
-      <PurchaseItemDialog
-        open={purchases.activeCreatePanel === 'item'}
-        name={purchases.itemName}
-        isAdding={purchases.isAddingItem}
-        onClose={purchases.closeCreatePanel}
-        onNameChange={purchases.setItemName}
-        onSubmit={() => void purchases.actions.addPurchaseItem()}
-      />
-
       <PurchaseRemoveDialog
         target={purchases.removePurchaseTarget}
         isRemoving={purchases.isRemovingPurchase}
@@ -81,14 +53,6 @@ export default function AdminPurchasesClient({ initialData }: AdminPurchasesClie
         onCreatePurchase={() => purchases.actions.openCreatePanel('purchase')}
         onEditPurchase={purchases.actions.editPurchase}
         onRemovePurchase={purchases.setRemovePurchaseTarget}
-      />
-
-      <PurchaseAdminPanels
-        vendors={purchases.data.vendors}
-        purchaseItems={purchases.data.purchaseItems}
-        pendingToggleKey={purchases.pendingToggleKey}
-        onToggleVendor={(vendor) => void purchases.actions.toggleVendor(vendor)}
-        onTogglePurchaseItem={(purchaseItem) => void purchases.actions.togglePurchaseItem(purchaseItem)}
       />
     </div>
   )

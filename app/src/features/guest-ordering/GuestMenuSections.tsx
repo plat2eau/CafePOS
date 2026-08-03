@@ -64,7 +64,7 @@ export function GuestMenuSections({
             {categoryItems.length === 0 ? (
               <p>No available items in this category yet.</p>
             ) : (
-              <div className="stack">
+              <div className="contentStack">
                 {categoryItems.map((item) => (
                   <MenuItemRows
                     key={item.id}

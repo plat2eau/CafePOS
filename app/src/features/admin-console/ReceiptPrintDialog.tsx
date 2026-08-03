@@ -94,6 +94,12 @@ export function ReceiptPrintDialog({
                     <strong>-{toPrice(target.payload.discountAmountCents)}</strong>
                   </SummaryRow>
                 ) : null}
+                {target.payload.serviceChargePercentage && target.payload.serviceChargeAmountCents ? (
+                  <SummaryRow>
+                    <span>Service charge ({target.payload.serviceChargePercentage}%)</span>
+                    <strong>{toPrice(target.payload.serviceChargeAmountCents)}</strong>
+                  </SummaryRow>
+                ) : null}
                 {target.payload.taxPercentage && target.payload.taxAmountCents ? (
                   <SummaryRow>
                     <span>{receiptSettings?.taxRegistrationLabel ?? 'Tax'} ({target.payload.taxPercentage}%)</span>

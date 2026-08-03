@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ButtonSpinner } from '@/components/ui/button'
@@ -20,6 +19,7 @@ import {
 } from '@/lib/color-schemes'
 
 export type AdminProfileMenuAuth = {
+  avatarUrl?: string | null
   canSwitchCafe?: boolean
   displayName: string | null
   email: string | null
@@ -45,6 +45,7 @@ export default function AdminProfileMenu({
   const [isPending, setIsPending] = useState(false)
   const [selectedScheme, setSelectedScheme] = useState<ColorSchemeId>(defaultColorScheme)
   const userName = auth?.displayName?.trim() || auth?.email?.trim() || 'Staff'
+  const avatarUrl = auth?.avatarUrl?.trim() || '/default-admin-avatar.svg'
   const isDarkMode = selectedScheme === 'dark'
 
   useEffect(() => {
@@ -78,13 +79,10 @@ export default function AdminProfileMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="adminProfileMenuTrigger" aria-label={`Open workspace menu for ${userName}`}>
-        <Image
+        <span
           className="adminProfileMenuAvatar"
-          src="/default-admin-avatar.svg"
-          alt=""
-          width={44}
-          height={44}
-          priority
+          aria-hidden="true"
+          style={{ backgroundImage: `url("${avatarUrl}")` }}
         />
       </DropdownMenuTrigger>
 

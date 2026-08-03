@@ -125,9 +125,12 @@ html[data-color-scheme='dark'] .adminTopNavigatorLogoAssetDark {
 }
 
 .adminProfileMenuAvatar {
+  display: block;
   width: 42px;
   height: 42px;
   border-radius: 999px;
+  background-position: center;
+  background-size: cover;
   object-fit: cover;
 }
 
@@ -794,8 +797,8 @@ html[data-color-scheme='dark'] .adminProcessedOrderPreview {
   font-size: 0.98rem;
 }
 
-.adminMenuItemRow>.stack,
-.adminOrderSummaryItem>.stack {
+.adminMenuItemRow > .contentStack,
+.adminOrderSummaryItem > .contentStack {
   min-width: 0;
   flex: 1 1 auto;
 }

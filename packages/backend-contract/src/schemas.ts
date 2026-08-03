@@ -42,12 +42,36 @@ export const forbiddenServiceErrorResponseSchema = serviceErrorResponseSchema.ex
 export const cafeMembershipRoleSchema = z.enum(['owner', 'admin', 'staff'])
 export const cafeMembershipStatusSchema = z.enum(['invited', 'active', 'deactivated'])
 export const cafeStatusSchema = z.enum(['setup', 'trialing', 'active', 'past_due', 'disabled'])
+export const cafeColorSchemeSchema = z.enum([
+  'cafepos-house',
+  'jade-counter',
+  'saffron-ledger',
+  'rose-cardamom',
+  'coastal-blue',
+  'fig-olive',
+  'pistachio-cream',
+  'charcoal-copper',
+  'ink-porcelain'
+])
+const imageUrlSchema = z.string().trim().max(500).refine(
+  (value) =>
+    value.length === 0 ||
+    value.startsWith('/') ||
+    value.startsWith('http://') ||
+    value.startsWith('https://'),
+  'Use an https://, http://, or app-relative image URL.'
+)
 
 export const cafeSummarySchema = z.object({
   id: z.string().uuid(),
   slug: z.string().min(1),
   name: z.string().min(1),
   status: cafeStatusSchema,
+  logoUrl: imageUrlSchema.nullable().optional(),
+  logoLightUrl: imageUrlSchema.nullable().optional(),
+  logoDarkUrl: imageUrlSchema.nullable().optional(),
+  lightColorScheme: cafeColorSchemeSchema.optional(),
+  darkColorScheme: cafeColorSchemeSchema.optional(),
   planCode: z.string().nullable().optional(),
   planIsActive: z.boolean().nullable().optional(),
   planName: z.string().nullable().optional()
@@ -74,10 +98,16 @@ export const cafeSettingsSchema = z.object({
   displayName: z.string().nullable(),
   address: z.string().nullable(),
   phone: z.string().nullable(),
+  logoUrl: imageUrlSchema.nullable(),
+  logoLightUrl: imageUrlSchema.nullable(),
+  logoDarkUrl: imageUrlSchema.nullable(),
+  lightColorScheme: cafeColorSchemeSchema,
+  darkColorScheme: cafeColorSchemeSchema,
   receiptHeader: z.string().nullable(),
   receiptFooter: z.string().nullable(),
   upiId: z.string().nullable(),
   taxPercentage: z.number().min(0).max(100).nullable(),
+  serviceChargePercentage: z.number().min(0).max(100).nullable(),
   taxRegistrationLabel: z.string().nullable(),
   taxRegistrationNumber: z.string().nullable(),
   currencyCode: z.string().regex(/^[A-Z]{3}$/),
@@ -94,10 +124,16 @@ export const publicReceiptSettingsSchema = z.object({
   name: z.string().min(1),
   address: z.string().nullable(),
   phone: z.string().nullable(),
+  logoUrl: imageUrlSchema.nullable().optional(),
+  logoLightUrl: imageUrlSchema.nullable().optional(),
+  logoDarkUrl: imageUrlSchema.nullable().optional(),
+  lightColorScheme: cafeColorSchemeSchema.optional(),
+  darkColorScheme: cafeColorSchemeSchema.optional(),
   receiptHeader: z.string().nullable(),
   receiptFooter: z.string().nullable(),
   upiId: z.string().nullable(),
   taxPercentage: z.number().min(0).max(100).nullable(),
+  serviceChargePercentage: z.number().min(0).max(100).nullable(),
   taxRegistrationLabel: z.string().nullable(),
   taxRegistrationNumber: z.string().nullable()
 })
@@ -123,7 +159,7 @@ export const cafeAccountResponseSchema = z.object({
   account: cafeAccountSchema
 })
 
-const optionalTaxPercentageSchema = z.preprocess(
+const optionalPercentageSchema = z.preprocess(
   (value) => (value === undefined || value === '' ? null : value),
   z.coerce.number().min(0).max(100).nullable()
 )
@@ -133,10 +169,16 @@ export const updateCafeSettingsRequestSchema = z.object({
   displayName: z.string().trim().max(120).nullable(),
   address: z.string().trim().max(500).nullable(),
   phone: z.string().trim().max(40).nullable(),
+  logoUrl: imageUrlSchema.nullable(),
+  logoLightUrl: imageUrlSchema.nullable(),
+  logoDarkUrl: imageUrlSchema.nullable(),
+  lightColorScheme: cafeColorSchemeSchema,
+  darkColorScheme: cafeColorSchemeSchema,
   receiptHeader: z.string().trim().max(240).nullable(),
   receiptFooter: z.string().trim().max(500).nullable(),
   upiId: z.string().trim().max(120).nullable(),
-  taxPercentage: optionalTaxPercentageSchema,
+  taxPercentage: optionalPercentageSchema,
+  serviceChargePercentage: optionalPercentageSchema,
   taxRegistrationLabel: z.string().trim().max(80).nullable(),
   taxRegistrationNumber: z.string().trim().max(80).nullable(),
   currencyCode: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
@@ -296,6 +338,7 @@ export const adminAuthContextSchema = z.object({
   profile: z.object({
     user_id: z.string().uuid(),
     display_name: z.string().nullable(),
+    avatar_url: z.string().nullable(),
     created_at: z.string()
   }),
   memberships: z.array(cafeMembershipSummarySchema).optional(),
@@ -313,6 +356,24 @@ export const adminLoginRequestSchema = z.object({
   password: z.string().min(8).max(256)
 })
 
+export const adminProfileUpdateRequestSchema = z.object({
+  displayName: z.string().trim().max(120).nullable(),
+  email: z.string().trim().toLowerCase().email().max(320),
+  avatarUrl: z.string().trim().max(500).nullable(),
+  currentPassword: z.string().max(256).nullable(),
+  newPassword: z.string().min(8).max(256).nullable()
+}).superRefine((value, context) => {
+  const hasProtectedChange = Boolean(value.newPassword)
+
+  if (hasProtectedChange && !value.currentPassword) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Enter your current password to change password.',
+      path: ['currentPassword']
+    })
+  }
+})
+
 export const adminTokenPairSchema = z.object({
   accessToken: z.string().min(32),
   refreshToken: z.string().min(32)
@@ -322,6 +383,11 @@ export const adminLoginResponseSchema = z.object({
   ok: z.literal(true),
   auth: adminAuthContextSchema,
   session: adminTokenPairSchema
+})
+
+export const adminProfileUpdateResponseSchema = z.object({
+  ok: z.literal(true),
+  auth: adminAuthContextSchema
 })
 
 export const adminVerifySessionRequestSchema = adminTokenPairSchema
@@ -662,6 +728,7 @@ export type AdminStaffMember = z.infer<typeof adminStaffMemberSchema>
 export type AdminStaffMembersResponse = z.infer<typeof adminStaffMembersResponseSchema>
 export type CafeMembershipRole = z.infer<typeof cafeMembershipRoleSchema>
 export type CafeMembershipStatus = z.infer<typeof cafeMembershipStatusSchema>
+export type CafeColorScheme = z.infer<typeof cafeColorSchemeSchema>
 export type CafeMembershipSummary = z.infer<typeof cafeMembershipSummarySchema>
 export type CafeSettings = z.infer<typeof cafeSettingsSchema>
 export type CafeAccount = z.infer<typeof cafeAccountSchema>
@@ -675,6 +742,8 @@ export type PublicReceiptSettings = z.infer<typeof publicReceiptSettingsSchema>
 export type SelectedCafeSummary = z.infer<typeof selectedCafeSummarySchema>
 export type AdminLoginRequest = z.infer<typeof adminLoginRequestSchema>
 export type AdminLoginResponse = z.infer<typeof adminLoginResponseSchema>
+export type AdminProfileUpdateRequest = z.infer<typeof adminProfileUpdateRequestSchema>
+export type AdminProfileUpdateResponse = z.infer<typeof adminProfileUpdateResponseSchema>
 export type AdminLogoutRequest = z.infer<typeof adminLogoutRequestSchema>
 export type AdminLogoutResponse = z.infer<typeof adminLogoutResponseSchema>
 export type AdminRefreshSessionRequest = z.infer<typeof adminRefreshSessionRequestSchema>

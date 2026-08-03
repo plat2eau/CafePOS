@@ -1,7 +1,7 @@
 import { EmptyStateCard } from '@/components/AppCards'
 import { ManagementPageHeader } from '@/features/management-ui'
 import { MenuCategoryManagementView } from '@/features/menu-management/MenuCategoryManagementView'
-import { requireAdminAuth } from '@/lib/admin-auth'
+import { requireAdminAuth, withAdminAuthRedirect } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import {
   createMenuCategoryAction,
@@ -27,7 +27,7 @@ export default async function AdminMenuCategoriesPage() {
     )
   }
 
-  const categories = await backend.menu.getManagedCategories()
+  const categories = await withAdminAuthRedirect(() => backend.menu.getManagedCategories())
 
   return (
     <main>

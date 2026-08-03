@@ -68,6 +68,14 @@
   opacity: 1;
 }
 
+.customerBrandBlinkAssetCustomLight {
+  opacity: 1;
+}
+
+.customerBrandBlinkAssetCustomDark {
+  opacity: 0;
+}
+
 html[data-color-scheme='dark'] .customerBrandBlinkAssetLight {
   opacity: 1;
 }
@@ -75,6 +83,14 @@ html[data-color-scheme='dark'] .customerBrandBlinkAssetLight {
 html[data-color-scheme='dark'] .customerBrandBlinkAssetDark {
   opacity: 0;
   animation: none;
+}
+
+html[data-color-scheme='dark'] .customerBrandBlinkAssetCustomLight {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .customerBrandBlinkAssetCustomDark {
+  opacity: 1;
 }
 
 @keyframes customerBrandLogoDance {

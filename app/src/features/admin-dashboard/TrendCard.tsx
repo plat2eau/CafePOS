@@ -36,7 +36,7 @@ export function TrendCard({
 
       {display === 'graph' ? <TrendGraph points={points} metricLabel={metricLabel} /> : null}
 
-      <div className="stack">
+      <div className="contentStack">
         {display === 'bars' ? points.map((point) => {
           const value = getTrendPointValue(point, metricLabel)
 

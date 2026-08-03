@@ -1,14 +1,15 @@
 import { EmptyStateCard } from '@/components/AppCards'
+import { AdminProfileSettingsForm } from '@/features/cafe-settings/AdminProfileSettingsForm'
 import { CafeAccountPanel } from '@/features/cafe-settings/CafeAccountPanel'
 import {
   CafeReceiptPaymentsForm,
   CafeSettingsForm
 } from '@/features/cafe-settings/CafeSettingsForm'
 import { ManagementPageHeader } from '@/features/management-ui'
-import { requireAdminAuth } from '@/lib/admin-auth'
+import { redirectIfAdminAuthError, requireAdminAuth } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import { BackendHttpError } from '@/lib/backend/http/client'
-import { redirect } from 'next/navigation'
+import { updateAdminPasswordAction, updateAdminProfileAction } from './actions'
 import { updateCafeSettingsAction } from '../../settings/actions'
 
 async function loadOwnerAccountData() {
@@ -24,9 +25,7 @@ async function loadOwnerAccountData() {
       settings
     }
   } catch (error) {
-    if (error instanceof BackendHttpError && error.status === 401) {
-      redirect('/admin/login?error=unauthorized')
-    }
+    await redirectIfAdminAuthError(error)
 
     return {
       message:
@@ -68,6 +67,11 @@ export default async function AdminOwnerAccountPage() {
         />
         {data.ok ? (
           <>
+            <AdminProfileSettingsForm
+              auth={auth}
+              action={updateAdminProfileAction}
+              passwordAction={updateAdminPasswordAction}
+            />
             <CafeAccountPanel account={data.account} />
             <CafeSettingsForm settings={data.settings} action={updateCafeSettingsAction} />
             <CafeReceiptPaymentsForm settings={data.settings} action={updateCafeSettingsAction} />

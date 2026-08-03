@@ -297,7 +297,7 @@ export function AdminOrderComposerDialog({
 
               {selectedItems.map((item) => (
                 <div className="adminOrderSummaryItem" key={item.key}>
-                  <div className="stack">
+                  <div className="contentStack">
                     <SummaryRow>
                       <strong>{item.name}</strong>
                       <span>{toPrice(item.unitPriceCents * item.quantity)}</span>
@@ -316,7 +316,7 @@ export function AdminOrderComposerDialog({
 
               {normalizedCustomItems.map((item) => (
                 <div className="adminOrderSummaryItem" key={item.id}>
-                  <div className="stack">
+                  <div className="contentStack">
                     <SummaryRow>
                       <strong>{item.name}</strong>
                       <span>{toPrice(item.unitPriceCents * item.quantity)}</span>

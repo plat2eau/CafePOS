@@ -168,6 +168,15 @@ export default function GuestPaymentTab({
                 </div>
               </>
             ) : null}
+            {receiptPayload.serviceChargePercentage && receiptPayload.serviceChargeAmountCents ? (
+              <>
+                <div className="receiptRule" />
+                <div className="summaryRow receiptDiscountRow">
+                  <span>Service charge ({receiptPayload.serviceChargePercentage}%)</span>
+                  <strong>{toReceiptPrice(receiptPayload.serviceChargeAmountCents)}</strong>
+                </div>
+              </>
+            ) : null}
             {receiptPayload.taxPercentage && receiptPayload.taxAmountCents ? (
               <>
                 <div className="receiptRule" />

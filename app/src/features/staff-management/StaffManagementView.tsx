@@ -293,6 +293,7 @@ export function StaffManagementView({
                   key: 'select',
                   header: '',
                   className: 'w-10',
+                  hideable: false,
                   render: (member: AdminStaffMember) => (
                     <ManagementRowSelector
                       checked={selectedId === member.membershipId}
@@ -307,6 +308,8 @@ export function StaffManagementView({
           {
             key: 'person',
             header: 'Person',
+            searchValue: (member) => `${member.displayName ?? ''} ${member.email}`,
+            sortValue: (member) => member.displayName ?? member.email,
             render: (member) => (
               <div className="flex min-w-[220px] flex-col gap-1">
                 <strong>{member.displayName ?? member.email}</strong>
@@ -317,6 +320,8 @@ export function StaffManagementView({
           {
             key: 'role',
             header: 'Role',
+            searchValue: (member) => member.role,
+            sortValue: (member) => member.role,
             render: (member) => (
               <Badge variant={member.role === 'owner' ? 'default' : 'secondary'}>
                 {member.role}
@@ -326,6 +331,8 @@ export function StaffManagementView({
           {
             key: 'status',
             header: 'Status',
+            searchValue: (member) => member.status,
+            sortValue: (member) => member.status,
             render: (member) => (
               <Badge variant={member.status === 'active' ? 'success' : 'muted'}>
                 {member.status}
@@ -337,6 +344,9 @@ export function StaffManagementView({
                 {
                   key: 'access',
                   header: 'Access',
+                  searchValue: (member: AdminStaffMember) =>
+                    member.status === 'active' ? 'active deactivate access' : 'deactivated reactivate access',
+                  sortValue: (member: AdminStaffMember) => member.status,
                   render: (member: AdminStaffMember) => (
                     <StaffStatusForm member={member} updateStatusAction={updateStatusAction} />
                   )
@@ -345,6 +355,7 @@ export function StaffManagementView({
                   key: 'edit',
                   header: '',
                   className: 'w-10 text-right',
+                  hideable: false,
                   render: (member: AdminStaffMember) => (
                     <ManagementRowEditButton
                       label={`Edit ${member.email}`}

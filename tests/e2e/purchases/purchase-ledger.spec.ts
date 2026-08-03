@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import {
   cleanMutableData,
@@ -8,6 +8,11 @@ import {
 test.beforeEach(async () => {
   await cleanMutableData()
 })
+
+async function chooseSelectOption(page: Page, scope: Locator, label: string, optionName: string) {
+  await scope.getByLabel(label).click()
+  await page.getByRole('option', { name: optionName, exact: true }).click()
+}
 
 test('admin creates purchase reference data and records a validated purchase', async ({
   page
@@ -45,10 +50,10 @@ test('admin creates purchase reference data and records a validated purchase', a
     has: page.getByRole('heading', { name: 'Add purchase' })
   })
   await expect(purchaseDialog).toBeVisible()
-  await purchaseDialog.getByLabel('Item').selectOption({ label: itemName })
+  await chooseSelectOption(page, purchaseDialog, 'Item', itemName)
   await purchaseDialog.getByLabel('Invoice').fill(`INV-${suffix}`)
-  await purchaseDialog.getByLabel('Payment status').selectOption('paid')
-  await purchaseDialog.getByLabel('Payment method').selectOption('cash')
+  await chooseSelectOption(page, purchaseDialog, 'Payment status', 'paid')
+  await chooseSelectOption(page, purchaseDialog, 'Payment method', 'cash')
   await purchaseDialog.getByLabel('Bought qty').fill('0')
   await purchaseDialog.getByLabel('Total price').fill('120')
   await purchaseDialog.getByRole('button', { name: 'Save purchase' }).click()
@@ -62,9 +67,8 @@ test('admin creates purchase reference data and records a validated purchase', a
   await purchaseDialog.getByRole('button', { name: 'Save purchase' }).click()
 
   await expect(page.getByText('Purchase saved.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: vendorName })).toBeVisible()
-  const ledger = page.locator('.purchaseLedgerGrid')
-  await expect(ledger.getByText(`Invoice INV-${suffix}`)).toBeVisible()
-  await expect(ledger.getByText(new RegExp(`${itemName} - 12 pcs -`))).toBeVisible()
-  await expect(ledger.getByText(/115\.00/).first()).toBeVisible()
+  const ledgerRow = page.getByRole('row', { name: new RegExp(`${vendorName}.*Invoice INV-${suffix}`) })
+  await expect(ledgerRow).toBeVisible()
+  await expect(ledgerRow.getByText('paid')).toBeVisible()
+  await expect(ledgerRow.getByText(/115\.00/)).toBeVisible()
 })
