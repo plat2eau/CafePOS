@@ -221,7 +221,7 @@ export function AdminShell({
       ) : null}
 
       <div className="adminShellMain">
-        {activeCafe ? <AdminLimitWarningBar cafeId={activeCafe.id} usage={usage} /> : null}
+        {activeCafe ? <AdminLimitWarningBar usage={usage} /> : null}
         <header className="adminShellTopbar">
           <div className="adminShellCafeContext">
             <strong>{activeCafe?.name ?? 'CafePOS Admin'}</strong>
