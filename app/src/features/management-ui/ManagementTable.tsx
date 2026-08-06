@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   closestCenter,
   DndContext,
@@ -37,6 +37,7 @@ import {
   sortManagementRows,
   type ManagementTableSortState
 } from './ManagementTableControls'
+import { useManagementColumnResize } from './useManagementColumnResize'
 
 export type ManagementTableColumn<Row> = {
   key: string
@@ -94,13 +95,19 @@ function SortHandleIcon() {
 
 function ManagementTableHeader<Row>({
   columns,
+  getColumnStyle,
   isSortable,
   onSort,
+  onResetColumnWidth,
+  onStartColumnResize,
   sortState
 }: {
   columns: Array<ManagementTableColumn<Row>>
+  getColumnStyle: (columnKey: string) => CSSProperties | undefined
   isSortable: boolean
   onSort?: (column: ManagementTableColumn<Row>) => void
+  onResetColumnWidth: (columnKey: string) => void
+  onStartColumnResize: (column: ManagementTableColumn<Row>, event: PointerEvent<HTMLElement>) => void
   sortState?: ManagementTableSortState
 }) {
   return (
@@ -118,8 +125,9 @@ function ManagementTableHeader<Row>({
           return (
             <TableHead
               key={column.key}
+              style={getColumnStyle(column.key)}
               className={cn(
-                'h-10 px-3 text-[0.7rem] font-extrabold text-[var(--muted)]',
+                'relative h-10 px-3 text-[0.7rem] font-extrabold text-[var(--muted)]',
                 column.className
               )}
             >
@@ -141,6 +149,16 @@ function ManagementTableHeader<Row>({
               ) : (
                 <span className="uppercase">{column.header}</span>
               )}
+              {column.header ? (
+                <button
+                  type="button"
+                  className="absolute inset-y-1 right-0 w-2 cursor-col-resize rounded-full border-0 bg-transparent p-0 outline-none transition-colors hover:bg-[rgb(var(--accent-rgb)/0.22)] focus-visible:bg-[rgb(var(--accent-rgb)/0.28)] focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`Resize ${column.header} column`}
+                  title="Drag to resize. Double click to reset."
+                  onDoubleClick={() => onResetColumnWidth(column.key)}
+                  onPointerDown={(event) => onStartColumnResize(column, event)}
+                />
+              ) : null}
             </TableHead>
           )
         })}
@@ -151,15 +169,17 @@ function ManagementTableHeader<Row>({
 
 function ManagementTableCells<Row>({
   columns,
+  getColumnStyle,
   row
 }: {
   columns: Array<ManagementTableColumn<Row>>
+  getColumnStyle: (columnKey: string) => CSSProperties | undefined
   row: Row
 }) {
   return (
     <>
       {columns.map((column) => (
-        <TableCell key={column.key} className={column.className}>
+        <TableCell key={column.key} style={getColumnStyle(column.key)} className={column.className}>
           {column.render(row)}
         </TableCell>
       ))}
@@ -169,6 +189,7 @@ function ManagementTableCells<Row>({
 
 function SortableManagementTableRow<Row>({
   columns,
+  getColumnStyle,
   getRowKey,
   isDisabled,
   isSelected,
@@ -177,6 +198,7 @@ function SortableManagementTableRow<Row>({
   rowClassName
 }: {
   columns: Array<ManagementTableColumn<Row>>
+  getColumnStyle: (columnKey: string) => CSSProperties | undefined
   getRowKey: (row: Row) => string
   isDisabled: boolean
   isSelected: boolean
@@ -214,19 +236,21 @@ function SortableManagementTableRow<Row>({
           <SortHandleIcon />
         </Button>
       </TableCell>
-      <ManagementTableCells columns={columns} row={row} />
+      <ManagementTableCells columns={columns} getColumnStyle={getColumnStyle} row={row} />
     </TableRow>
   )
 }
 
 function ManagementTableRow<Row>({
   columns,
+  getColumnStyle,
   getRowKey,
   isSelected,
   row,
   rowClassName
 }: {
   columns: Array<ManagementTableColumn<Row>>
+  getColumnStyle: (columnKey: string) => CSSProperties | undefined
   getRowKey: (row: Row) => string
   isSelected: boolean
   row: Row
@@ -238,16 +262,18 @@ function ManagementTableRow<Row>({
       data-state={isSelected ? 'selected' : undefined}
       className={cn(rowClassName?.(row))}
     >
-      <ManagementTableCells columns={columns} row={row} />
+      <ManagementTableCells columns={columns} getColumnStyle={getColumnStyle} row={row} />
     </TableRow>
   )
 }
 
 function ManagementTableDragOverlay<Row>({
   columns,
+  getColumnStyle,
   row
 }: {
   columns: Array<ManagementTableColumn<Row>>
+  getColumnStyle: (columnKey: string) => CSSProperties | undefined
   row: Row
 }) {
   return (
@@ -258,7 +284,7 @@ function ManagementTableDragOverlay<Row>({
             <TableCell className="w-10">
               <SortHandleIcon />
             </TableCell>
-            <ManagementTableCells columns={columns} row={row} />
+            <ManagementTableCells columns={columns} getColumnStyle={getColumnStyle} row={row} />
           </TableRow>
         </TableBody>
       </Table>
@@ -269,18 +295,24 @@ function ManagementTableDragOverlay<Row>({
 function ManagementTableFrame<Row>({
   columns,
   getRowKey,
+  getColumnStyle,
   onSort,
+  onResetColumnWidth,
   rows,
   rowClassName,
   selectedRowKey,
   isLoadingRows,
   loadingRowCount = 5,
   sortState,
+  onStartColumnResize,
   sortable
 }: {
   columns: Array<ManagementTableColumn<Row>>
   getRowKey: (row: Row) => string
+  getColumnStyle: (columnKey: string) => CSSProperties | undefined
   onSort?: (column: ManagementTableColumn<Row>) => void
+  onResetColumnWidth: (columnKey: string) => void
+  onStartColumnResize: (column: ManagementTableColumn<Row>, event: PointerEvent<HTMLElement>) => void
   rows: Row[]
   rowClassName?: (row: Row) => string | undefined
   selectedRowKey?: string | null
@@ -323,8 +355,11 @@ function ManagementTableFrame<Row>({
     <Table>
       <ManagementTableHeader
         columns={columns}
+        getColumnStyle={getColumnStyle}
         isSortable={isSortable}
         onSort={onSort}
+        onResetColumnWidth={onResetColumnWidth}
+        onStartColumnResize={onStartColumnResize}
         sortState={sortState}
       />
       <TableBody>
@@ -349,6 +384,7 @@ function ManagementTableFrame<Row>({
               <SortableManagementTableRow
                 key={getRowKey(row)}
                 columns={columns}
+                getColumnStyle={getColumnStyle}
                 getRowKey={getRowKey}
                 isDisabled={sortable?.disabled ?? false}
                 isSelected={selectedRowKey === getRowKey(row)}
@@ -363,6 +399,7 @@ function ManagementTableFrame<Row>({
             <ManagementTableRow
               key={getRowKey(row)}
               columns={columns}
+              getColumnStyle={getColumnStyle}
               getRowKey={getRowKey}
               isSelected={selectedRowKey === getRowKey(row)}
               row={row}
@@ -388,7 +425,9 @@ function ManagementTableFrame<Row>({
         >
           {table}
           <DragOverlay>
-            {activeRow ? <ManagementTableDragOverlay columns={columns} row={activeRow} /> : null}
+            {activeRow ? (
+              <ManagementTableDragOverlay columns={columns} getColumnStyle={getColumnStyle} row={activeRow} />
+            ) : null}
           </DragOverlay>
         </DndContext>
       ) : (
@@ -445,21 +484,27 @@ function moveRowToTargetGroup<Row>({
 
 function SortableGroupedManagementTable<Row>({
   columns,
+  getColumnStyle,
   getRowKey,
   groups,
   onSort,
+  onResetColumnWidth,
   rowClassName,
   selectedRowKey,
   sortState,
+  onStartColumnResize,
   sortable
 }: {
   columns: Array<ManagementTableColumn<Row>>
+  getColumnStyle: (columnKey: string) => CSSProperties | undefined
   getRowKey: (row: Row) => string
   groups: Array<ManagementTableGroup<Row>>
   onSort?: (column: ManagementTableColumn<Row>) => void
+  onResetColumnWidth: (columnKey: string) => void
   rowClassName?: (row: Row) => string | undefined
   selectedRowKey?: string | null
   sortState?: ManagementTableSortState
+  onStartColumnResize: (column: ManagementTableColumn<Row>, event: PointerEvent<HTMLElement>) => void
   sortable: NonNullable<ManagementTableProps<Row>['sortable']>
 }) {
   const sensors = useSensors(
@@ -538,8 +583,11 @@ function SortableGroupedManagementTable<Row>({
                 <Table>
                   <ManagementTableHeader
                     columns={columns}
+                    getColumnStyle={getColumnStyle}
                     isSortable
                     onSort={onSort}
+                    onResetColumnWidth={onResetColumnWidth}
+                    onStartColumnResize={onStartColumnResize}
                     sortState={sortState}
                   />
                   <TableBody>
@@ -551,6 +599,7 @@ function SortableGroupedManagementTable<Row>({
                         <SortableManagementTableRow
                           key={getRowKey(row)}
                           columns={columns}
+                          getColumnStyle={getColumnStyle}
                           getRowKey={getRowKey}
                           isDisabled={sortable.disabled ?? false}
                           isSelected={selectedRowKey === getRowKey(row)}
@@ -567,7 +616,9 @@ function SortableGroupedManagementTable<Row>({
           ))}
       </div>
       <DragOverlay>
-        {activeRow ? <ManagementTableDragOverlay columns={columns} row={activeRow} /> : null}
+        {activeRow ? (
+          <ManagementTableDragOverlay columns={columns} getColumnStyle={getColumnStyle} row={activeRow} />
+        ) : null}
       </DragOverlay>
     </DndContext>
   )
@@ -611,6 +662,11 @@ export function ManagementTable<Row>({
         : [{ key: 'default', title: '', rows: sortedRows }],
     [columns, groups, searchQuery, sortState, sortedRows]
   )
+  const {
+    getColumnStyle,
+    resetColumnWidth,
+    startResize
+  } = useManagementColumnResize(visibleColumns)
 
   function toggleColumn(columnKey: string) {
     setVisibleColumnKeys((current) => {
@@ -663,12 +719,15 @@ export function ManagementTable<Row>({
           {controls}
           <SortableGroupedManagementTable
             columns={visibleColumns}
+            getColumnStyle={getColumnStyle}
             getRowKey={getRowKey}
             groups={renderedGroups}
             onSort={toggleSort}
+            onResetColumnWidth={resetColumnWidth}
             rowClassName={rowClassName}
             selectedRowKey={selectedRowKey}
             sortState={sortState}
+            onStartColumnResize={startResize}
             sortable={sortable}
           />
         </div>
@@ -697,13 +756,16 @@ export function ManagementTable<Row>({
               <ManagementTableFrame
                 columns={visibleColumns}
                 getRowKey={getRowKey}
+                getColumnStyle={getColumnStyle}
                 onSort={toggleSort}
+                onResetColumnWidth={resetColumnWidth}
                 rows={group.rows}
                 rowClassName={rowClassName}
                 selectedRowKey={selectedRowKey}
                 isLoadingRows={isLoadingRows}
                 loadingRowCount={loadingRowCount}
                 sortState={sortState}
+                onStartColumnResize={startResize}
               />
             </section>
           ))}
@@ -721,13 +783,16 @@ export function ManagementTable<Row>({
       <ManagementTableFrame
         columns={visibleColumns}
         getRowKey={getRowKey}
+        getColumnStyle={getColumnStyle}
         onSort={toggleSort}
+        onResetColumnWidth={resetColumnWidth}
         rows={sortedRows}
         rowClassName={rowClassName}
         selectedRowKey={selectedRowKey}
         isLoadingRows={isLoadingRows}
         loadingRowCount={loadingRowCount}
         sortState={sortState}
+        onStartColumnResize={startResize}
         sortable={sortable}
       />
     </div>

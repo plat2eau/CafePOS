@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useRef, useState } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import type { AdminStaffMember } from '@cafepos/backend-contract'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -58,6 +58,14 @@ function StaffAccessForm({
 }) {
   const [state, formAction, isPending] = useActionState(action, initialStaffFormState)
   const [role, setRole] = useState<StaffAccessRole>('staff')
+
+  useEffect(() => {
+    if (!state.ok) return
+
+    const timeoutId = window.setTimeout(onCancel, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [onCancel, state.ok])
 
   return (
     <form action={formAction} autoComplete="off" className="flex min-h-full flex-col gap-4">
@@ -142,6 +150,14 @@ function StaffRoleForm({
 }) {
   const [state, formAction, isPending] = useActionState(updateRoleAction, initialStaffFormState)
   const [role, setRole] = useState<StaffAccessRole>(member.role)
+
+  useEffect(() => {
+    if (!state.ok) return
+
+    const timeoutId = window.setTimeout(onCancel, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [onCancel, state.ok])
 
   return (
     <form action={formAction} className="flex min-h-full flex-col gap-4">

@@ -46,8 +46,12 @@ function SheetContent({
   side = 'right',
   className,
   children,
+  showCloseButton = true,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & VariantProps<typeof sheetVariants>) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> &
+  VariantProps<typeof sheetVariants> & {
+    showCloseButton?: boolean
+  }) {
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -57,15 +61,17 @@ function SheetContent({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
-          className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-full border border-border bg-background/85 text-muted-foreground shadow-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
-          aria-label="Close sheet"
-        >
-          <span aria-hidden="true" className="relative size-4">
-            <span className="absolute top-1/2 left-0 h-px w-4 -translate-y-1/2 rotate-45 bg-current" />
-            <span className="absolute top-1/2 left-0 h-px w-4 -translate-y-1/2 -rotate-45 bg-current" />
-          </span>
-        </DialogPrimitive.Close>
+        {showCloseButton ? (
+          <DialogPrimitive.Close
+            className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-full border border-border bg-background/85 text-muted-foreground shadow-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+            aria-label="Close sheet"
+          >
+            <span aria-hidden="true" className="relative size-4">
+              <span className="absolute top-1/2 left-0 h-px w-4 -translate-y-1/2 rotate-45 bg-current" />
+              <span className="absolute top-1/2 left-0 h-px w-4 -translate-y-1/2 -rotate-45 bg-current" />
+            </span>
+          </DialogPrimitive.Close>
+        ) : null}
       </DialogPrimitive.Content>
     </SheetPortal>
   )

@@ -50,6 +50,7 @@ export default async function AdminMenuItemsPage() {
           statusLabel={`${items.length} items`}
         />
         <MenuItemManagementView
+          cafeId={auth.activeCafe.id}
           categories={categories}
           items={items}
           createAction={createMenuItemAction}

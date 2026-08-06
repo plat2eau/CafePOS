@@ -2,6 +2,7 @@
 
 import { GuestCartSheet } from '@/features/guest-ordering/GuestCartSheet'
 import { GuestFloatingOrderBar } from '@/features/guest-ordering/GuestFloatingOrderBar'
+import { GuestItemDetailSheet } from '@/features/guest-ordering/GuestItemDetailSheet'
 import { GuestMenuSearch } from '@/features/guest-ordering/GuestMenuSearch'
 import { GuestMenuSections } from '@/features/guest-ordering/GuestMenuSections'
 import { GuestNavigatorSheet } from '@/features/guest-ordering/GuestNavigatorSheet'
@@ -56,12 +57,10 @@ export default function GuestOrderingExperience(props: GuestOrderingExperiencePr
 
           <GuestMenuSearch
             searchBarWrapRef={ordering.searchBarWrapRef}
-            mobileNavigatorInnerRef={ordering.mobileNavigatorInnerRef}
             searchQuery={ordering.searchQuery}
-            activeCategoryId={ordering.activeCategoryId}
-            categorySections={ordering.categorySections}
+            dietFilter={ordering.dietFilter}
             onSearchChange={ordering.setSearchQuery}
-            onJumpToCategory={ordering.jumpToCategory}
+            onDietFilterChange={ordering.setDietFilter}
           />
 
           <GuestMenuSections
@@ -71,6 +70,7 @@ export default function GuestOrderingExperience(props: GuestOrderingExperiencePr
             previewMode={previewMode}
             onAdjustQuantity={ordering.adjustQuantity}
             onAdjustPortionQuantity={ordering.adjustPortionQuantity}
+            onOpenItemDetail={ordering.openItemDetail}
           />
         </div>
 
@@ -102,6 +102,25 @@ export default function GuestOrderingExperience(props: GuestOrderingExperiencePr
           categorySections={ordering.categorySections}
           onOpenChange={ordering.setIsNavigatorOpen}
           onJumpToCategory={ordering.jumpToCategory}
+        />
+
+        <GuestItemDetailSheet
+          open={Boolean(ordering.itemDetail)}
+          detail={ordering.itemDetail}
+          previewMode={previewMode}
+          onOpenChange={(open) => {
+            if (!open) ordering.setItemDetailSelection(null)
+          }}
+          onAddQuantity={(delta) => {
+            const detail = ordering.itemDetail
+            if (!detail) return
+
+            if (detail.portion) {
+              ordering.adjustPortionQuantity(detail.item.id, detail.portion, delta)
+            } else {
+              ordering.adjustQuantity(detail.item.id, delta)
+            }
+          }}
         />
       </div>
     </form>

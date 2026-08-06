@@ -217,12 +217,16 @@ export const menuCategoryOrderRequestSchema = z.object({
   categoryIds: z.array(z.string().trim().min(1).max(120)).min(1).max(500)
 })
 
+export const menuItemDietTypeSchema = z.enum(['veg', 'egg', 'non-veg'])
+
 export const adminMenuItemSchema = z.object({
   id: z.string().min(1),
   categoryId: z.string().min(1),
   categoryName: z.string().min(1),
   name: z.string().min(1),
   description: z.string().nullable(),
+  dietType: menuItemDietTypeSchema.nullable(),
+  imageUrl: imageUrlSchema.nullable(),
   priceCents: z.number().int().nonnegative(),
   halfPriceCents: z.number().int().nonnegative().nullable(),
   fullPriceCents: z.number().int().nonnegative().nullable(),
@@ -246,6 +250,8 @@ export const menuItemRequestSchema = z.object({
   categoryId: z.string().trim().min(1).max(120),
   name: z.string().trim().min(1).max(160),
   description: z.string().trim().max(500).nullable(),
+  dietType: menuItemDietTypeSchema.nullable(),
+  imageUrl: imageUrlSchema.nullable(),
   priceCents: z.number().int().nonnegative().max(10000000),
   halfPriceCents: z.number().int().nonnegative().max(10000000).nullable(),
   fullPriceCents: z.number().int().nonnegative().max(10000000).nullable(),
@@ -546,6 +552,8 @@ export const tableOrderingPageDataSchema = z.object({
       category_id: z.string(),
       name: z.string(),
       description: z.string().nullable(),
+      diet_type: menuItemDietTypeSchema.nullable(),
+      image_url: imageUrlSchema.nullable(),
       price_cents: z.number().int(),
       half_price_cents: z.number().int().nullable(),
       full_price_cents: z.number().int().nullable(),

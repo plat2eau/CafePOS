@@ -85,6 +85,8 @@ export function parseMenuItemForm(formData: FormData) {
     categoryId: String(formData.get('categoryId') ?? '').trim(),
     name: String(formData.get('name') ?? '').trim(),
     description: getNullableText(formData, 'description'),
+    dietType: getNullableText(formData, 'dietType'),
+    imageUrl: getNullableText(formData, 'imageUrl'),
     priceCents: getRupeeCents(formData, 'price') ?? 0,
     halfPriceCents: getRupeeCents(formData, 'halfPrice'),
     fullPriceCents: getRupeeCents(formData, 'fullPrice'),

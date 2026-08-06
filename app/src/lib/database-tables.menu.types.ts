@@ -34,9 +34,11 @@ export type MenuDatabaseTables = {
           category_id: string
           created_at: string
           description: string | null
+          diet_type: 'veg' | 'egg' | 'non-veg' | null
           full_price_cents: number | null
           half_price_cents: number | null
           id: string
+          image_url: string | null
           is_available: boolean
           name: string
           price_cents: number
@@ -47,9 +49,11 @@ export type MenuDatabaseTables = {
           category_id: string
           created_at?: string
           description?: string | null
+          diet_type?: 'veg' | 'egg' | 'non-veg' | null
           full_price_cents?: number | null
           half_price_cents?: number | null
           id: string
+          image_url?: string | null
           is_available?: boolean
           name: string
           price_cents: number
@@ -60,9 +64,11 @@ export type MenuDatabaseTables = {
           category_id?: string
           created_at?: string
           description?: string | null
+          diet_type?: 'veg' | 'egg' | 'non-veg' | null
           full_price_cents?: number | null
           half_price_cents?: number | null
           id?: string
+          image_url?: string | null
           is_available?: boolean
           name?: string
           price_cents?: number

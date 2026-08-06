@@ -1,17 +1,15 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
 import { EmptyStateCard } from '@/components/AppCards'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import {
   buildReceiptQrValue,
   formatReceiptTimestamp,
   getReceiptDisplaySettings,
   getReceiptDiscountLabel,
   getReceiptTaxRegistrationLine,
-  hasReceiptUpiId,
-  missingUpiIdMessage,
   toReceiptPrice,
   type ReceiptPayload
 } from '@/lib/receipt-print'
@@ -27,27 +25,40 @@ export default function GuestPaymentTab({
   adminPreview = false,
   receiptPayload
 }: GuestPaymentTabProps) {
-  const openUpi = () => {
-    if (!receiptPayload) {
-      return
-    }
-
-    const upiUrl = buildReceiptQrValue(receiptPayload, { includeAmount: false })
-
-    if (!upiUrl) {
-      return
-    }
-
-    const paymentWindow = window.open(upiUrl, '_blank', 'noopener,noreferrer')
-
-    if (!paymentWindow) {
-      window.location.href = upiUrl
-    }
-  }
   const discountLabel = receiptPayload ? getReceiptDiscountLabel(receiptPayload) : null
   const receiptSettings = receiptPayload ? getReceiptDisplaySettings(receiptPayload) : null
   const taxRegistrationLine = receiptPayload ? getReceiptTaxRegistrationLine(receiptPayload) : null
-  const canPayByUpi = receiptPayload ? hasReceiptUpiId(receiptPayload) : false
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    const qrValue = receiptPayload ? buildReceiptQrValue(receiptPayload) : null
+
+    if (!qrValue) {
+      setQrCodeDataUrl(null)
+      return
+    }
+
+    let isCurrent = true
+
+    QRCode.toDataURL(qrValue, {
+      margin: 1,
+      width: 240
+    })
+      .then((dataUrl) => {
+        if (isCurrent) {
+          setQrCodeDataUrl(dataUrl)
+        }
+      })
+      .catch(() => {
+        if (isCurrent) {
+          setQrCodeDataUrl(null)
+        }
+      })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [receiptPayload])
 
   return (
     <div className="sectionStack gap-3.5">
@@ -77,25 +88,6 @@ export default function GuestPaymentTab({
         />
       ) : (
         <>
-          {canPayByUpi ? (
-            <div className="pt-1">
-              <Button
-                type="button"
-                className="min-h-[42px] w-full rounded-full font-semibold dark:border-[rgb(var(--accent-rgb)/0.5)] dark:bg-[rgb(var(--accent-rgb)/1)] dark:text-[#08131f] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_8px_18px_rgb(3_10_20/0.18)]"
-                onClick={openUpi}
-              >
-                Pay by UPI
-              </Button>
-            </div>
-          ) : (
-            <Alert variant="warning">
-              <AlertTitle>{missingUpiIdMessage}</AlertTitle>
-              <AlertDescription>
-                UPI payment is unavailable. Please ask cafe staff for another payment option.
-              </AlertDescription>
-            </Alert>
-          )}
-
           <article className="receiptPaperCard w-[min(420px,100%)] px-[18px] py-[22px_24px] max-sm:px-4 max-sm:py-5">
             {receiptSettings ? (
               <header className="receiptHeader">
@@ -193,6 +185,20 @@ export default function GuestPaymentTab({
               <strong>Total</strong>
               <strong>{toReceiptPrice(receiptPayload.grandTotalCents)}</strong>
             </div>
+            {qrCodeDataUrl ? (
+              <>
+                <div className="receiptRule" />
+                <div className="receiptQrBlock">
+                  <p>Scan this QR code to pay.</p>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrCodeDataUrl}
+                    alt="Receipt QR code"
+                    className="receiptQrImage"
+                  />
+                </div>
+              </>
+            ) : null}
             {receiptSettings?.receiptFooter ? (
               <>
                 <div className="receiptRule" />

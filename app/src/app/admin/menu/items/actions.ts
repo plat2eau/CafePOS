@@ -12,6 +12,12 @@ function ensureManager(role: string | undefined): MenuItemFormState | null {
     : null
 }
 
+function revalidateMenuViews() {
+  revalidatePath('/admin/menu/items')
+  revalidatePath('/table/[tableId]', 'page')
+  revalidatePath('/c/[cafeSlug]/table/[tableId]', 'page')
+}
+
 export async function createMenuItemAction(
   _previousState: MenuItemFormState,
   formData: FormData
@@ -35,7 +41,7 @@ export async function createMenuItemAction(
 
   if (!result.ok) return { ok: false, message: result.message }
 
-  revalidatePath('/admin/menu/items')
+  revalidateMenuViews()
 
   return { ok: true, message: 'Menu item created.' }
 }
@@ -64,7 +70,7 @@ export async function updateMenuItemAction(
 
   if (!result.ok) return { ok: false, message: result.message }
 
-  revalidatePath('/admin/menu/items')
+  revalidateMenuViews()
 
   return { ok: true, message: 'Menu item updated.' }
 }
@@ -84,7 +90,7 @@ export async function updateMenuItemAvailabilityAction(
 
   if (!result.ok) return { ok: false, message: result.message }
 
-  revalidatePath('/admin/menu/items')
+  revalidateMenuViews()
 
   return { ok: true, message: isAvailable ? 'Menu item made available.' : 'Menu item hidden.' }
 }
@@ -105,7 +111,7 @@ export async function updateMenuItemOrderAction(input: {
 
   if (!result.ok) return { ok: false, message: result.message }
 
-  revalidatePath('/admin/menu/items')
+  revalidateMenuViews()
 
   return { ok: true, message: input.newCategory ? 'Menu item moved.' : 'Menu items sorted.' }
 }

@@ -66,6 +66,8 @@ export type AdminMenuItem = Pick<
   | 'category_id'
   | 'name'
   | 'description'
+  | 'diet_type'
+  | 'image_url'
   | 'price_cents'
   | 'half_price_cents'
   | 'full_price_cents'

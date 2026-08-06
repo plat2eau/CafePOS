@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useRef, useState } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import type { AdminTable } from '@cafepos/backend-contract'
 import { Link } from 'lucide-react'
 import { toast } from 'sonner'
@@ -59,6 +59,14 @@ function TableEditorForm({
   table?: AdminTable
 }) {
   const [state, formAction, isPending] = useActionState(action, initialTableFormState)
+
+  useEffect(() => {
+    if (!state.ok) return
+
+    const timeoutId = window.setTimeout(onCancel, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [onCancel, state.ok])
 
   return (
     <form action={formAction} className="flex min-h-full flex-col gap-4">

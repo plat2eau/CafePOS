@@ -61,6 +61,14 @@ function CategoryEditorForm({
 }) {
   const [state, formAction, isPending] = useActionState(action, initialMenuCategoryFormState)
 
+  useEffect(() => {
+    if (!state.ok) return
+
+    const timeoutId = window.setTimeout(onCancel, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [onCancel, state.ok])
+
   return (
     <form action={formAction} className="flex min-h-full flex-col gap-4">
       {category ? <input type="hidden" name="categoryId" value={category.id} /> : null}

@@ -5,20 +5,20 @@ import type { AdminMenuCategory, AdminMenuItem } from '@cafepos/backend-contract
 import { Alert } from '@/components/ui/alert'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   ManagementActionBar,
   ManagementAvailabilitySwitch,
   ManagementDrawer,
   ManagementDrawerFooter,
   ManagementEmptyState,
-  ManagementFormField,
   ManagementRowEditButton,
   ManagementRowSelector,
   ManagementTable,
   useSuccessToast
 } from '@/features/management-ui'
 import { groupMenuItemsByCategory, toRupees } from '@/features/menu-management/helpers'
+import { MenuItemFields } from '@/features/menu-management/MenuItemFields'
+import { MenuItemDietCell, MenuItemImageCell } from '@/features/menu-management/MenuItemTableCells'
 import {
   initialMenuItemFormState,
   type MenuItemFormState
@@ -38,6 +38,7 @@ type ItemOrderAction = (input: {
 }) => Promise<MenuItemFormState>
 
 type MenuItemManagementViewProps = {
+  cafeId: string
   categories: AdminMenuCategory[]
   createAction: ItemAction
   items: AdminMenuItem[]
@@ -64,86 +65,16 @@ function StateMessage({ state }: { state: MenuItemFormState }) {
   return !state.ok && state.message ? <Alert variant="destructive">{state.message}</Alert> : null
 }
 
-function CategorySelect({
-  categories,
-  id,
-  defaultValue
-}: {
-  categories: AdminMenuCategory[]
-  id: string
-  defaultValue?: string
-}) {
-  return (
-    <select
-      id={id}
-      className="min-h-10 rounded-md border border-input bg-background px-3 text-sm"
-      name="categoryId"
-      defaultValue={defaultValue}
-      aria-label="Category"
-      required
-    >
-      <option value="">Choose category</option>
-      {categories.map((category) => (
-        <option key={category.id} value={category.id}>
-          {category.name}
-        </option>
-      ))}
-    </select>
-  )
-}
-
-function ItemFields({
-  categories,
-  item
-}: {
-  categories: AdminMenuCategory[]
-  item?: AdminMenuItem
-}) {
-  return (
-    <>
-      <ManagementFormField
-        htmlFor="item-category"
-        label="Category"
-        description="Group this item under an active menu category."
-      >
-        <CategorySelect id="item-category" categories={categories} defaultValue={item?.categoryId} />
-      </ManagementFormField>
-      <ManagementFormField htmlFor="item-name" label="Item name" description="Name shown to staff and guests.">
-        <Input id="item-name" name="name" defaultValue={item?.name ?? ''} placeholder="Item name" required />
-      </ManagementFormField>
-      <ManagementFormField htmlFor="item-price" label="Base price" description="Default selling price in rupees.">
-        <Input id="item-price" name="price" type="number" min={0} step="0.01" defaultValue={toRupees(item?.priceCents ?? 0)} placeholder="Base price" required />
-      </ManagementFormField>
-      <ManagementFormField htmlFor="item-half-price" label="Half price" description="Optional smaller portion price.">
-        <Input id="item-half-price" name="halfPrice" type="number" min={0} step="0.01" defaultValue={toRupees(item?.halfPriceCents ?? null)} placeholder="Half price" />
-      </ManagementFormField>
-      <ManagementFormField htmlFor="item-full-price" label="Full price" description="Optional larger portion price.">
-        <Input id="item-full-price" name="fullPrice" type="number" min={0} step="0.01" defaultValue={toRupees(item?.fullPriceCents ?? null)} placeholder="Full price" />
-      </ManagementFormField>
-      <ManagementFormField htmlFor="item-sort-order" label="Sort order" description="Lower numbers appear earlier.">
-        <Input id="item-sort-order" name="sortOrder" type="number" min={0} defaultValue={item?.sortOrder ?? 0} />
-      </ManagementFormField>
-      <ManagementFormField htmlFor="item-description" label="Description" description="Optional note shown with the item.">
-        <Input id="item-description" name="description" defaultValue={item?.description ?? ''} placeholder="Description" />
-      </ManagementFormField>
-      <ManagementFormField htmlFor="item-available" label="Availability" description="Show this item in ordering menus.">
-        <label className="flex min-h-10 items-center gap-2 text-sm font-semibold">
-          <input id="item-available" name="isAvailable" type="checkbox" defaultChecked={item?.isAvailable ?? true} />
-          Available
-        </label>
-      </ManagementFormField>
-    </>
-  )
-}
-
 function ItemEditorForm({
   action,
+  cafeId,
   categories,
   item,
   mode,
   onCancel
 }: {
   action: ItemAction
+  cafeId: string
   categories: AdminMenuCategory[]
   item?: AdminMenuItem
   mode: Exclude<ItemFormMode, null>
@@ -151,11 +82,19 @@ function ItemEditorForm({
 }) {
   const [state, formAction, isPending] = useActionState(action, initialMenuItemFormState)
 
+  useEffect(() => {
+    if (!state.ok) return
+
+    const timeoutId = window.setTimeout(onCancel, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [onCancel, state.ok])
+
   return (
     <form action={formAction} className="flex min-h-full flex-col gap-4">
       {item ? <input type="hidden" name="itemId" value={item.id} /> : null}
       <div className="grid gap-4 lg:grid-cols-2">
-        <ItemFields categories={categories} item={item} />
+        <MenuItemFields cafeId={cafeId} categories={categories} item={item} />
       </div>
       <StateMessage state={state} />
       <ManagementDrawerFooter>
@@ -213,6 +152,7 @@ function ItemAvailabilityToggle({
 }
 
 export function MenuItemManagementView({
+  cafeId,
   categories,
   createAction,
   items,
@@ -392,6 +332,7 @@ export function MenuItemManagementView({
           <ItemEditorForm
             key={`${formMode}-${selectedItem?.id ?? 'new'}`}
             action={editorAction}
+            cafeId={cafeId}
             categories={formMode === 'edit' ? categories : activeCategories}
             item={formMode === 'edit' ? selectedItem ?? undefined : undefined}
             mode={formMode}
@@ -466,9 +407,17 @@ export function MenuItemManagementView({
             )
           },
           {
+            key: 'image',
+            header: 'Image',
+            className: 'w-20',
+            searchValue: (item) => item.imageUrl ? 'image photo' : 'no image',
+            render: (item) => <MenuItemImageCell item={item} />
+          },
+          {
             key: 'item',
             header: 'Item',
-            searchValue: (item) => `${item.name} ${item.categoryName} ${item.description ?? ''}`,
+            searchValue: (item) =>
+              `${item.name} ${item.categoryName} ${item.description ?? ''} ${item.dietType ?? ''}`,
             sortValue: (item) => item.name,
             render: (item) => (
               <div className="flex min-w-[180px] flex-col gap-1">
@@ -476,6 +425,14 @@ export function MenuItemManagementView({
                 <span className="text-sm text-muted-foreground">{item.categoryName}</span>
               </div>
             )
+          },
+          {
+            key: 'diet',
+            header: 'Diet',
+            className: 'w-28',
+            searchValue: (item) => item.dietType ?? '',
+            sortValue: (item) => item.dietType ?? '',
+            render: (item) => <MenuItemDietCell item={item} />
           },
           {
             key: 'status',

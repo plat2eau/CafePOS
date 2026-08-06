@@ -198,6 +198,7 @@ export class BackendHttpClient {
     params.set('isAdminPreview', String(input.isAdminPreview))
 
     return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/tables/${encodeURIComponent(input.tableId)}/ordering-page?${params}`, {
+      cache: 'no-store',
       schema: tableOrderingPageDataSchema
     })
   }
@@ -383,6 +384,7 @@ export class BackendHttpClient {
     if (input.cafeSlug) params.set('cafeSlug', input.cafeSlug)
 
     return this.request(`/menu/categories${params.size > 0 ? `?${params}` : ''}`, {
+      cache: 'no-store',
       schema: z.unknown()
     })
   }
@@ -392,6 +394,7 @@ export class BackendHttpClient {
     if (input.cafeSlug) params.set('cafeSlug', input.cafeSlug)
 
     return this.request(`/menu/items${params.size > 0 ? `?${params}` : ''}`, {
+      cache: 'no-store',
       schema: z.unknown()
     })
   }
@@ -646,6 +649,8 @@ export class BackendHttpClient {
         categoryId: input.categoryId,
         name: input.name,
         description: input.description,
+        dietType: input.dietType,
+        imageUrl: input.imageUrl,
         priceCents: input.priceCents,
         halfPriceCents: input.halfPriceCents,
         fullPriceCents: input.fullPriceCents,
@@ -903,6 +908,7 @@ export class BackendHttpClient {
 
     const response = await fetch(url, {
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      cache: options.cache,
       headers,
       method: options.method ?? 'GET',
       signal: AbortSignal.timeout(this.timeoutMs)

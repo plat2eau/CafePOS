@@ -14,6 +14,8 @@ type MenuItemRow = {
   category_name: string
   name: string
   description: string | null
+  diet_type: 'veg' | 'egg' | 'non-veg' | null
+  image_url: string | null
   price_cents: number
   half_price_cents: number | null
   full_price_cents: number | null
@@ -34,6 +36,8 @@ function toMenuItem(row: MenuItemRow): AdminMenuItem {
     categoryName: row.category_name,
     name: row.name,
     description: row.description,
+    dietType: row.diet_type,
+    imageUrl: row.image_url,
     priceCents: row.price_cents,
     halfPriceCents: row.half_price_cents,
     fullPriceCents: row.full_price_cents,
@@ -90,6 +94,8 @@ function menuItemSelect() {
       categories.name as category_name,
       items.name,
       items.description,
+      items.diet_type,
+      items.image_url,
       items.price_cents,
       items.half_price_cents,
       items.full_price_cents,
@@ -125,9 +131,9 @@ export async function createMenuItem(pool: pg.Pool, scope: TenantReadScope, inpu
     `
       insert into public.menu_items (
         cafe_id, id, category_id, name, description, price_cents,
-        half_price_cents, full_price_cents, sort_order, is_available
+        half_price_cents, full_price_cents, sort_order, is_available, diet_type, image_url
       )
-      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       returning *, (select name from public.menu_categories where cafe_id = $1 and id = $3) as category_name
     `,
     [
@@ -140,7 +146,9 @@ export async function createMenuItem(pool: pg.Pool, scope: TenantReadScope, inpu
       input.halfPriceCents,
       input.fullPriceCents,
       input.sortOrder,
-      input.isAvailable
+      input.isAvailable,
+      input.dietType,
+      input.imageUrl
     ]
   )
 
@@ -166,6 +174,8 @@ export async function updateMenuItem(
           full_price_cents = $8,
           sort_order = $9,
           is_available = $10,
+          diet_type = $11,
+          image_url = $12,
           updated_at = now()
       where cafe_id = $1 and id = $2
       returning *, (select name from public.menu_categories where cafe_id = $1 and id = $3) as category_name
@@ -180,7 +190,9 @@ export async function updateMenuItem(
       input.halfPriceCents,
       input.fullPriceCents,
       input.sortOrder,
-      input.isAvailable
+      input.isAvailable,
+      input.dietType,
+      input.imageUrl
     ]
   )
 

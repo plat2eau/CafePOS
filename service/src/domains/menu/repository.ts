@@ -272,9 +272,12 @@ export async function getMenuItems(pool: pg.Pool, scope: TenantReadScope, traceI
           category_id,
           name,
           description,
+          diet_type,
+          image_url,
           price_cents,
           half_price_cents,
           full_price_cents,
+          is_available,
           sort_order
         from public.menu_items
         where cafe_id = $1

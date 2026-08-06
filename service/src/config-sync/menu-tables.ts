@@ -35,6 +35,8 @@ const menuConfigSchema = z.object({
         category_id: idSchema,
         name: z.string().trim().min(1).max(160),
         description: z.string().trim().max(500).nullable().default(null),
+        diet_type: z.enum(['veg', 'egg', 'non-veg']).nullable().default(null),
+        image_url: z.string().trim().max(500).nullable().default(null),
         price_cents: z.number().int().nonnegative(),
         half_price_cents: z.number().int().nonnegative().nullable().default(null),
         full_price_cents: z.number().int().nonnegative().nullable().default(null),
@@ -177,6 +179,8 @@ export async function syncMenuTablesConfigWithClient(
             category_id,
             name,
             description,
+            diet_type,
+            image_url,
             price_cents,
             half_price_cents,
             full_price_cents,
@@ -184,11 +188,13 @@ export async function syncMenuTablesConfigWithClient(
             sort_order,
             updated_at
           )
-          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
           on conflict (cafe_id, id) do update
           set category_id = excluded.category_id,
               name = excluded.name,
               description = excluded.description,
+              diet_type = excluded.diet_type,
+              image_url = excluded.image_url,
               price_cents = excluded.price_cents,
               half_price_cents = excluded.half_price_cents,
               full_price_cents = excluded.full_price_cents,
@@ -202,6 +208,8 @@ export async function syncMenuTablesConfigWithClient(
         item.category_id,
         item.name,
         item.description,
+        item.diet_type,
+        item.image_url,
         item.price_cents,
         item.half_price_cents,
         item.full_price_cents,

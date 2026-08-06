@@ -57,4 +57,3 @@ export function formatTimestamp(value: string) {
 export function formatOrderIdentity(name: string, phone: string | null) {
   return phone?.trim() ? `${name} (${phone})` : name
 }
-

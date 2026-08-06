@@ -49,9 +49,11 @@ export default function GuestOrderHistory({
         <h2>Past orders</h2>
         {accessibleSessionId ? (
           <div className="metaPillRow">
-            <Badge variant="meta">
-              {adminPreview ? 'Admin preview mode' : 'Auto-refreshes every 5 seconds'}
-            </Badge>
+            {adminPreview && (
+              <Badge variant="meta">
+                Admin preview mode
+              </Badge>
+            )}
           </div>
         ) : null}
       </div>
