@@ -4,6 +4,7 @@ import ClientErrorMonitor from '@/components/ClientErrorMonitor'
 import ThemeToggle from '@/components/ThemeToggle'
 import { Toaster } from '@/components/ui/sonner'
 import { defaultColorScheme, getColorSchemeBootScript } from '@/lib/color-schemes'
+import { platformBranding } from '@/lib/platform-branding'
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import './globals.css'
 
@@ -13,8 +14,8 @@ const figtree = Figtree({
 })
 
 export const metadata: Metadata = {
-  title: 'CafePOS',
-  description: 'Fastify and Postgres rebuild for CafePOS'
+  title: platformBranding.appName,
+  description: platformBranding.tagline
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

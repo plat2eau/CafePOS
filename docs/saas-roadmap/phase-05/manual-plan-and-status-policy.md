@@ -93,12 +93,15 @@ state changes.
 
 ## Initial Manual Plans
 
-Start with small, explicit plans that can be seeded and changed manually:
+The curated plan catalog lives in [Cafe Plan Catalog](cafe-plan-catalog.md). Start with small,
+explicit plans that can be seeded and changed manually:
 
 | Plan code | Purpose | Staff users | Active tables | Active menu categories | Active menu items | Daily orders |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `pilot_starter` | Friendly pilots and small cafes | 5 | 20 | 12 | 80 | 250 |
-| `pilot_growth` | Larger pilot cafes | 15 | 60 | 24 | 250 | 1000 |
+| `trial_starter` | Approved 14-day pilot evaluation | 5 | 20 | 12 | 80 | 100 |
+| `cafe_starter` | Small paid cafes | 5 | 20 | 12 | 80 | 250 |
+| `cafe_growth` | Larger paid single-outlet cafes | 15 | 60 | 24 | 250 | 1000 |
+| `cafe_pro` | High-volume single-outlet cafes with extra onboarding needs | 35 | 120 | 40 | 600 | 3000 |
 | `internal_demo` | Demo and test cafes | 8 | 30 | 16 | 120 | 500 |
 
 Order volume is a soft commercial limit in Milestone 05E unless product risk requires a hard block.

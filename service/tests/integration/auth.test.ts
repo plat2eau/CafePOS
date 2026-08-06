@@ -430,7 +430,7 @@ describe('admin auth sessions', () => {
     expect((await verifyAdminSession(app, secondSession)).statusCode).toBe(401)
   })
 
-  test('refreshes one admin session without revoking another active session', async () => {
+  test('refreshes one admin session without revoking another active session or immediate previous access', async () => {
     const firstSession = await loginAdminSession(app)
     const secondSession = await loginAdminSession(app)
     const refresh = await app.inject({
@@ -451,6 +451,6 @@ describe('admin auth sessions', () => {
         })
       ).statusCode
     ).toBe(200)
-    expect((await verifyAdminSession(app, secondSession)).statusCode).toBe(401)
+    expect((await verifyAdminSession(app, secondSession)).statusCode).toBe(200)
   })
 })

@@ -1,7 +1,9 @@
 export const platformBranding = {
-  appName: 'CafePOS',
-  adminAppName: 'CafePOS Admin',
-  adminDescription: 'Cafe operations and management portal',
+  appName: 'OrderDesk',
+  adminAppName: 'OrderDesk Admin',
+  tagline: 'Automated ordering and billing for modern food businesses.',
+  adminDescription: 'Automated ordering, billing, and cafe operations portal',
+  exampleStaffEmail: 'staff@orderdesk.app',
   logoDarkPath: '/cafepos-mark.svg',
   logoLightPath: '/cafepos-mark.svg'
 } as const

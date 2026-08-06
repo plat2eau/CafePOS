@@ -1,4 +1,5 @@
 import type { CafeColorScheme } from '@cafepos/backend-contract'
+import { platformBranding } from '@/lib/platform-branding'
 
 type CafeThemeModeTokens = {
   accent: string
@@ -35,7 +36,7 @@ export const defaultCafeColorScheme: CafeColorScheme = 'cafepos-house'
 export const cafeColorSchemes = [
   {
     id: 'cafepos-house',
-    label: 'CafePOS House',
+    label: `${platformBranding.appName} House`,
     light: {
       bg: '#f5efe6',
       panel: 'rgba(255, 251, 245, 0.92)',

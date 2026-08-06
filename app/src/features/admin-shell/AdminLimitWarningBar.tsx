@@ -78,7 +78,7 @@ export function AdminLimitWarningBar({ usage }: AdminLimitWarningBarProps) {
             strokeWidth={2.25}
           />
           <div className="adminLimitWarningBarContent">
-            <strong>You&apos;ve crossed your plan limit.</strong>
+            <strong>You&apos;ve reached your plan limit.</strong>
             <span>
               You won&apos;t be able to create more until usage is reduced or the plan is adjusted:
               {' '}

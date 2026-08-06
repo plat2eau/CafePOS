@@ -74,7 +74,7 @@ export default function AdminTopNavigator({ activeCafe, auth }: AdminTopNavigato
         <Link
           className="adminTopNavigatorLogo"
           href={activeCafe ? '/admin/orders' : '/admin/cafe'}
-          aria-label="CafePOS admin home"
+          aria-label={`${platformBranding.appName} admin home`}
         >
           <span className="adminTopNavigatorLogoFrame">
             <Image

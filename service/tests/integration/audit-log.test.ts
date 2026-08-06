@@ -48,9 +48,9 @@ describe('audit log infrastructure', () => {
       ])
     ).rejects.toThrow()
 
-    await expect(
-      listAuditEvents(pool, { cafeId: defaultCafeId, limit: 1 })
-    ).resolves.toEqual([
+    const listed = await listAuditEvents(pool, { cafeId: defaultCafeId, limit: 1 })
+
+    expect(listed.events).toEqual([
       expect.objectContaining({
         action: 'test.audit_event_created',
         entityId: 'test-entity',
@@ -58,5 +58,6 @@ describe('audit log infrastructure', () => {
         summary: 'Audit log test event.'
       })
     ])
+    expect(listed.nextCursor).toEqual(expect.any(String))
   })
 })

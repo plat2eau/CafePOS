@@ -8,6 +8,7 @@ import {
   ImagePickerDialog,
   ImagePreview
 } from '@/features/cafe-settings/ImagePickerDialog'
+import { platformBranding } from '@/lib/platform-branding'
 
 type CafeLogoValues = {
   logoUrl: string | null
@@ -54,7 +55,7 @@ function getLogoFallbackWarning({ logoDarkUrl, logoLightUrl, logoUrl }: CafeLogo
   }
 
   return {
-    description: 'The app will use the CafePOS fallback logo in both modes.',
+    description: `The app will use the ${platformBranding.appName} fallback logo in both modes.`,
     title: 'Logo for light mode and dark mode not found.'
   }
 }

@@ -53,14 +53,14 @@ export default async function AdminTemplate({
 }: Readonly<{ children: React.ReactNode }>) {
   const headerStore = await headers()
   const pathname = headerStore.get('x-cafepos-pathname') ?? ''
-  const isLoginPage = pathname === '/admin/login' || pathname.startsWith('/admin/login/')
   const isCafeSelectionPage = pathname === '/admin/cafe' || pathname.startsWith('/admin/cafe/')
 
-  if (isLoginPage) {
+  const auth = await getAdminAuthContext()
+
+  if (!auth) {
     return children
   }
 
-  const auth = await getAdminAuthContext()
   const activeCafeId = auth?.activeCafe?.id ?? null
   const activeCafe = auth?.activeCafe
     ? {
@@ -80,13 +80,6 @@ export default async function AdminTemplate({
       }
     : null
   const hasActivePlan = Boolean(activeCafe?.planCode && activeCafe.planIsActive)
-  const [initialOverview, accountUsage] =
-    hasActivePlan && !isCafeSelectionPage
-      ? await Promise.all([
-          getInitialOverview(activeCafeId),
-          getAccountUsage(activeCafe?.role ?? null)
-        ])
-      : [null, null]
   const shellAuth = auth
     ? {
         canSwitchCafe:
@@ -98,13 +91,25 @@ export default async function AdminTemplate({
       }
     : null
 
-  if (!activeCafeId || isCafeSelectionPage) {
-    return <AdminShell activeCafe={activeCafe} auth={shellAuth} usage={accountUsage}>{children}</AdminShell>
+  if (!activeCafeId) {
+    return (
+      <AdminShell activeCafe={activeCafe} auth={shellAuth}>
+        {children}
+      </AdminShell>
+    )
   }
 
   if (!hasActivePlan) {
+    if (isCafeSelectionPage) {
+      return (
+        <AdminShell activeCafe={activeCafe} auth={shellAuth}>
+          {children}
+        </AdminShell>
+      )
+    }
+
     return (
-      <AdminShell activeCafe={activeCafe} auth={shellAuth} usage={accountUsage}>
+      <AdminShell activeCafe={activeCafe} auth={shellAuth}>
         <main>
           <section className="hero heroShell">
             <EmptyStateCard
@@ -118,6 +123,11 @@ export default async function AdminTemplate({
       </AdminShell>
     )
   }
+
+  const [initialOverview, accountUsage] = await Promise.all([
+    getInitialOverview(activeCafeId),
+    getAccountUsage(activeCafe?.role ?? null)
+  ])
 
   if (!initialOverview) {
     redirect('/admin/login?error=unauthorized')

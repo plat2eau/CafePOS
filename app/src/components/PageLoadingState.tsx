@@ -1,5 +1,6 @@
 import { SectionCard } from '@/components/ui/section-card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { platformBranding } from '@/lib/platform-branding'
 
 type PageLoadingStateProps = {
   eyebrow?: string
@@ -199,7 +200,7 @@ function GuestTableLoading() {
   return (
     <main>
       <section className="hero heroShell" aria-busy="true">
-        <LoadingHeader eyebrow="CafePOS" />
+        <LoadingHeader eyebrow={platformBranding.appName} />
         <div className="rounded-lg border border-border bg-card p-3" aria-hidden="true">
           <Skeleton className="h-11 w-full rounded-full" />
         </div>

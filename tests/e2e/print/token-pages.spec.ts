@@ -37,7 +37,7 @@ test('KOT token opens print page and invalid token is rejected', async ({ page }
   const body = await response.json()
 
   await page.goto(body.kotUrl)
-  await expect(page.getByRole('heading', { name: 'CafePOS' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'OrderDesk' })).toBeVisible()
   await expect(page.getByText('Kitchen Order Ticket')).toBeVisible()
   await expect(page.getByText('Print Guest', { exact: true })).toBeVisible()
   await expect(page.getByText('Espresso')).toBeVisible()
@@ -81,7 +81,7 @@ test('receipt token opens print page and invalid token is rejected', async ({ pa
   const body = await response.json()
 
   await page.goto(body.receiptUrl)
-  await expect(page.getByRole('heading', { name: 'CafePOS' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'OrderDesk' })).toBeVisible()
   await expect(page.getByText('Receipt Guest')).toBeVisible()
   await expect(page.getByText('Cappuccino')).toBeVisible()
   await expect(page.getByText('Grand total')).toBeVisible()

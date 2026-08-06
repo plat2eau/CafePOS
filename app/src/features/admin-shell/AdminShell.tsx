@@ -155,7 +155,11 @@ export function AdminShell({
       ) : null}
       {hasSidebar ? (
         <aside className="adminShellSidebar" aria-label="Admin sections">
-          <Link className="adminShellLogo" href="/admin/orders" aria-label="CafePOS admin home">
+          <Link
+            className="adminShellLogo"
+            href="/admin/orders"
+            aria-label={`${platformBranding.appName} admin home`}
+          >
             <span className="adminShellLogoFrame">
               {cafeLogoSources ? (
                 <>
@@ -224,7 +228,7 @@ export function AdminShell({
         {activeCafe ? <AdminLimitWarningBar usage={usage} /> : null}
         <header className="adminShellTopbar">
           <div className="adminShellCafeContext">
-            <strong>{activeCafe?.name ?? 'CafePOS Admin'}</strong>
+            <strong>{activeCafe?.name ?? platformBranding.adminAppName}</strong>
             <span>
               {activeCafe
                 ? `${activeCafe.role} - ${activeCafe.status}`

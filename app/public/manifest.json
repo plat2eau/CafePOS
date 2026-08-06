@@ -1,6 +1,6 @@
 {
-  "name": "CafePOS Admin",
-  "short_name": "CafePOS",
+  "name": "OrderDesk Admin",
+  "short_name": "OrderDesk",
   "start_url": "/admin/login",
   "display": "standalone",
   "background_color": "#ffffff",
