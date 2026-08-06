@@ -24,7 +24,7 @@ function runServiceScript(script: string, extraEnv: NodeJS.ProcessEnv = {}) {
 runServiceScript('db:reset', {
   CONFIRM_DB_RESET: 'cafepos'
 })
-runServiceScript('config:sync')
+runServiceScript('db:seed')
 runServiceScript('db:create-admin', {
   ADMIN_DISPLAY_NAME: 'Test Admin',
   ADMIN_EMAIL: 'admin.test@cafepos.local',

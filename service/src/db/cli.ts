@@ -13,13 +13,11 @@ import {
 } from '@cafepos/backend-contract'
 import {
   loadMenuTablesConfig,
-  syncMenuTablesConfig,
   validateMenuTablesConfig
 } from '../config-sync/menu-tables.js'
 import { createAdminUser } from '../domains/auth/repository.js'
 import { provisionCafe } from '../domains/provisioning/service.js'
 import {
-  defaultCafeId,
   ensureDefaultCafeMembershipForAdmin
 } from '../domains/tenancy/repository.js'
 import { loadServiceEnvFile } from '../infra/config/dotenv.js'
@@ -34,7 +32,6 @@ type Command =
   | 'provision-cafe'
   | 'reset'
   | 'config:validate'
-  | 'config:sync'
 
 type AppliedMigration = {
   filename: string
@@ -285,24 +282,6 @@ async function validateConfig(): Promise<void> {
   )
 }
 
-async function syncConfig(): Promise<void> {
-  const envSchema = z.object({
-    CAFE_ID: z.string().uuid().default(defaultCafeId)
-  })
-  const parsed = envSchema.parse(process.env)
-  const config = await loadMenuTablesConfig(serviceRoot)
-  const summary = await syncMenuTablesConfig(pool, config, {
-    cafeId: parsed.CAFE_ID
-  })
-
-  console.log(`sync cafe ${summary.cafeId}`)
-  console.log(`upsert tables ${summary.tablesUpserted}`)
-  console.log(`deactivate tables ${summary.tablesDeactivated}`)
-  console.log(`upsert menu categories ${summary.categoriesUpserted}`)
-  console.log(`upsert menu items ${summary.itemsUpserted}`)
-  console.log(`deactivate menu items ${summary.itemsDeactivated}`)
-}
-
 async function main(): Promise<void> {
   const command = process.argv[2] as Command | undefined
 
@@ -316,12 +295,11 @@ async function main(): Promise<void> {
       'create-admin',
       'provision-cafe',
       'reset',
-      'config:validate',
-      'config:sync'
+      'config:validate'
     ].includes(command)
   ) {
     throw new Error(
-      'Usage: tsx src/db/cli.ts <migrate|seed|status|tables|create-admin|provision-cafe|reset|config:validate|config:sync>'
+      'Usage: tsx src/db/cli.ts <migrate|seed|status|tables|create-admin|provision-cafe|reset|config:validate>'
     )
   }
 
@@ -339,8 +317,6 @@ async function main(): Promise<void> {
     await provisionCafeCommand()
   } else if (command === 'config:validate') {
     await validateConfig()
-  } else if (command === 'config:sync') {
-    await syncConfig()
   } else {
     await reset()
   }

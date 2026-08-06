@@ -19,8 +19,7 @@
     "db:create-admin": "tsx src/db/cli.ts create-admin",
     "db:provision-cafe": "tsx src/db/cli.ts provision-cafe",
     "db:reset": "tsx src/db/cli.ts reset",
-    "config:validate": "tsx src/db/cli.ts config:validate",
-    "config:sync": "tsx src/db/cli.ts config:sync"
+    "config:validate": "tsx src/db/cli.ts config:validate"
   },
   "dependencies": {
     "@cafepos/backend-contract": "file:../packages/backend-contract",
