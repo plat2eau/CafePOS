@@ -1,22 +1,28 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
+import { withAdminApiSession } from '@/lib/admin-api-session'
 import { apiError, backendApiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
+import { parsePurchasePaginationParams } from '@/features/purchases/pagination'
 import {
   normalizeAdminPurchasePayload,
   type RequestedPurchasePayload
 } from '@/lib/admin-purchase-write'
 
-export async function GET() {
-  try {
-    return NextResponse.json(await backend.purchases.getPurchasesData())
-  } catch (error) {
-    return backendApiError(error, {
+export async function GET(request: Request) {
+  const searchParams = Object.fromEntries(new URL(request.url).searchParams)
+
+  return withAdminApiSession(
+    async () =>
+      NextResponse.json(
+        await backend.purchases.getPurchasesData(parsePurchasePaginationParams(searchParams))
+      ),
+    {
       message: 'Could not load purchases.',
       code: 'purchases_load_failed',
       context: 'admin.purchases.get'
-    })
-  }
+    }
+  )
 }
 
 export async function POST(request: Request) {

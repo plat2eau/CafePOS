@@ -1,9 +1,14 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyInstance } from 'fastify'
 
 import type { Database } from '../infra/postgres/pool.js'
-import { createRequireAdmin } from '../infra/http/admin-auth.js'
-import { verifyAdminAccessToken } from '../domains/auth/repository.js'
+import { createRequireCafeContext } from '../infra/http/admin-auth.js'
 import type { LiveHub } from './hub.js'
+import {
+  assertCanConnectLiveSocket,
+  assertCanCreateLiveTicket,
+  badRequest,
+  canAccessTableLive
+} from './route-helpers.js'
 import type { LiveTicketStore } from './tickets.js'
 
 type LiveRoutesOptions = {
@@ -12,58 +17,20 @@ type LiveRoutesOptions = {
   tickets: LiveTicketStore
 }
 
-async function canAccessTableLive(
-  request: FastifyRequest,
-  database: Database,
-  input: { sessionId?: string; tableId: string }
-) {
-  const authorization = request.headers.authorization ?? ''
-  const [scheme, token] = authorization.split(' ')
-
-  if (scheme === 'Bearer' && token) {
-    const admin = await verifyAdminAccessToken(database.pool, token, request.id)
-    if (admin) return true
-  }
-
-  if (!input.sessionId) {
-    return false
-  }
-
-  const session = await database.pool.query(
-    `
-      select id
-      from public.table_sessions
-      where id = $1
-        and table_id = $2
-        and status = 'active'
-      limit 1
-    `,
-    [input.sessionId, input.tableId]
-  )
-
-  return Boolean(session.rows[0])
-}
-
-function badRequest(reply: FastifyReply, message: string) {
-  return reply.status(400).send({
-    error: {
-      code: 'bad_request',
-      message,
-      requestId: reply.request.id
-    }
-  })
-}
-
 export async function registerLiveRoutes(
   app: FastifyInstance,
   options: LiveRoutesOptions
 ): Promise<void> {
-  const requireAdmin = createRequireAdmin(options.database)
+  const requireCafeContext = createRequireCafeContext(options.database)
 
-  app.post('/live/admin-ticket', { preHandler: requireAdmin }, async () => {
+  app.post('/live/admin-ticket', { preHandler: requireCafeContext }, async (request, reply) => {
+    if (!(await assertCanCreateLiveTicket(options, request.cafe!.cafeId, reply))) {
+      return undefined
+    }
+
     return {
       ok: true,
-      ...options.tickets.createAdminTicket()
+      ...options.tickets.createAdminTicket(request.cafe!.cafeId)
     }
   })
 
@@ -76,12 +43,12 @@ export async function registerLiveRoutes(
       return badRequest(reply, 'Missing table id.')
     }
 
-    if (
-      !(await canAccessTableLive(request, options.database, {
-        tableId,
-        sessionId: body?.sessionId
-      }))
-    ) {
+    const access = await canAccessTableLive(request, options.database, {
+      tableId,
+      sessionId: body?.sessionId
+    })
+
+    if (!access.ok) {
       return reply.status(401).send({
         error: {
           code: 'unauthorized',
@@ -91,9 +58,16 @@ export async function registerLiveRoutes(
       })
     }
 
+    if (!(await assertCanCreateLiveTicket(options, access.cafeId, reply))) {
+      return undefined
+    }
+
     return {
       ok: true,
-      ...options.tickets.createTableTicket(tableId)
+      ...options.tickets.createTableTicket({
+        cafeId: access.cafeId,
+        tableId
+      })
     }
   })
 
@@ -106,7 +80,9 @@ export async function registerLiveRoutes(
       return
     }
 
-    options.hub.addAdminClient(socket)
+    assertCanConnectLiveSocket(options, socket, ticket.cafeId, () => {
+      options.hub.addAdminClient(socket, ticket.cafeId)
+    })
   })
 
   app.get('/live/tables/:tableId', { websocket: true }, (socket, request) => {
@@ -120,6 +96,11 @@ export async function registerLiveRoutes(
       return
     }
 
-    options.hub.addTableClient(socket, tableId)
+    assertCanConnectLiveSocket(options, socket, ticket.cafeId, () => {
+      options.hub.addTableClient(socket, {
+        cafeId: ticket.cafeId,
+        tableId
+      })
+    })
   })
 }

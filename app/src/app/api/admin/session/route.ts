@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import {
   accessTokenCookieName,
+  activeCafeCookieName,
   clearAdminAuthCookies,
   getAdminCookieOptions,
   getAdminAuthContext,
@@ -30,13 +31,20 @@ export async function POST(request: Request) {
       email,
       password
     })
+    const activeCafe = result.auth.activeCafe
     const response = NextResponse.json({
-      ok: true
+      ok: true,
+      redirectPath: activeCafe ? '/admin/orders' : '/admin/cafe'
     })
     const cookieOptions = getAdminCookieOptions()
 
     response.cookies.set(accessTokenCookieName, result.session.accessToken, cookieOptions)
     response.cookies.set(refreshTokenCookieName, result.session.refreshToken, cookieOptions)
+    if (activeCafe) {
+      response.cookies.set(activeCafeCookieName, activeCafe.id, cookieOptions)
+    } else {
+      response.cookies.delete(activeCafeCookieName)
+    }
 
     return response
   } catch (error) {
@@ -89,7 +97,9 @@ export async function GET() {
 
   return NextResponse.json({
     authenticated: true,
-    role: auth.profile.role,
+    role: auth.activeCafe?.role ?? null,
+    activeCafe: auth.activeCafe,
+    memberships: auth.memberships ?? [],
     displayName: auth.profile.display_name,
     email: auth.email
   })

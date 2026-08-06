@@ -1,10 +1,5 @@
-import PageLoadingState from '@/components/PageLoadingState'
+import { ManagementPageLoading } from '@/components/PageLoadingState'
 
 export default function AdminPurchasesLoading() {
-  return (
-    <PageLoadingState
-      title="Loading purchases"
-      description="Preparing vendor bills and purchase item data."
-    />
-  )
+  return <ManagementPageLoading eyebrow="Purchases" cardCount={2} rowCount={5} />
 }

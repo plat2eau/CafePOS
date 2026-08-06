@@ -38,16 +38,12 @@ export function useAdminOrderMutations({
     })
   }
 
-  async function updateOrderStatus(
-    tableId: string,
-    orderId: string,
-    nextStatus: OrderStatus
-  ) {
+  async function updateOrderStatus(orderId: string, nextStatus: OrderStatus) {
     setFlash(null)
     setPendingStatusKey(`${orderId}:${nextStatus}`)
 
     const result = await apiFetch<{ message?: string; status?: OrderStatus }>(
-      `/api/admin/tables/${tableId}/orders/${orderId}`,
+      `/api/admin/orders/${orderId}/status`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -166,4 +162,3 @@ export function useAdminOrderMutations({
     requestRemoveOrderItem
   }
 }
-

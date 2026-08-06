@@ -33,10 +33,14 @@ export function getValidatedOrderIdentity(name: string, phone: string): TableOrd
   }
 }
 
-export async function setTableOrderIdentityCookie(tableId: string, identity: TableOrderIdentity) {
+export async function setTableOrderIdentityCookie(
+  tableId: string,
+  identity: TableOrderIdentity,
+  cafeSlug?: string | null
+) {
   const cookieStore = await cookies()
   cookieStore.set(
-    getTableOrderIdentityCookieName(tableId),
+    getTableOrderIdentityCookieName(tableId, cafeSlug),
     serializeTableOrderIdentityCookie(identity),
     getTableSessionCookieOptions()
   )
@@ -65,11 +69,17 @@ export function normalizeOrderItems(rawValue: string) {
   }
 }
 
-export function revalidateTableWorkflow(tableId: string, includeOrders = true) {
-  revalidatePath(`/table/${tableId}`)
+export function revalidateTableWorkflow(
+  tableId: string,
+  includeOrders = true,
+  cafeSlug?: string | null
+) {
+  const tablePath = cafeSlug ? `/c/${cafeSlug}/table/${tableId}` : `/table/${tableId}`
+
+  revalidatePath(tablePath)
 
   if (includeOrders) {
-    revalidatePath(`/table/${tableId}/orders`)
+    revalidatePath(`${tablePath}/orders`)
   }
 
   revalidatePath('/admin/sessions')

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
+import { withAdminApiSession } from '@/lib/admin-api-session'
 import { apiError, backendApiError } from '@/lib/api-errors'
 import { backend } from '@/lib/backend'
 
@@ -8,15 +9,14 @@ function normalizePhone(value: string) {
 }
 
 export async function GET() {
-  try {
-    return NextResponse.json(await backend.tabs.getTabs())
-  } catch (error) {
-    return backendApiError(error, {
+  return withAdminApiSession(
+    async () => NextResponse.json(await backend.tabs.getTabs()),
+    {
       message: 'Could not load tabs.',
       code: 'tabs_load_failed',
       context: 'admin.tabs.get'
-    })
-  }
+    }
+  )
 }
 
 export async function POST(request: Request) {

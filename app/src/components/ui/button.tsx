@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[transform,color,background-color,box-shadow] outline-none disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-[3px] focus-visible:ring-ring data-[loading=true]:pointer-events-none data-[loading=true]:cursor-wait',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[transform,color,background-color,box-shadow] outline-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 focus-visible:ring-[3px] focus-visible:ring-ring data-[loading=true]:pointer-events-none data-[loading=true]:cursor-wait',
   {
     variants: {
       variant: {
@@ -39,12 +39,13 @@ type ButtonProps = React.ComponentProps<'button'> &
 function Button({ className, variant, size, asChild = false, ...props }: ButtonProps) {
   const Comp = asChild ? Slot : 'button'
 
-  return <Comp className={cn(buttonVariants({ variant, size, className }))} {...props} />
+  return <Comp data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />
 }
 
 function ButtonSpinner({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
+      data-slot="button-spinner"
       aria-hidden="true"
       className={cn('size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent', className)}
       {...props}

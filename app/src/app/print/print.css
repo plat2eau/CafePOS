@@ -1,0 +1,58 @@
+.receiptPageShell {
+  width: min(640px, calc(100% - 24px));
+}
+
+.receiptActionBar {
+  width: min(420px, 100%);
+  margin: 0 auto;
+}
+
+@media print {
+
+  html,
+  body {
+    background: #fff;
+  }
+
+  main {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .receiptPageShell {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .receiptActionBar,
+  .themeToggle {
+    display: none !important;
+  }
+
+  .receiptPaperCard {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 18px 16px 22px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .receiptHeader h1 {
+    font-size: 2rem;
+  }
+
+  .receiptRule {
+    margin: 14px 0;
+  }
+
+  .receiptQrBlock {
+    margin-top: 4px;
+    padding-bottom: 12px;
+  }
+}

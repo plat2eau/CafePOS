@@ -1,11 +1,11 @@
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog'
 import { LoadingButton } from '@/components/ui/loading-button'
 import type { RemoveOrderItemTarget } from './types'
 
@@ -23,7 +23,7 @@ export function RemoveOrderItemDialog({
   onConfirm
 }: RemoveOrderItemDialogProps) {
   return (
-    <Dialog
+    <AlertDialog
       open={Boolean(target)}
       onOpenChange={(open) => {
         if (!open && !isRemoving) {
@@ -31,14 +31,9 @@ export function RemoveOrderItemDialog({
         }
       }}
     >
-      <DialogContent
+      <AlertDialogContent
         aria-labelledby="admin-remove-order-item-title"
         onEscapeKeyDown={(event) => {
-          if (isRemoving) {
-            event.preventDefault()
-          }
-        }}
-        onInteractOutside={(event) => {
           if (isRemoving) {
             event.preventDefault()
           }
@@ -46,18 +41,17 @@ export function RemoveOrderItemDialog({
       >
         {target ? (
           <>
-            <DialogHeader>
+            <AlertDialogHeader>
               <p className="eyebrow">Edit order</p>
-              <DialogTitle id="admin-remove-order-item-title">Remove this item?</DialogTitle>
-              <DialogDescription>
+              <AlertDialogTitle id="admin-remove-order-item-title">Remove this item?</AlertDialogTitle>
+              <AlertDialogDescription>
                 {target.cancelsOrder
                   ? `Removing ${target.itemName} will leave the order empty and mark it as cancelled.`
                   : `Remove ${target.itemName} from the order.`}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
               <LoadingButton
-                size="form"
                 type="button"
                 loading={isRemoving}
                 loadingLabel="Removing item..."
@@ -66,11 +60,10 @@ export function RemoveOrderItemDialog({
               >
                 {target.cancelsOrder ? 'Remove item and cancel order' : 'Remove item'}
               </LoadingButton>
-            </DialogFooter>
+            </AlertDialogFooter>
           </>
         ) : null}
-      </DialogContent>
-    </Dialog>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
-

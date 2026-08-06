@@ -9,11 +9,13 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { FormField, FormLabel } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { LoadingButton } from '@/components/ui/loading-button'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
 import { SummaryRow } from '@/components/ui/summary-row'
 import { Textarea } from '@/components/ui/textarea'
+import { AdminOrderTargetFields } from './AdminOrderTargetFields'
 import { buildQuantityKey, isPortionEnabled, toPrice } from './helpers'
 import type { useAdminOrderComposer } from './useAdminOrderComposer'
 
@@ -125,111 +127,26 @@ export function AdminOrderComposerDialog({
 
         <div className="adminOrderDialogLayout">
           <div className="sectionStack">
-            <div className="formField">
-              <label>Order type</label>
-              <div className="requestTypeRow">
-                <label className="radioChoice">
-                  <input
-                    type="radio"
-                    name="admin-order-type"
-                    value="table"
-                    checked={orderType === 'table'}
-                    disabled={tables.length === 0 || selectedOutCheckId !== null}
-                    onChange={() => {
-                      onSelectedOutCheckChange(null)
-                      onOrderTypeChange('table')
-                    }}
-                  />
-                  <span>Table order</span>
-                </label>
-                <label className="radioChoice">
-                  <input
-                    type="radio"
-                    name="admin-order-type"
-                    value="out"
-                    checked={orderType === 'out'}
-                    disabled={selectedOutCheckId !== null}
-                    onChange={() => onOrderTypeChange('out')}
-                  />
-                  <span>Out check</span>
-                </label>
-              </div>
-            </div>
-
-            {orderType === 'table' ? (
-              <div className="formField">
-                <label htmlFor="admin-order-table">Table</label>
-                <select
-                  id="admin-order-table"
-                  name="admin-order-table"
-                  value={selectedTableId}
-                  onChange={(event) => onSelectedTableChange(event.target.value)}
-                >
-                  {tables.map((table) => {
-                    const session = sessions.find((entry) => entry.table_id === table.id)
-
-                    return (
-                      <option key={table.id} value={table.id}>
-                        {session
-                          ? `${table.label} - ${session.guest_name}`
-                          : `${table.label} - No active session`}
-                      </option>
-                    )
-                  })}
-                </select>
-              </div>
-            ) : (
-              <>
-                <div className="formField">
-                  <label htmlFor="admin-order-out-check">Out check</label>
-                  <select
-                    id="admin-order-out-check"
-                    name="admin-order-out-check"
-                    value={selectedOutCheckId ?? ''}
-                    onChange={(event) => onSelectedOutCheckChange(event.target.value || null)}
-                  >
-                    <option value="">New out check</option>
-                    {outChecks.map((outCheck) => (
-                      <option key={outCheck.id} value={outCheck.id}>
-                        {outCheck.customer_name}
-                        {outCheck.customer_phone ? ` - ${outCheck.customer_phone}` : ''}
-                        {` - ${outCheck.orders.length} order${outCheck.orders.length === 1 ? '' : 's'}`}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="finePrint">
-                    {selectedOutCheck
-                      ? 'This order will be added to the selected open out check.'
-                      : 'A new out check will be created with this first order.'}
-                  </p>
-                </div>
-                <div className="formField">
-                  <label htmlFor="admin-order-customer-name">Name</label>
-                  <Input
-                    id="admin-order-customer-name"
-                    name="admin-order-customer-name"
-                    type="text"
-                    value={customerName}
-                    onChange={(event) => onCustomerNameChange(event.target.value)}
-                    disabled={selectedOutCheckId !== null}
-                    required
-                  />
-                </div>
-                <div className="formField">
-                  <label htmlFor="admin-order-customer-phone">Phone number</label>
-                  <Input
-                    id="admin-order-customer-phone"
-                    name="admin-order-customer-phone"
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="Optional"
-                    value={customerPhone}
-                    onChange={(event) => onCustomerPhoneChange(event.target.value)}
-                    disabled={selectedOutCheckId !== null}
-                  />
-                </div>
-              </>
-            )}
+            <AdminOrderTargetFields
+              orderType={orderType}
+              composer={{
+                tables,
+                sessions,
+                outChecks,
+                selectedOutCheckId,
+                selectedOutCheck,
+                selectedTableId,
+                customerName,
+                customerPhone
+              }}
+              actions={{
+                onOrderTypeChange,
+                onSelectedOutCheckChange,
+                onSelectedTableChange,
+                onCustomerNameChange,
+                onCustomerPhoneChange
+              }}
+            />
 
             <SearchBar
               value={searchQuery}
@@ -380,7 +297,7 @@ export function AdminOrderComposerDialog({
 
               {selectedItems.map((item) => (
                 <div className="adminOrderSummaryItem" key={item.key}>
-                  <div className="stack">
+                  <div className="contentStack">
                     <SummaryRow>
                       <strong>{item.name}</strong>
                       <span>{toPrice(item.unitPriceCents * item.quantity)}</span>
@@ -399,7 +316,7 @@ export function AdminOrderComposerDialog({
 
               {normalizedCustomItems.map((item) => (
                 <div className="adminOrderSummaryItem" key={item.id}>
-                  <div className="stack">
+                  <div className="contentStack">
                     <SummaryRow>
                       <strong>{item.name}</strong>
                       <span>{toPrice(item.unitPriceCents * item.quantity)}</span>
@@ -417,8 +334,8 @@ export function AdminOrderComposerDialog({
               ))}
             </div>
 
-            <div className="formField">
-              <label htmlFor="admin-order-custom-item-name">Custom item</label>
+            <FormField>
+              <FormLabel htmlFor="admin-order-custom-item-name">Custom item</FormLabel>
               <div className="adminCustomItemRow">
                 <Input
                   id="admin-order-custom-item-name"
@@ -450,10 +367,10 @@ export function AdminOrderComposerDialog({
                 </Button>
               </div>
               <p className="finePrint">Adds a one-off line item to this order (not saved to the menu).</p>
-            </div>
+            </FormField>
 
-            <div className="formField">
-              <label htmlFor="admin-order-note">Note</label>
+            <FormField>
+              <FormLabel htmlFor="admin-order-note">Note</FormLabel>
               <Textarea
                 id="admin-order-note"
                 name="admin-order-note"
@@ -462,7 +379,7 @@ export function AdminOrderComposerDialog({
                 value={note}
                 onChange={(event) => onNoteChange(event.target.value)}
               />
-            </div>
+            </FormField>
 
             <SummaryRow variant="total">
               <span>Total</span>

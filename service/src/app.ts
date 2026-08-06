@@ -1,18 +1,29 @@
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
+import multipart from '@fastify/multipart'
 import rateLimit from '@fastify/rate-limit'
 import websocket from '@fastify/websocket'
 import Fastify from 'fastify'
 
 import { registerAdminLiveRoutes } from './domains/admin-live/routes.js'
 import { registerAdminReportingRoutes } from './domains/admin-reporting/routes.js'
+import { registerAuditLogRoutes } from './domains/audit-log/routes.js'
+import { registerCafeSettingsRoutes } from './domains/cafe-settings/routes.js'
+import { registerCafeContextRoutes } from './domains/auth/cafe-context-routes.js'
 import { registerAuthRoutes } from './domains/auth/routes.js'
 import { registerLiveOrderingRoutes } from './domains/live-ordering/routes.js'
+import { registerMediaRoutes } from './domains/media/routes.js'
+import { registerItemManagementRoutes } from './domains/menu/item-management-routes.js'
 import { registerMenuRoutes } from './domains/menu/routes.js'
+import { registerTableManagementRoutes } from './domains/menu/table-management-routes.js'
 import { registerPurchasesRoutes } from './domains/purchases/routes.js'
+import { registerStaffManagementRoutes } from './domains/staff-management/routes.js'
+import { registerSupportConsoleRoutes } from './domains/support-console/routes.js'
 import { registerTabsOutChecksRoutes } from './domains/tabs-out-checks/routes.js'
 import type { ServiceConfig } from './infra/config/env.js'
 import { registerErrorHandler } from './infra/http/errors.js'
+import { buildRequestCompletionLog } from './infra/http/request-log-context.js'
+import { createErrorMonitor } from './infra/monitoring/error-monitor.js'
 import { createDatabase, warmDatabasePool } from './infra/postgres/pool.js'
 import { LiveHub } from './live/hub.js'
 import { registerLiveRoutes } from './live/routes.js'
@@ -21,6 +32,7 @@ import { registerHealthRoutes } from './routes/health.js'
 
 export async function buildApp(config: ServiceConfig) {
   const database = createDatabase(config)
+  const errorMonitor = createErrorMonitor(config.ERROR_MONITORING_WEBHOOK_URL)
   const liveTickets = new LiveTicketStore()
   const app = Fastify({
     bodyLimit: 1024 * 32,
@@ -35,23 +47,14 @@ export async function buildApp(config: ServiceConfig) {
   })
 
   app.addHook('onRequest', async (request, reply) => {
+    request.observability = {}
     reply.header('x-request-id', request.id)
   })
 
   app.addHook('onResponse', async (request, reply) => {
-    const elapsedMs = Math.round(reply.elapsedTime)
-    const connectionType = request.headers.upgrade === 'websocket' ? 'websocket' : 'http'
-    const route = request.routeOptions.url ?? request.url
-    const bindings = {
-      connectionType,
-      elapsedMs,
-      method: request.method,
-      path: request.url,
-      route,
-      statusCode: reply.statusCode
-    }
+    const bindings = buildRequestCompletionLog(request, reply)
 
-    if (elapsedMs > 30_000) {
+    if (bindings.elapsedMs > 30_000) {
       request.log.warn(bindings, 'Slow request exceeded 30 seconds')
       return
     }
@@ -60,6 +63,12 @@ export async function buildApp(config: ServiceConfig) {
   })
 
   await app.register(helmet)
+  await app.register(multipart, {
+    limits: {
+      fileSize: 5 * 1024 * 1024,
+      files: 1
+    }
+  })
   await app.register(websocket)
   await app.register(cors, {
     origin: config.FRONTEND_ORIGIN,
@@ -69,7 +78,7 @@ export async function buildApp(config: ServiceConfig) {
     global: false
   })
 
-  registerErrorHandler(app)
+  registerErrorHandler(app, { errorMonitor })
   await app.register(registerLiveRoutes, {
     database,
     hub: liveHub,
@@ -77,12 +86,20 @@ export async function buildApp(config: ServiceConfig) {
   })
   await app.register(registerHealthRoutes, { database })
   await app.register(registerAuthRoutes, { database })
+  await app.register(registerCafeContextRoutes, { database })
+  await app.register(registerCafeSettingsRoutes, { database })
+  await app.register(registerMediaRoutes, { config, database })
   await app.register(registerMenuRoutes, { database })
+  await app.register(registerItemManagementRoutes, { database })
+  await app.register(registerTableManagementRoutes, { database })
+  await app.register(registerStaffManagementRoutes, { database })
   await app.register(registerLiveOrderingRoutes, { database, liveHub })
   await app.register(registerAdminLiveRoutes, { database, liveHub })
   await app.register(registerTabsOutChecksRoutes, { database, liveHub })
   await app.register(registerPurchasesRoutes, { database })
   await app.register(registerAdminReportingRoutes, { database })
+  await app.register(registerAuditLogRoutes, { database })
+  await app.register(registerSupportConsoleRoutes, { config, database })
 
   const warmupStartedAt = performance.now()
   await warmDatabasePool(database)

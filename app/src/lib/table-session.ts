@@ -1,13 +1,17 @@
-export function getTableSessionCookieName(tableId: string) {
-  return `cafepos-table-session-${tableId}`
+function getTableScopeKey(tableId: string, cafeSlug?: string | null) {
+  return cafeSlug ? `${cafeSlug}-${tableId}` : tableId
 }
 
-export function getTableOrderIdentityCookieName(tableId: string) {
-  return `cafepos-table-order-identity-${tableId}`
+export function getTableSessionCookieName(tableId: string, cafeSlug?: string | null) {
+  return `cafepos-table-session-${getTableScopeKey(tableId, cafeSlug)}`
 }
 
-export function getTableSessionStorageKey(tableId: string) {
-  return `cafepos-table-session-storage-${tableId}`
+export function getTableOrderIdentityCookieName(tableId: string, cafeSlug?: string | null) {
+  return `cafepos-table-order-identity-${getTableScopeKey(tableId, cafeSlug)}`
+}
+
+export function getTableSessionStorageKey(tableId: string, cafeSlug?: string | null) {
+  return `cafepos-table-session-storage-${getTableScopeKey(tableId, cafeSlug)}`
 }
 
 export function getTableSessionCookieOptions() {

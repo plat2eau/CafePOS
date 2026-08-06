@@ -4,6 +4,7 @@ import {
   type HealthResponse,
   type ReadinessResponse
 } from '@cafepos/backend-contract'
+import { Badge } from '@/components/ui/badge'
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
 
@@ -105,22 +106,18 @@ export default async function DatabaseStatus() {
               : 'backend unavailable'}
         </strong>
       </p>
-      <div className="stack">
+      <div className="contentStack">
         <SummaryRow>
           <span>Backend service</span>
-          <span
-            className={isBackendReachable ? 'readinessBadge ready' : 'readinessBadge blocked'}
-          >
+          <Badge variant={isBackendReachable ? 'success' : 'destructive'}>
             {health ? 'reachable' : 'unavailable'}
-          </span>
+          </Badge>
         </SummaryRow>
         <SummaryRow>
           <span>Postgres database</span>
-          <span
-            className={isDatabaseReachable ? 'readinessBadge ready' : 'readinessBadge blocked'}
-          >
+          <Badge variant={isDatabaseReachable ? 'success' : 'destructive'}>
             {readiness?.database ?? 'Unknown'}
-          </span>
+          </Badge>
         </SummaryRow>
       </div>
       {!isReady ? (

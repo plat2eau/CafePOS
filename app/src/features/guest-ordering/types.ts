@@ -1,7 +1,8 @@
 import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
 
 export type Portion = 'half' | 'full'
-export type DietKind = 'veg' | 'non-veg'
+export type DietKind = 'veg' | 'egg' | 'non-veg'
+export type DietFilter = 'all' | DietKind
 
 export type MenuCategory = {
   id: string
@@ -13,6 +14,8 @@ export type MenuItem = {
   category_id: string
   name: string
   description: string | null
+  diet_type: DietKind | null
+  image_url: string | null
   price_cents: number
   half_price_cents: number | null
   full_price_cents: number | null
@@ -30,6 +33,14 @@ export type SelectedOrderItem = {
   quantity: number
   name: string
   unitPriceCents: number
+}
+
+export type MenuItemDetail = {
+  item: MenuItem
+  portion: Portion | null
+  title: string
+  priceCents: number
+  quantity: number
 }
 
 export type GuestOrderingExperienceProps = {

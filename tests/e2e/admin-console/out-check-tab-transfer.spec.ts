@@ -17,8 +17,7 @@ test('admin transfers an out check to a tab through the settlement dialog', asyn
   })
 
   await loginAdminInBrowser(page)
-  await page.getByRole('button', { name: 'Open create menu' }).click()
-  await page.getByRole('menuitem', { name: 'Add order' }).click()
+  await page.getByRole('button', { name: 'Add order' }).click()
   await page.getByLabel('Out check').check()
   await page.getByLabel('Name').fill('Out Tab Guest')
   await page.getByLabel('Phone number').fill('9888888888')
@@ -26,10 +25,12 @@ test('admin transfers an out check to a tab through the settlement dialog', asyn
   await page.getByRole('button', { name: 'Create order' }).click()
 
   await expect(page.getByText('Out check created.')).toBeVisible()
-  await expect(page.getByText('Out Tab Guest', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Out Tab Guest/).first()).toBeVisible()
 
+  await page.goto('/admin/tables')
+  await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible()
   await page.getByRole('button', { name: /Open actions for check/ }).click()
-  await page.getByRole('menuitem', { name: 'Close out check' }).click()
+  await page.getByRole('menuitem', { name: 'Close' }).click()
   await expect(page.getByRole('heading', { name: /Settle Check/ })).toBeVisible()
   await page.getByRole('button', { name: 'Transfer to tab' }).click()
 
@@ -42,7 +43,7 @@ test('admin transfers an out check to a tab through the settlement dialog', asyn
   await transferDialog.getByRole('button', { name: 'Transfer to tab' }).click()
 
   await expect(page.getByText('Out check transferred to tab.')).toBeVisible()
-  await expect(page.getByText('Out Tab Guest', { exact: true })).toBeHidden()
+  await expect(page.getByText(/Out Tab Guest/)).toBeHidden()
 
   await page.goto(`/admin/tabs/${tabResult.tab.id}`)
   await expect(page.getByRole('heading', { name: 'Out Tab Guest' })).toBeVisible()

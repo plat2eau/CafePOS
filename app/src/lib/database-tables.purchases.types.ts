@@ -128,8 +128,8 @@ export type PurchasesDatabaseTables = {
             foreignKeyName: 'purchases_created_by_fkey'
             columns: ['created_by']
             isOneToOne: false
-            referencedRelation: 'staff_profiles'
-            referencedColumns: ['user_id']
+            referencedRelation: 'admin_users'
+            referencedColumns: ['id']
           },
           {
             foreignKeyName: 'purchases_vendor_id_fkey'

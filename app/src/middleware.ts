@@ -12,13 +12,20 @@ export function middleware(request: NextRequest) {
   const refreshToken = request.cookies.get(refreshTokenCookieName)?.value
   const hasAdminSession = Boolean(accessToken && refreshToken)
 
-  if (pathname.startsWith('/admin/sessions') && !hasAdminSession) {
+  if (pathname.startsWith('/admin') && pathname !== '/admin/login' && !hasAdminSession) {
     const loginUrl = new URL('/admin/login', request.url)
     loginUrl.searchParams.set('error', 'unauthorized')
     return NextResponse.redirect(loginUrl)
   }
 
-  const response = NextResponse.next()
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set('x-cafepos-pathname', pathname)
+
+  const response = NextResponse.next({
+    request: {
+      headers: requestHeaders
+    }
+  })
 
   if (hasAdminSession && accessToken && refreshToken && pathname !== '/admin/login') {
     const cookieOptions = getAdminCookieOptions()

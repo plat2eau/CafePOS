@@ -20,7 +20,7 @@ export function DashboardSpotlight({ dashboard }: DashboardSpotlightProps) {
         <p>Best-performing item by quantity across selected-range non-cancelled orders.</p>
 
         {mostSoldItem ? (
-          <div className="stack">
+          <div className="contentStack">
             <SummaryRow>
               <strong>{mostSoldItem.itemName}</strong>
               <span>{mostSoldItem.quantity} sold</span>
@@ -46,7 +46,7 @@ export function DashboardSpotlight({ dashboard }: DashboardSpotlightProps) {
         <p>Highest-grossing {dashboard.trendGranularity} in the selected range.</p>
 
         {peakSalesPoint && peakSalesPoint.revenueCents > 0 ? (
-          <div className="stack">
+          <div className="contentStack">
             <SummaryRow>
               <strong>{peakSalesPoint.label}</strong>
               <span>{toPrice(peakSalesPoint.revenueCents)}</span>

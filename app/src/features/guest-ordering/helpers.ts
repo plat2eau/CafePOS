@@ -15,12 +15,24 @@ export function isPortionEnabled(item: Pick<MenuItem, 'half_price_cents' | 'full
   return (item.half_price_cents ?? 0) > 0 && (item.full_price_cents ?? 0) > 0
 }
 
-export function getDietKind(description: string | null): DietKind | null {
+export function getDietKind(input: {
+  description: string | null
+  dietType?: DietKind | null
+}): DietKind | null {
+  if (input.dietType) {
+    return input.dietType
+  }
+
+  const description = input.description
   const normalized = description?.trim().toLowerCase() ?? ''
   if (!normalized) return null
 
   if (/\bnon[-\s]?veg\b/i.test(normalized)) {
     return 'non-veg'
+  }
+
+  if (/\begg\b/i.test(normalized)) {
+    return 'egg'
   }
 
   if (/\bveg\b/i.test(normalized)) {
@@ -47,7 +59,7 @@ export function getDisplayDescription(description: string | null) {
   const visibleSegments = segments.filter((segment) => {
     const normalized = segment.toLowerCase()
 
-    if (/^non[-\s]?veg$/.test(normalized) || normalized === 'veg') {
+    if (/^non[-\s]?veg$/.test(normalized) || normalized === 'veg' || normalized === 'egg') {
       return false
     }
 

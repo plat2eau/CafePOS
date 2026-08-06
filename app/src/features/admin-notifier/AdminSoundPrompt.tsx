@@ -21,7 +21,11 @@ export function AdminSoundPrompt({
   onUnlockAndTestSound
 }: AdminSoundPromptProps) {
   return (
-    <SectionCard as="article" className="adminAlertPopup" tone="support">
+    <SectionCard
+      as="article"
+      className="w-full shadow-[0_18px_40px_rgb(var(--shadow-rgb)/0.18)] backdrop-blur-xl"
+      tone="support"
+    >
       <SummaryRow>
         <p className="eyebrow">Alert sound</p>
         <Button variant="ghost" size="sm" type="button" aria-label="Close alert sound prompt" onClick={onDismiss}>

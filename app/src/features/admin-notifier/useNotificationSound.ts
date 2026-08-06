@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  newOrderSoundPreferenceEventName,
+  newOrderSoundPreferenceStorageKey,
+  readNewOrderSoundPreference
+} from '@/lib/admin-notification-preferences'
 
 const defaultNotificationSoundSrc = '/soundreality-telephone-ring-129620.mp3'
 const notificationSoundSrc =
@@ -7,6 +12,7 @@ const soundPromptDismissedStorageKey = 'cafepos-admin-sound-prompt-dismissed'
 const soundReadyStorageKey = 'cafepos-admin-sound-ready'
 
 export function useNotificationSound() {
+  const [isNewOrderSoundEnabled, setIsNewOrderSoundEnabled] = useState(true)
   const [isSoundReady, setIsSoundReady] = useState(false)
   const [isTestingSound, setIsTestingSound] = useState(false)
   const [soundStatusMessage, setSoundStatusMessage] = useState<string | null>(null)
@@ -35,6 +41,8 @@ export function useNotificationSound() {
   }, [createAudioElement])
 
   useEffect(() => {
+    setIsNewOrderSoundEnabled(readNewOrderSoundPreference())
+
     if (window.sessionStorage.getItem(soundReadyStorageKey) === 'true') {
       setIsSoundReady(true)
     }
@@ -45,7 +53,31 @@ export function useNotificationSound() {
   }, [])
 
   useEffect(() => {
+    function syncPreference() {
+      setIsNewOrderSoundEnabled(readNewOrderSoundPreference())
+    }
+
+    function handleStorage(event: StorageEvent) {
+      if (event.key === newOrderSoundPreferenceStorageKey) {
+        syncPreference()
+      }
+    }
+
+    window.addEventListener(newOrderSoundPreferenceEventName, syncPreference)
+    window.addEventListener('storage', handleStorage)
+
+    return () => {
+      window.removeEventListener(newOrderSoundPreferenceEventName, syncPreference)
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [])
+
+  useEffect(() => {
     function warmUpAudio() {
+      if (!isNewOrderSoundEnabled) {
+        return
+      }
+
       void ensureAudioReady()
     }
 
@@ -59,7 +91,19 @@ export function useNotificationSound() {
       audioContextRef.current = null
       audioElementRef.current = null
     }
-  }, [ensureAudioReady])
+  }, [ensureAudioReady, isNewOrderSoundEnabled])
+
+  useEffect(() => {
+    if (!isNewOrderSoundEnabled) {
+      if (audioElementRef.current) {
+        audioElementRef.current.pause()
+        audioElementRef.current.currentTime = 0
+        audioElementRef.current.loop = false
+      }
+
+      setIsTestingSound(false)
+    }
+  }, [isNewOrderSoundEnabled])
 
   const playFallbackNotificationSound = useCallback(async () => {
     const context = audioContextRef.current
@@ -92,6 +136,10 @@ export function useNotificationSound() {
   }, [])
 
   const playNotificationSound = useCallback(async () => {
+    if (!isNewOrderSoundEnabled) {
+      return
+    }
+
     await ensureAudioReady()
 
     if (!audioElementRef.current) {
@@ -115,7 +163,12 @@ export function useNotificationSound() {
 
       await playFallbackNotificationSound()
     }
-  }, [createAudioElement, ensureAudioReady, playFallbackNotificationSound])
+  }, [
+    createAudioElement,
+    ensureAudioReady,
+    isNewOrderSoundEnabled,
+    playFallbackNotificationSound
+  ])
 
   function stopTestingSound() {
     stopAlertSound()

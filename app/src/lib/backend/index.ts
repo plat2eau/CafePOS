@@ -6,14 +6,26 @@ export type {
   AdminBackend,
   AuthBackend,
   Backend,
+  CafeSettingsBackend,
   DashboardRangeInput,
   GetAdminAuthContextOptions,
   MenuBackend,
+  MenuCategoryMutationResult,
+  MenuItemMutationResult,
   OrdersBackend,
   OutChecksBackend,
   PurchasesBackend,
+  StaffBackend,
   TableSessionsBackend,
-  TabsBackend
+  TableMutationResult,
+  TabsBackend,
+  UpdateCafeSettingsResult,
+  UpdateMenuCategoryInput,
+  UpdateMenuCategoryStatusInput,
+  UpdateMenuItemAvailabilityInput,
+  UpdateMenuItemInput,
+  UpdateManagedTableInput,
+  UpdateManagedTableStatusInput
 } from '@/lib/backend/types'
 
 export const backend = createHttpBackend()

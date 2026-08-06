@@ -12,6 +12,8 @@ export type ApiFetchResult<T> =
       response?: Response
     }
 
+import { captureFailedApiCall } from './error-monitoring'
+
 type ApiErrorPayload = {
   message?: string
   code?: string
@@ -97,6 +99,7 @@ export async function apiFetch<T>(
   try {
     response = await fetch(input, init)
   } catch {
+    captureFailedApiCall(input, init, null)
     return {
       ok: false,
       status: null,
@@ -113,6 +116,8 @@ export async function apiFetch<T>(
     if (shouldRedirectToAdminLogin(input, init, response, errorPayload)) {
       redirectToAdminLogin()
     }
+
+    captureFailedApiCall(input, init, response.status)
 
     return {
       ok: false,

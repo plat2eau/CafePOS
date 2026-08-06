@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import {
   cleanMutableData,
@@ -9,6 +9,32 @@ test.beforeEach(async () => {
   await cleanMutableData()
 })
 
+async function chooseSelectOption(page: Page, scope: Locator, label: string, optionName: string) {
+  await scope.getByLabel(label).click()
+  await page.getByRole('option', { name: optionName, exact: true }).click()
+}
+
+async function createPurchaseReferences(page: Page, input: { itemName: string; vendorName: string }) {
+  await page.evaluate(async ({ itemName, vendorName }) => {
+    const [vendorResponse, itemResponse] = await Promise.all([
+      fetch('/api/admin/vendors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: vendorName, phone: '9888888888', address: 'Purchase lane' })
+      }),
+      fetch('/api/admin/purchase-items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: itemName })
+      })
+    ])
+
+    if (!vendorResponse.ok || !itemResponse.ok) {
+      throw new Error('Could not create purchase reference data.')
+    }
+  }, input)
+}
+
 test('admin creates purchase reference data and records a validated purchase', async ({
   page
 }) => {
@@ -18,37 +44,20 @@ test('admin creates purchase reference data and records a validated purchase', a
 
   await loginAdminInBrowser(page)
   await page.goto('/admin/purchases')
-  await expect(page.getByRole('heading', { name: 'Purchases', exact: true })).toBeVisible()
-  await expect(page.getByText('No purchases recorded yet.')).toBeVisible()
+  await expect(page.locator('h1').filter({ hasText: 'Purchase ledger' })).toBeVisible()
+  await expect(page.getByText('No purchases')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Open create menu' }).click()
-  await page.getByRole('menuitem', { name: 'Add vendor' }).click()
-  await expect(page.getByRole('heading', { name: 'Add vendor' })).toBeVisible()
-  await page.getByPlaceholder('Vendor name').fill(vendorName)
-  await page.getByPlaceholder('Phone').fill('9888888888')
-  await page.getByPlaceholder('Address').fill('Purchase lane')
-  await page.getByRole('button', { name: 'Add vendor' }).click()
-  await expect(page.getByText('Vendor added.')).toBeVisible()
-  await expect(page.getByText(`${vendorName} - 9888888888`)).toBeVisible()
-
-  await page.getByRole('button', { name: 'Open create menu' }).click()
-  await page.getByRole('menuitem', { name: 'Add item' }).click()
-  await expect(page.getByRole('heading', { name: 'Add item' })).toBeVisible()
-  await page.getByPlaceholder('Item name').fill(itemName)
-  await page.getByRole('button', { name: 'Add item' }).click()
-  await expect(page.getByText('Purchase item added.')).toBeVisible()
-  await expect(page.getByText(itemName, { exact: true })).toBeVisible()
-
-  await page.getByRole('button', { name: 'Open create menu' }).click()
-  await page.getByRole('menuitem', { name: 'Add purchase' }).click()
+  await createPurchaseReferences(page, { itemName, vendorName })
+  await page.reload()
+  await page.getByRole('button', { name: 'Add purchase' }).click()
   const purchaseDialog = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'Add purchase' })
   })
   await expect(purchaseDialog).toBeVisible()
-  await purchaseDialog.getByLabel('Item').selectOption({ label: itemName })
+  await chooseSelectOption(page, purchaseDialog, 'Item', itemName)
   await purchaseDialog.getByLabel('Invoice').fill(`INV-${suffix}`)
-  await purchaseDialog.getByLabel('Payment status').selectOption('paid')
-  await purchaseDialog.getByLabel('Payment method').selectOption('cash')
+  await chooseSelectOption(page, purchaseDialog, 'Payment status', 'paid')
+  await chooseSelectOption(page, purchaseDialog, 'Payment method', 'cash')
   await purchaseDialog.getByLabel('Bought qty').fill('0')
   await purchaseDialog.getByLabel('Total price').fill('120')
   await purchaseDialog.getByRole('button', { name: 'Save purchase' }).click()
@@ -62,9 +71,8 @@ test('admin creates purchase reference data and records a validated purchase', a
   await purchaseDialog.getByRole('button', { name: 'Save purchase' }).click()
 
   await expect(page.getByText('Purchase saved.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: vendorName })).toBeVisible()
-  const ledger = page.locator('.purchaseLedgerGrid')
-  await expect(ledger.getByText(`Invoice INV-${suffix}`)).toBeVisible()
-  await expect(ledger.getByText(new RegExp(`${itemName} - 12 pcs -`))).toBeVisible()
-  await expect(ledger.getByText(/115\.00/).first()).toBeVisible()
+  const ledgerRow = page.getByRole('row', { name: new RegExp(`${vendorName}.*Invoice INV-${suffix}`) })
+  await expect(ledgerRow).toBeVisible()
+  await expect(ledgerRow.getByText('paid')).toBeVisible()
+  await expect(ledgerRow.getByText(/115\.00/)).toBeVisible()
 })

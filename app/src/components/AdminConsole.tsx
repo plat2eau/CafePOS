@@ -1,50 +1,61 @@
 'use client'
 
-import Link from 'next/link'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAdminLiveSync } from '@/components/AdminLiveSyncProvider'
-import { ActiveOrdersRail } from '@/features/admin-console/ActiveOrdersRail'
-import { ActiveServicePanel } from '@/features/admin-console/ActiveServicePanel'
-import { AdminConsoleHeader } from '@/features/admin-console/AdminConsoleHeader'
 import { AdminOrderComposerDialog } from '@/features/admin-console/AdminOrderComposerDialog'
 import { KotPrintDialog } from '@/features/admin-console/KotPrintDialog'
+import { OrdersOperationsView } from '@/features/admin-console/OrdersOperationsView'
+import { ReceiptPrintDialog } from '@/features/admin-console/ReceiptPrintDialog'
 import { RemoveOrderItemDialog } from '@/features/admin-console/RemoveOrderItemDialog'
 import { SettlementDialogs } from '@/features/admin-console/SettlementDialogs'
+import { TablesOperationsView } from '@/features/admin-console/TablesOperationsView'
 import { useAdminOrderComposer } from '@/features/admin-console/useAdminOrderComposer'
 import { useAdminOrderMutations } from '@/features/admin-console/useAdminOrderMutations'
-import { useDismissibleMenu } from '@/features/admin-console/useDismissibleMenu'
 import { useKotPrintWorkflow } from '@/features/admin-console/useKotPrintWorkflow'
+import { useReceiptPrintWorkflow } from '@/features/admin-console/useReceiptPrintWorkflow'
 import { useSettlementWorkflow } from '@/features/admin-console/useSettlementWorkflow'
 import { FlashMessage } from '@/components/ui/flash-message'
+import {
+  businessDateToRange,
+  getBusinessDateParts,
+  normalizeBusinessTimezone
+} from '@/lib/business-day'
+import { buildReceiptPayloadForOrders, type ReceiptPayload } from '@/lib/receipt-print'
 import type {
   AdminConsoleProps,
   FlashState,
+  SettlementTarget
 } from '@/features/admin-console/types'
 import type {
   AdminOrder,
   AdminOutCheck,
-  AdminOverviewData,
+  AdminOverviewData
 } from '@/lib/admin-data'
 
+type QuickReceiptTarget = {
+  label: string
+  payload: ReceiptPayload
+  settlementTarget: SettlementTarget
+}
+
 export default function AdminConsole({
+  activeCafeSlug,
+  businessTimezone,
   menuCategories,
   menuItems,
+  mode = 'orders',
+  receiptSettings,
   tables
 }: AdminConsoleProps) {
   const router = useRouter()
+  const processedOrderTimezone = normalizeBusinessTimezone(businessTimezone)
   const { overview: data, refreshOverview, setOverview: setData } = useAdminLiveSync()
   const [flash, setFlash] = useState<FlashState | null>(null)
   const [expandedTableId, setExpandedTableId] = useState<string | null>(null)
   const [expandedOutCheckId, setExpandedOutCheckId] = useState<string | null>(null)
   const [isAddOrderDialogOpen, setIsAddOrderDialogOpen] = useState(false)
-  const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false)
-  const [openTableMenuId, setOpenTableMenuId] = useState<string | null>(null)
-  const [openOutCheckMenuId, setOpenOutCheckMenuId] = useState<string | null>(null)
-  const createMenuRef = useRef<HTMLDivElement | null>(null)
-  const tableMenuRef = useRef<HTMLDivElement | null>(null)
-  const outCheckMenuRef = useRef<HTMLDivElement | null>(null)
-  const createMenuId = useId()
+  const [quickReceiptTarget, setQuickReceiptTarget] = useState<QuickReceiptTarget | null>(null)
   const orderComposer = useAdminOrderComposer({
     menuCategories,
     menuItems,
@@ -63,22 +74,6 @@ export default function AdminConsole({
     onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
   })
 
-  useDismissibleMenu({
-    isOpen: isCreateMenuOpen,
-    containerRef: createMenuRef,
-    onClose: () => setIsCreateMenuOpen(false)
-  })
-  useDismissibleMenu({
-    isOpen: Boolean(openTableMenuId),
-    containerRef: tableMenuRef,
-    onClose: () => setOpenTableMenuId(null)
-  })
-  useDismissibleMenu({
-    isOpen: Boolean(openOutCheckMenuId),
-    containerRef: outCheckMenuRef,
-    onClose: () => setOpenOutCheckMenuId(null)
-  })
-
   useEffect(() => {
     if (expandedTableId && !data.sessions.some((session) => session.table_id === expandedTableId)) {
       setExpandedTableId(null)
@@ -87,16 +82,11 @@ export default function AdminConsole({
     if (expandedOutCheckId && !data.outChecks.some((outCheck) => outCheck.id === expandedOutCheckId)) {
       setExpandedOutCheckId(null)
     }
-
-    if (openOutCheckMenuId && !data.outChecks.some((outCheck) => outCheck.id === openOutCheckMenuId)) {
-      setOpenOutCheckMenuId(null)
-    }
   }, [
     data.outChecks,
     data.sessions,
     expandedOutCheckId,
-    expandedTableId,
-    openOutCheckMenuId
+    expandedTableId
   ])
 
   const ordersByTable = useMemo(() => {
@@ -121,6 +111,23 @@ export default function AdminConsole({
   const activeOrders = useMemo(
     () => data.orders.filter((order) => order.status === 'placed' || order.status === 'preparing'),
     [data.orders]
+  )
+  const processedOrders = useMemo(
+    () => {
+      const today = getBusinessDateParts(new Date(), processedOrderTimezone, 4)
+      const { startAt, endAt } = businessDateToRange(today, processedOrderTimezone, 4)
+
+      return data.orders.filter((order) => {
+        if (order.status !== 'served' && order.status !== 'cancelled') {
+          return false
+        }
+
+        const createdAt = new Date(order.created_at)
+
+        return createdAt >= startAt && createdAt < endAt
+      })
+    },
+    [data.orders, processedOrderTimezone]
   )
 
   const serviceRequestsByTable = useMemo(() => {
@@ -147,8 +154,7 @@ export default function AdminConsole({
     ordersByTable,
     tableLabelById,
     setFlash,
-    onUnauthorized: () => router.replace('/admin/login?error=unauthorized'),
-    onOpenTableMenuChange: setOpenTableMenuId
+    onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
   })
   const settlement = useSettlementWorkflow({
     data,
@@ -157,7 +163,14 @@ export default function AdminConsole({
     expandedTableId,
     setExpandedTableId,
     refreshOverview,
+    receiptSettings,
     setOverview: setData,
+    setFlash,
+    onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
+  })
+  const quickReceiptPrint = useReceiptPrintWorkflow({
+    receiptPayload: quickReceiptTarget?.payload ?? null,
+    settlementTarget: quickReceiptTarget?.settlementTarget ?? null,
     setFlash,
     onUnauthorized: () => router.replace('/admin/login?error=unauthorized')
   })
@@ -170,75 +183,127 @@ export default function AdminConsole({
     setIsAddOrderDialogOpen(true)
   }
 
-  function openAddOrderDialog() {
+  function handleAddTableOrder(tableId: string) {
     orderComposer.reset()
+    orderComposer.setOrderType('table')
+    orderComposer.setSelectedTableId(tableId)
     setFlash(null)
-    setIsCreateMenuOpen(false)
     setIsAddOrderDialogOpen(true)
   }
 
+  function openAddOrderDialog() {
+    orderComposer.reset()
+    setFlash(null)
+    setIsAddOrderDialogOpen(true)
+  }
+
+  function handleOpenTableReceipt(
+    tableId: string,
+    tableLabel: string,
+    session: AdminOverviewData['sessions'][number],
+    orders: AdminOrder[]
+  ) {
+    setQuickReceiptTarget({
+      label: tableLabel,
+      payload: buildReceiptPayloadForOrders({
+        guestName: session.guest_name,
+        orders,
+        receiptSettings
+      }),
+      settlementTarget: {
+        kind: 'table',
+        id: tableId,
+        label: tableLabel,
+        guestName: session.guest_name,
+        guestPhone: session.guest_phone,
+        orders
+      }
+    })
+  }
+
+  function handleOpenOutCheckReceipt(outCheck: AdminOutCheck) {
+    const label = `Out check ${outCheck.id.slice(0, 8)}`
+
+    setQuickReceiptTarget({
+      label,
+      payload: buildReceiptPayloadForOrders({
+        guestName: outCheck.customer_name,
+        orders: outCheck.orders,
+        receiptSettings
+      }),
+      settlementTarget: {
+        kind: 'outCheck',
+        id: outCheck.id,
+        label,
+        guestName: outCheck.customer_name,
+        guestPhone: outCheck.customer_phone,
+        orders: outCheck.orders
+      }
+    })
+  }
+
+  function closeQuickReceiptDialog() {
+    quickReceiptPrint.resetReceiptPrint()
+    setQuickReceiptTarget(null)
+  }
+
+  const content = mode === 'tables' ? (
+    <TablesOperationsView
+      data={{
+        sessions: data.sessions,
+        tables,
+        ordersByTable,
+        outChecks: data.outChecks,
+        serviceRequestsByTable
+      }}
+      busy={{
+        isClearingTable: settlement.isClearingTable,
+        isClosingOutCheck: settlement.isClosingOutCheck,
+        pendingKotTableId: kotPrint.pendingTableId,
+        pendingReceiptOutCheckId: settlement.pendingReceiptOutCheckId
+      }}
+      actions={{
+        onAddOrder: openAddOrderDialog,
+        onAddTableOrder: handleAddTableOrder,
+        onCopyTableLink: async (tableId, tableLabel) => {
+          const path = activeCafeSlug
+            ? `/c/${activeCafeSlug}/table/${encodeURIComponent(tableId)}`
+            : `/table/${encodeURIComponent(tableId)}`
+          const href = `${window.location.origin}${path}`
+
+          try {
+            await navigator.clipboard.writeText(href)
+            setFlash({ tone: 'success', message: `${tableLabel} link copied.` })
+          } catch {
+            setFlash({ tone: 'error', message: 'Could not copy table link.' })
+          }
+        },
+        onAddOutCheckOrder: handleAddOutCheckOrder,
+        onCloseOutCheckRequest: settlement.requestCloseOutCheck,
+        onCloseTableRequest: (tableId, tableLabel, session, orders) => {
+          settlement.requestClearTable(tableId, tableLabel, session, orders)
+        },
+        onOpenKotDialog: kotPrint.openDialog,
+        onOpenOutCheckKotDialog: kotPrint.openOutCheckDialog,
+        onOpenOutCheckReceipt: handleOpenOutCheckReceipt,
+        onOpenTableReceipt: handleOpenTableReceipt
+      }}
+    />
+  ) : (
+    <OrdersOperationsView
+      activeOrders={activeOrders}
+      processedOrders={processedOrders}
+      orderMutations={orderMutations}
+      tableLabelById={tableLabelById}
+      onAddOrder={openAddOrderDialog}
+      onOpenOrderKotDialog={kotPrint.openOrderDialog}
+    />
+  )
+
   return (
     <div className="sectionStack">
-      <AdminConsoleHeader
-        createMenuRef={createMenuRef}
-        createMenuId={createMenuId}
-        isCreateMenuOpen={isCreateMenuOpen}
-        onCreateMenuToggle={() => setIsCreateMenuOpen((current) => !current)}
-        onAddOrder={openAddOrderDialog}
-      />
-
       {flash ? <FlashMessage tone={flash.tone}>{flash.message}</FlashMessage> : null}
-
-      <ActiveOrdersRail
-        orders={activeOrders}
-        orderMutations={orderMutations}
-      />
-      <ActiveServicePanel
-        data={{
-          sessions: data.sessions,
-          outChecks: data.outChecks,
-          ordersByTable,
-          serviceRequestsByTable,
-          tableLabelById
-        }}
-        ui={{
-          expandedTableId,
-          expandedOutCheckId,
-          openTableMenuId,
-          openOutCheckMenuId
-        }}
-        refs={{ tableMenuRef, outCheckMenuRef }}
-        busy={{
-          isClearingTable: settlement.isClearingTable,
-          isClosingOutCheck: settlement.isClosingOutCheck,
-          pendingKotTableId: kotPrint.pendingTableId,
-          pendingReceiptOutCheckId: settlement.pendingReceiptOutCheckId
-        }}
-        actions={{
-          onExpandedTableChange: setExpandedTableId,
-          onExpandedOutCheckChange: setExpandedOutCheckId,
-          onOpenTableMenuChange: setOpenTableMenuId,
-          onOpenOutCheckMenuChange: setOpenOutCheckMenuId,
-          onClearTableRequest: (tableId, tableLabel, session, orders) => {
-            setOpenTableMenuId(null)
-            settlement.requestClearTable(tableId, tableLabel, session, orders)
-          },
-          onOpenKotDialog: kotPrint.openDialog,
-          onAddOutCheckOrder: (outCheck) => {
-            setOpenOutCheckMenuId(null)
-            handleAddOutCheckOrder(outCheck)
-          },
-          onOpenOutCheckReceipt: (outCheckId) => {
-            setOpenOutCheckMenuId(null)
-            void settlement.openOutCheckReceipt(outCheckId)
-          },
-          onCloseOutCheckRequest: (outCheckId) => {
-            setOpenOutCheckMenuId(null)
-            settlement.requestCloseOutCheck(outCheckId)
-          }
-        }}
-        controls={{ orderMutations }}
-      />
+      {content}
       <RemoveOrderItemDialog
         target={orderMutations.removeOrderItemTarget}
         isRemoving={orderMutations.isRemovingOrderItem}
@@ -247,7 +312,7 @@ export default function AdminConsole({
       />
 
       <KotPrintDialog
-        session={kotPrint.targetSession}
+        guestName={kotPrint.targetGuestName}
         orders={kotPrint.targetOrders}
         tableLabel={kotPrint.targetTableLabel}
         pendingTableId={kotPrint.pendingTableId}
@@ -257,6 +322,17 @@ export default function AdminConsole({
         onLaunchPrint={(platform) => void kotPrint.launchPrint(platform)}
         onPrintWindows={() => void kotPrint.printOnWindows()}
         onFrameLoad={kotPrint.handleFrameLoad}
+      />
+
+      <ReceiptPrintDialog
+        target={quickReceiptTarget}
+        isOpeningReceipt={quickReceiptPrint.isOpeningReceipt}
+        launchMessage={quickReceiptPrint.receiptLaunchMessage}
+        printFrameUrl={quickReceiptPrint.receiptPrintFrameUrl}
+        onClose={closeQuickReceiptDialog}
+        onLaunchPrint={(platform) => void quickReceiptPrint.launchReceiptPrint(platform)}
+        onPrintWindows={() => void quickReceiptPrint.printReceiptOnWindows()}
+        onFrameLoad={quickReceiptPrint.handleReceiptFrameLoad}
       />
 
       <SettlementDialogs workflow={settlement} />

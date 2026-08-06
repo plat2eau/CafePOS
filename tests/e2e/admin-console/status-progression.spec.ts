@@ -21,15 +21,14 @@ test('admin progresses a table order through kitchen statuses', async ({
   })
 
   await loginAdminInBrowser(page)
-  await expect(page.getByText('Kitchen Status Guest', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Details' }).first().click()
-  await expect(page.getByRole('button', { name: 'placed' }).first()).toBeDisabled()
+  await expect(page.getByText(/Kitchen Status Guest/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /to Placed/ }).first()).toBeDisabled()
 
-  await page.getByRole('button', { name: 'preparing' }).first().click()
+  await page.getByRole('button', { name: /to Preparing/ }).first().click()
   await expect(page.getByText('Order status updated.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'preparing' }).first()).toBeDisabled()
+  await expect(page.getByRole('button', { name: /to Preparing/ }).first()).toBeDisabled()
 
-  await page.getByRole('button', { name: 'served' }).first().click()
+  await page.getByRole('button', { name: /to Served/ }).first().click()
   await expect(page.getByText('Order status updated.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'served' }).first()).toBeDisabled()
+  await expect(page.getByRole('button', { name: /to Served/ }).first()).toBeDisabled()
 })

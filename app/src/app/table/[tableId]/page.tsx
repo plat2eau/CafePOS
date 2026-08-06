@@ -6,6 +6,7 @@ import {
 } from '@/app/table/[tableId]/actions'
 import { buildTableReceiptPayload } from '@/features/table-page/receipt'
 import { TableOrderingPageView } from '@/features/table-page/TableOrderingPageView'
+import '@/features/table-page/customer.css'
 import { getAdminAuthContext } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 import {
@@ -50,6 +51,7 @@ export default async function TablePage({ params, searchParams }: TablePageProps
     activeOrdererName,
     guestName: activeSession?.guest_name,
     orders,
+    receiptSettings: orderingData.receiptSettings,
     tableId
   })
 
@@ -63,9 +65,9 @@ export default async function TablePage({ params, searchParams }: TablePageProps
       isCurrentGuestSession={isCurrentGuestSession}
       placed={placed}
       receiptPayload={receiptPayload}
-      serviceRequestAction={createServiceRequestForTable.bind(null, tableId)}
-      sessionAction={createOrRefreshTableSession.bind(null, tableId)}
-      placeOrderAction={placeOrderForTable.bind(null, tableId)}
+      serviceRequestAction={createServiceRequestForTable.bind(null, tableId, null)}
+      sessionAction={createOrRefreshTableSession.bind(null, tableId, null)}
+      placeOrderAction={placeOrderForTable.bind(null, tableId, null)}
       tab={tab}
       tableId={tableId}
     />

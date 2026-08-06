@@ -1,12 +1,12 @@
 import AdminTabsClient from '@/components/AdminTabsClient'
-import { requireAdminAuth } from '@/lib/admin-auth'
+import { requireAdminAuth, withAdminAuthRedirect } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 
 export default async function AdminTabsPage() {
-  const [, initialData] = await Promise.all([
-    requireAdminAuth(),
-    backend.tabs.getTabs()
-  ])
+  const initialData = await withAdminAuthRedirect(async () => {
+    await requireAdminAuth()
+    return backend.tabs.getTabs()
+  })
 
   return (
     <main>

@@ -18,6 +18,31 @@ import type { AdminAuthContext } from '@/lib/admin-auth'
 import type { Database } from '@/lib/database.types'
 import type { SchemaReadinessReport } from '@/lib/schema-readiness'
 import type { TableOrderIdentity } from '@/lib/table-session'
+import type {
+  CafeAccount,
+  CafeSettings,
+  PublicReceiptSettings,
+  AdminProfileUpdateRequest,
+  UpdateCafeSettingsRequest
+} from '@cafepos/backend-contract'
+import type {
+  AdminMenuCategory as ManagedMenuCategory,
+  AdminMenuItem as ManagedMenuItem,
+  AdminStaffMember,
+  MenuCategoryOrderRequest,
+  MenuCategoryRequest,
+  MenuCategoryStatusRequest,
+  MenuItemAvailabilityRequest,
+  MenuItemOrderRequest,
+  MenuItemRequest,
+  AdminTable as ManagedTable,
+  TableRequest,
+  TableStatusRequest,
+  StaffInviteRequest,
+  StaffCreateRequest,
+  StaffRoleRequest,
+  StaffStatusRequest
+} from '@cafepos/backend-contract'
 
 export type DashboardRangeInput = {
   fromTimestamp?: number | string | null
@@ -47,16 +72,123 @@ export type AdminBackend = {
   getSchemaReadinessReport(): Promise<SchemaReadinessReport>
 }
 
+export type CafeSettingsBackend = {
+  getAccount(): Promise<CafeAccount>
+  getSettings(): Promise<CafeSettings>
+  updateSettings(input: UpdateCafeSettingsRequest): Promise<UpdateCafeSettingsResult>
+}
+
+export type UpdateCafeSettingsResult =
+  | {
+      ok: true
+      settings: CafeSettings
+    }
+  | BackendMutationError
+
 export type AuthBackend = {
   getAdminContext(options?: GetAdminAuthContextOptions): Promise<AdminAuthContext | null>
   requireAdmin(): Promise<AdminAuthContext>
+  updateProfile(input: AdminProfileUpdateRequest): Promise<UpdateAdminProfileResult>
   verifySession(input: VerifyAdminSessionInput): Promise<VerifyAdminSessionResult>
 }
+
+export type UpdateAdminProfileResult =
+  | {
+      ok: true
+      auth: AdminAuthContext
+    }
+  | BackendMutationError
 
 export type MenuBackend = {
   getCategories(): Promise<AdminMenuCategory[]>
   getItems(): Promise<AdminMenuItem[]>
   getTables(): Promise<AdminTableOption[]>
+  getManagedTables(): Promise<ManagedTable[]>
+  createTable(input: TableRequest): Promise<TableMutationResult>
+  updateTable(input: UpdateManagedTableInput): Promise<TableMutationResult>
+  updateTableStatus(input: UpdateManagedTableStatusInput): Promise<TableMutationResult>
+  getManagedCategories(): Promise<ManagedMenuCategory[]>
+  createCategory(input: MenuCategoryRequest): Promise<MenuCategoryMutationResult>
+  updateCategory(input: UpdateMenuCategoryInput): Promise<MenuCategoryMutationResult>
+  updateCategoryOrder(input: MenuCategoryOrderRequest): Promise<MenuCategoryOrderMutationResult>
+  updateCategoryStatus(input: UpdateMenuCategoryStatusInput): Promise<MenuCategoryMutationResult>
+  getManagedItems(): Promise<ManagedMenuItem[]>
+  createItem(input: MenuItemRequest): Promise<MenuItemMutationResult>
+  updateItem(input: UpdateMenuItemInput): Promise<MenuItemMutationResult>
+  updateItemAvailability(input: UpdateMenuItemAvailabilityInput): Promise<MenuItemMutationResult>
+  updateItemOrder(input: MenuItemOrderRequest): Promise<MenuItemOrderMutationResult>
+}
+
+export type UpdateMenuCategoryInput = MenuCategoryRequest & {
+  categoryId: string
+}
+
+export type UpdateMenuCategoryStatusInput = MenuCategoryStatusRequest & {
+  categoryId: string
+}
+
+export type MenuCategoryMutationResult =
+  | {
+      ok: true
+      category: ManagedMenuCategory
+    }
+  | BackendMutationError
+
+export type MenuCategoryOrderMutationResult =
+  | {
+      ok: true
+    }
+  | BackendMutationError
+
+export type MenuItemOrderMutationResult =
+  | {
+      ok: true
+    }
+  | BackendMutationError
+
+export type UpdateMenuItemInput = MenuItemRequest & {
+  itemId: string
+}
+
+export type UpdateMenuItemAvailabilityInput = MenuItemAvailabilityRequest & {
+  itemId: string
+}
+
+export type MenuItemMutationResult =
+  | {
+      ok: true
+      item: ManagedMenuItem
+    }
+  | BackendMutationError
+
+export type UpdateManagedTableInput = TableRequest & {
+  tableId: string
+}
+
+export type UpdateManagedTableStatusInput = TableStatusRequest & {
+  tableId: string
+}
+
+export type TableMutationResult =
+  | {
+      ok: true
+      table: ManagedTable
+    }
+  | BackendMutationError
+
+export type StaffMembershipMutationResult =
+  | {
+      ok: true
+      staffMember: AdminStaffMember
+    }
+  | BackendMutationError
+
+export type UpdateStaffRoleInput = StaffRoleRequest & {
+  membershipId: string
+}
+
+export type UpdateStaffStatusInput = StaffStatusRequest & {
+  membershipId: string
 }
 
 export type TabsBackend = {
@@ -71,7 +203,7 @@ export type PurchasesBackend = {
   getVendors(): Promise<AdminVendor[]>
   getPurchaseItems(): Promise<AdminPurchaseItem[]>
   getPurchases(limit?: number): Promise<AdminPurchase[]>
-  getPurchasesData(): Promise<AdminPurchasesData>
+  getPurchasesData(input?: PurchasesDataInput): Promise<AdminPurchasesData>
   createVendor(input: CreateVendorInput): Promise<VendorMutationResult>
   updateVendorStatus(input: UpdateVendorStatusInput): Promise<VendorMutationResult>
   createPurchaseItem(input: CreatePurchaseItemInput): Promise<PurchaseItemMutationResult>
@@ -81,6 +213,19 @@ export type PurchasesBackend = {
   createPurchase(input: CreatePurchaseInput): Promise<PurchaseMutationResult>
   updatePurchase(input: UpdatePurchaseInput): Promise<PurchaseMutationResult>
   deletePurchase(input: DeletePurchaseInput): Promise<PurchaseMutationResult>
+}
+
+export type PurchasesDataInput = {
+  page?: number
+  pageSize?: number
+}
+
+export type StaffBackend = {
+  getStaff(): Promise<AdminStaffMember[]>
+  createStaff(input: StaffCreateRequest): Promise<StaffMembershipMutationResult>
+  inviteStaff(input: StaffInviteRequest): Promise<StaffMembershipMutationResult>
+  updateRole(input: UpdateStaffRoleInput): Promise<StaffMembershipMutationResult>
+  updateStatus(input: UpdateStaffStatusInput): Promise<StaffMembershipMutationResult>
 }
 
 export type RequestedTableOrderItem = {
@@ -120,6 +265,7 @@ export type CreateAdminOrderResult =
 
 export type CreateOrRefreshTableSessionInput = {
   tableId: string
+  cafeSlug?: string
   currentSessionId?: string
   orderIdentity: TableOrderIdentity
   providedPin?: string
@@ -140,6 +286,7 @@ export type CreateOrRefreshTableSessionResult =
 
 export type PlaceTableOrderInput = {
   tableId: string
+  cafeSlug?: string
   currentSessionId?: string
   storedIdentity: TableOrderIdentity | null
   requestedItems: RequestedTableOrderItem[]
@@ -159,6 +306,7 @@ export type PlaceTableOrderResult =
 
 export type CreateTableServiceRequestInput = {
   tableId: string
+  cafeSlug?: string
   currentSessionId?: string
   requestType: 'payment' | 'assistance'
   note: string
@@ -175,6 +323,7 @@ export type CreateTableServiceRequestResult =
 
 export type RestoreTableSessionInput = {
   tableId: string
+  cafeSlug?: string
   sessionId: string
 }
 
@@ -225,6 +374,8 @@ export type TableOrderingPageData = {
       | 'category_id'
       | 'name'
       | 'description'
+      | 'diet_type'
+      | 'image_url'
       | 'price_cents'
       | 'half_price_cents'
       | 'full_price_cents'
@@ -234,6 +385,7 @@ export type TableOrderingPageData = {
       | 'updated_at'
     >
   >
+  receiptSettings: PublicReceiptSettings | null
   orders: TableOrderingPageOrder[] | null
   ordersErrorMessage: string | null
   accessibleSessionId: string | null
@@ -242,6 +394,7 @@ export type TableOrderingPageData = {
 
 export type GetTableOrderingPageDataInput = {
   tableId: string
+  cafeSlug?: string
   currentSessionId?: string
   isAdminPreview: boolean
 }
@@ -259,7 +412,7 @@ export type BackendMutationError = {
 }
 
 export type UpdateOrderStatusInput = {
-  tableId: string
+  tableId?: string | null
   orderId: string
   nextStatus: OrderStatus
   now?: string
@@ -469,10 +622,12 @@ export type OutChecksBackend = {
 export type Backend = {
   admin: AdminBackend
   auth: AuthBackend
+  cafeSettings: CafeSettingsBackend
   orders: OrdersBackend
   tableSessions: TableSessionsBackend
   outChecks: OutChecksBackend
   tabs: TabsBackend
   menu: MenuBackend
   purchases: PurchasesBackend
+  staff: StaffBackend
 }

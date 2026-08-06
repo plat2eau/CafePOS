@@ -2,8 +2,13 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { isKotPayload, type KotPayload } from '@/lib/kot-print'
 
 type KotTokenEnvelope = {
+  cafeId: string
   exp: number
   payload: KotPayload
+}
+
+type KotTokenOptions = {
+  cafeId: string
 }
 
 const kotTokenLifetimeMs = 1000 * 60 * 10
@@ -30,8 +35,9 @@ function sign(value: string) {
   return createHmac('sha256', getKotSigningSecret()).update(value).digest('base64url')
 }
 
-export function createKotToken(payload: KotPayload) {
+export function createKotToken(payload: KotPayload, options: KotTokenOptions) {
   const envelope: KotTokenEnvelope = {
+    cafeId: options.cafeId,
     exp: Date.now() + kotTokenLifetimeMs,
     payload
   }
@@ -62,7 +68,12 @@ export function verifyKotToken(token: string) {
   try {
     const parsed = JSON.parse(fromBase64Url(encodedEnvelope)) as KotTokenEnvelope
 
-    if (parsed.exp < Date.now() || !isKotPayload(parsed.payload)) {
+    if (
+      typeof parsed.cafeId !== 'string' ||
+      parsed.cafeId.trim().length === 0 ||
+      parsed.exp < Date.now() ||
+      !isKotPayload(parsed.payload)
+    ) {
       return null
     }
 

@@ -1,26 +1,45 @@
 import type { RefObject } from 'react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import SearchBar from '@/components/SearchBar'
-import type { CategorySection } from './types'
+import type { DietFilter } from './types'
+
+const dietFilterOptions: Array<{ label: string; value: Exclude<DietFilter, 'all'> }> = [
+  { label: 'Veg', value: 'veg' },
+  { label: 'Non Veg', value: 'non-veg' },
+  { label: 'Egg', value: 'egg' }
+]
 
 type GuestMenuSearchProps = {
   searchBarWrapRef: RefObject<HTMLDivElement | null>
-  mobileNavigatorInnerRef: RefObject<HTMLDivElement | null>
   searchQuery: string
-  activeCategoryId: string
-  categorySections: CategorySection[]
+  dietFilter: DietFilter
+  onDietFilterChange: (value: DietFilter) => void
   onSearchChange: (value: string) => void
-  onJumpToCategory: (categoryId: string, anchorId: string) => void
+}
+
+function DietFilterIcon({ dietType }: { dietType: Exclude<DietFilter, 'all'> }) {
+  const colorClassName =
+    dietType === 'veg'
+      ? 'text-[#2f8f4e]'
+      : dietType === 'egg'
+        ? 'text-[#b7791f]'
+        : 'text-[#9f3e2d]'
+
+  return (
+    <span
+      className={`relative size-3.5 shrink-0 rounded-[3px] border border-current after:absolute after:inset-[2.5px] after:rounded-full after:bg-current ${colorClassName}`}
+      aria-hidden="true"
+    />
+  )
 }
 
 export function GuestMenuSearch({
   searchBarWrapRef,
-  mobileNavigatorInnerRef,
   searchQuery,
-  activeCategoryId,
-  categorySections,
-  onSearchChange,
-  onJumpToCategory
+  dietFilter,
+  onDietFilterChange,
+  onSearchChange
 }: GuestMenuSearchProps) {
   return (
     <div className="menuSearchBarWrap" ref={searchBarWrapRef}>
@@ -30,26 +49,30 @@ export function GuestMenuSearch({
         value={searchQuery}
         onChange={onSearchChange}
       >
-        {categorySections.length > 1 ? (
-          <nav className="menuFloatingNavigator sm:hidden" aria-label="Menu sections">
-            <div className="menuFloatingNavigatorInner" ref={mobileNavigatorInnerRef}>
-              {categorySections.map((category) => (
+        <div className="menuFloatingNavigator" aria-label="Diet filters">
+          <div className="menuFloatingNavigatorInner">
+            {dietFilterOptions.map((option) => {
+              const isActive = dietFilter === option.value
+
+              return (
                 <Button
-                  key={category.id}
-                  className={`menuFloatingNavigatorPill ${activeCategoryId === category.id ? 'isActive' : ''}`}
+                  key={option.value}
+                  className={`menuFloatingNavigatorPill ${isActive ? 'isActive' : ''}`}
                   size="sm"
-                  variant={activeCategoryId === category.id ? 'default' : 'secondary'}
+                  variant={isActive ? 'default' : 'secondary'}
                   type="button"
-                  data-category-id={category.id}
-                  aria-current={activeCategoryId === category.id ? 'true' : undefined}
-                  onClick={() => onJumpToCategory(category.id, category.anchorId)}
+                  aria-pressed={isActive}
+                  aria-label={isActive ? `Clear ${option.label} filter` : `Show ${option.label} items`}
+                  onClick={() => onDietFilterChange(isActive ? 'all' : option.value)}
                 >
-                  {category.name}
+                  <DietFilterIcon dietType={option.value} />
+                  {option.label}
+                  {isActive ? <X className="size-3.5 shrink-0" aria-hidden="true" /> : null}
                 </Button>
-              ))}
-            </div>
-          </nav>
-        ) : null}
+              )
+            })}
+          </div>
+        </div>
       </SearchBar>
     </div>
   )

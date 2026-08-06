@@ -53,19 +53,14 @@ Seed development data:
 npm run db:seed -w service
 ```
 
-Validate menu/table JSON config:
+Validate menu/table JSON config used for new cafe provisioning:
 
 ```powershell
 npm run config:validate -w service
 ```
 
-Sync menu/table JSON config into Postgres:
-
-```powershell
-npm run config:sync -w service
-```
-
-Config lives in `service/config/tables.json` and `service/config/menu.json`. Sync is explicit and idempotent; missing tables are deactivated, missing menu items are marked unavailable, and categories are upserted but not deleted so historical orders remain valid.
+Config lives in `service/config/tables.json` and `service/config/menu.json`.
+It is consumed by development seeds and cafe provisioning; there is no manual production sync command.
 
 Check migration status:
 

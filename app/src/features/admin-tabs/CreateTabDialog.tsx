@@ -1,13 +1,10 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { LoadingButton } from '@/components/ui/loading-button'
+import {
+  ManagementDrawer,
+  ManagementDrawerFooter,
+  ManagementFormField
+} from '@/features/management-ui'
 
 type CreateTabDialogProps = {
   open: boolean
@@ -31,37 +28,31 @@ export function CreateTabDialog({
   onSubmit
 }: CreateTabDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => !isCreating && onOpenChange(nextOpen)}>
-      <DialogContent>
-        <DialogHeader>
-          <p className="eyebrow">New tab</p>
-          <DialogTitle>Create tab account</DialogTitle>
-          <DialogDescription>
-            Add the customer name and phone number used to find this tab later.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="sectionStack compact">
-          <div className="formField">
-            <label htmlFor="tab-name">Name</label>
-            <Input
-              id="tab-name"
-              type="text"
-              value={name}
-              onChange={(event) => onNameChange(event.target.value)}
-            />
-          </div>
-          <div className="formField">
-            <label htmlFor="tab-phone">Phone number</label>
-            <Input
-              id="tab-phone"
-              type="tel"
-              inputMode="tel"
-              value={phone}
-              onChange={(event) => onPhoneChange(event.target.value)}
-            />
-          </div>
-        </div>
-        <DialogFooter>
+    <ManagementDrawer
+      open={open}
+      onOpenChange={(nextOpen) => !isCreating && onOpenChange(nextOpen)}
+      title="Create tab account"
+      description="Add the customer name and phone number used to find this tab later."
+    >
+      <div className="flex min-h-full flex-col gap-4">
+        <ManagementFormField htmlFor="tab-name" label="Name" description="Customer name shown in the tabs list.">
+          <Input
+            id="tab-name"
+            type="text"
+            value={name}
+            onChange={(event) => onNameChange(event.target.value)}
+          />
+        </ManagementFormField>
+        <ManagementFormField htmlFor="tab-phone" label="Phone number" description="Number used to find this tab later.">
+          <Input
+            id="tab-phone"
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={(event) => onPhoneChange(event.target.value)}
+          />
+        </ManagementFormField>
+        <ManagementDrawerFooter>
           <LoadingButton
             size="form"
             type="button"
@@ -71,8 +62,8 @@ export function CreateTabDialog({
           >
             Create tab
           </LoadingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ManagementDrawerFooter>
+      </div>
+    </ManagementDrawer>
   )
 }

@@ -14,7 +14,7 @@ const sectionCardVariants = cva(
         success:
           'bg-[radial-gradient(circle_at_top_right,var(--success-glow),transparent_34%),linear-gradient(135deg,var(--success-surface-start),var(--success-surface-end))]',
         warning:
-          'bg-[radial-gradient(circle_at_top_right,rgba(176,76,61,0.12),transparent_34%),rgba(255,251,248,0.94)]'
+          'border-amber-700/25 bg-amber-50 text-amber-950 [&_p]:text-amber-950/75 dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-yellow-50 dark:[&_p]:text-yellow-50/80'
       },
       density: {
         default: 'rounded-[18px] p-[clamp(18px,2.8vw,24px)]',

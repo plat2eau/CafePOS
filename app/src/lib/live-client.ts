@@ -54,8 +54,14 @@ export function getAdminLiveTicketPath() {
   return '/api/live/admin-ticket'
 }
 
-export function getTableLiveTicketPath(tableId: string) {
-  return `/api/live/tables/${encodeURIComponent(tableId)}/ticket`
+export function getTableLiveTicketPath(tableId: string, cafeSlug?: string) {
+  const params = new URLSearchParams()
+
+  if (cafeSlug) {
+    params.set('cafeSlug', cafeSlug)
+  }
+
+  return `/api/live/tables/${encodeURIComponent(tableId)}/ticket${params.size > 0 ? `?${params}` : ''}`
 }
 
 function getConnection(ticketPath: string) {
@@ -293,9 +299,12 @@ export function useLiveSocket({
     const connection = getConnection(ticketPath)
     const subscriber = subscriberRef.current
     connection.subscribers.add(subscriber)
-    void connect(connection)
+    const connectTimeoutId = window.setTimeout(() => {
+      void connect(connection)
+    }, 0)
 
     return () => {
+      window.clearTimeout(connectTimeoutId)
       connection.subscribers.delete(subscriber)
       closeConnectionIfIdle(connection)
     }

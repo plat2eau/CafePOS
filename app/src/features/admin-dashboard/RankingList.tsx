@@ -1,6 +1,7 @@
 import { EmptyStateCard } from '@/components/AppCards'
 import { SectionCard } from '@/components/ui/section-card'
 import { SummaryRow } from '@/components/ui/summary-row'
+import { SurfaceCard } from '@/components/ui/surface-card'
 import type { AdminDashboardTopItem } from '@/lib/admin-data'
 import { renderBarWidth, toPrice } from './helpers'
 
@@ -30,7 +31,7 @@ export function RankingList({
       <h2>{title}</h2>
       <p>{description}</p>
 
-      <div className="stack">
+      <div className="contentStack">
         {items.length === 0 ? (
           <EmptyStateCard
             eyebrow="No sales yet"
@@ -42,10 +43,7 @@ export function RankingList({
             const value = metricLabel === 'quantity' ? item.quantity : item.revenueCents
 
             return (
-              <div
-                key={`${item.itemName}-${index}`}
-                className="rounded-2xl border border-[var(--border)] bg-[var(--card-bg)] p-4"
-              >
+              <SurfaceCard key={`${item.itemName}-${index}`}>
                 <SummaryRow>
                   <strong>{item.itemName}</strong>
                   <span>{metricLabel === 'quantity' ? `${item.quantity} sold` : toPrice(item.revenueCents)}</span>
@@ -66,7 +64,7 @@ export function RankingList({
                     <span>{item.quantity}</span>
                   </SummaryRow>
                 </div>
-              </div>
+              </SurfaceCard>
             )
           })
         )}

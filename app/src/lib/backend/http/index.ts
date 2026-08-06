@@ -1,8 +1,10 @@
 import 'server-only'
 
 import { cookies } from 'next/headers'
+import { cache } from 'react'
 import {
   accessTokenCookieName,
+  activeCafeCookieName,
   getAdminCookieOptions,
   refreshTokenCookieName
 } from '@/lib/admin-auth'
@@ -13,9 +15,16 @@ import type {
   ClearTableSessionResult,
   DashboardRangeInput,
   DeletePurchaseInput,
+  MenuCategoryOrderMutationResult,
+  MenuCategoryMutationResult,
+  MenuItemOrderMutationResult,
+  MenuItemMutationResult,
   PurchaseItemMutationResult,
   PurchaseMutationResult,
   RestoreTableSessionResult,
+  TableMutationResult,
+  StaffMembershipMutationResult,
+  UpdateCafeSettingsResult,
   UpdateOrderItemResult,
   UpdateOrderStatusResult,
   UpdatePurchaseInput,
@@ -33,7 +42,7 @@ function notMigrated(method: string): () => Promise<never> {
   }
 }
 
-async function getAdminAccessToken(): Promise<string> {
+const getAdminSessionContext = cache(async () => {
   const cookieStore = await cookies()
   const accessToken = cookieStore.get(accessTokenCookieName)?.value
   const refreshToken = cookieStore.get(refreshTokenCookieName)?.value
@@ -70,7 +79,35 @@ async function getAdminAccessToken(): Promise<string> {
     }
   }
 
-  return result.refreshedSession?.accessToken ?? accessToken
+  return {
+    accessToken: result.refreshedSession?.accessToken ?? accessToken,
+    auth: result.auth
+  }
+})
+
+async function getAdminAccessToken(): Promise<string> {
+  return (await getAdminSessionContext()).accessToken
+}
+
+async function getAdminRequestContext(): Promise<{
+  accessToken: string
+  cafeId?: string
+  cafeSlug?: string
+}> {
+  const cookieStore = await cookies()
+  const session = await getAdminSessionContext()
+  const cafeId = cookieStore.get(activeCafeCookieName)?.value
+  const membership = cafeId
+    ? (session.auth.memberships ?? []).find(
+        (item) => item.cafe.id === cafeId && item.status === 'active'
+      )
+    : null
+
+  return {
+    accessToken: session.accessToken,
+    cafeId,
+    cafeSlug: membership?.cafe.slug ?? session.auth.activeCafe?.slug
+  }
 }
 
 function toMutationError(error: BackendHttpError): BackendMutationError {
@@ -87,21 +124,84 @@ export function createHttpBackend(): Backend {
 
   return {
     admin: {
-      getOverview: async () => client.getAdminOverview(await getAdminAccessToken()) as never,
-      getDashboard: async (input?: DashboardRangeInput) =>
-        client.getAdminDashboard(await getAdminAccessToken(), input) as never,
+      getOverview: async () => {
+        const context = await getAdminRequestContext()
+        return client.getAdminOverview(context.accessToken, { cafeId: context.cafeId }) as never
+      },
+      getDashboard: async (input?: DashboardRangeInput) => {
+        const context = await getAdminRequestContext()
+        return client.getAdminDashboard(
+          context.accessToken,
+          { ...input, cafeId: context.cafeId }
+        ) as never
+      },
       getSchemaReadinessReport: async () =>
         client.getSchemaReadinessReport(await getAdminAccessToken()) as never
     },
     auth: {
       getAdminContext: notMigrated('auth.getAdminContext'),
       requireAdmin: notMigrated('auth.requireAdmin'),
+      updateProfile: async (input) => {
+        try {
+          const response = await client.updateAdminProfile(await getAdminAccessToken(), input)
+          return {
+            ok: true,
+            auth: response.auth
+          }
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
       verifySession: notMigrated('auth.verifySession')
+    },
+    cafeSettings: {
+      getAccount: async () => {
+        const context = await getAdminRequestContext()
+        const response = await client.getCafeAccount(
+          context.accessToken,
+          { cafeId: context.cafeId }
+        )
+
+        return response.account
+      },
+      getSettings: async () => {
+        const context = await getAdminRequestContext()
+        const response = await client.getCafeSettings(
+          context.accessToken,
+          { cafeId: context.cafeId }
+        )
+
+        return response.settings
+      },
+      updateSettings: async (input): Promise<UpdateCafeSettingsResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          const response = await client.updateCafeSettings(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+
+          return {
+            ok: true,
+            settings: response.settings
+          }
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      }
     },
     orders: {
       createAdminOrder: async (input): Promise<CreateAdminOrderResult> => {
         try {
-          return (await client.createAdminOrder(await getAdminAccessToken(), input)) as CreateAdminOrderResult
+          const context = await getAdminRequestContext()
+          return (await client.createAdminOrder(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )) as CreateAdminOrderResult
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
           throw error
@@ -109,6 +209,7 @@ export function createHttpBackend(): Backend {
       },
       placeTableOrder: (input) =>
         client.placeTableOrder({
+          cafeSlug: input.cafeSlug,
           tableId: input.tableId,
           currentSessionId: input.currentSessionId,
           storedIdentity: input.storedIdentity,
@@ -117,11 +218,16 @@ export function createHttpBackend(): Backend {
         }),
       updateStatus: async (input): Promise<UpdateOrderStatusResult> => {
         try {
-          await client.updateAdminOrderStatus(await getAdminAccessToken(), {
-            tableId: input.tableId,
-            orderId: input.orderId,
-            nextStatus: input.nextStatus
-          })
+          const context = await getAdminRequestContext()
+          await client.updateAdminOrderStatus(
+            context.accessToken,
+            {
+              tableId: input.tableId,
+              orderId: input.orderId,
+              nextStatus: input.nextStatus
+            },
+            { cafeId: context.cafeId }
+          )
           return { ok: true }
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -130,7 +236,75 @@ export function createHttpBackend(): Backend {
       },
       updateItem: async (input): Promise<UpdateOrderItemResult> => {
         try {
-          return (await client.updateAdminOrderItem(await getAdminAccessToken(), input)) as UpdateOrderItemResult
+          const context = await getAdminRequestContext()
+          return (await client.updateAdminOrderItem(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )) as UpdateOrderItemResult
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      }
+    },
+    staff: {
+      getStaff: async () => {
+        const context = await getAdminRequestContext()
+        const response = await client.getAdminStaff(
+          context.accessToken,
+          { cafeId: context.cafeId }
+        )
+
+        return response.staff
+      },
+      createStaff: async (input): Promise<StaffMembershipMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.createStaff(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      inviteStaff: async (input): Promise<StaffMembershipMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.inviteStaff(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateRole: async (input): Promise<StaffMembershipMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateStaffRole(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateStatus: async (input): Promise<StaffMembershipMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateStaffStatus(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
           throw error
@@ -140,12 +314,14 @@ export function createHttpBackend(): Backend {
     tableSessions: {
       createOrRefreshSession: (input) =>
         client.createOrRefreshTableSession(input.tableId, {
+          cafeSlug: input.cafeSlug,
           currentSessionId: input.currentSessionId,
           orderIdentity: input.orderIdentity,
           providedPin: input.providedPin || undefined
         }),
       createServiceRequest: (input) =>
         client.createTableServiceRequest(input.tableId, {
+          cafeSlug: input.cafeSlug,
           currentSessionId: input.currentSessionId,
           requestType: input.requestType,
           note: input.note
@@ -153,6 +329,7 @@ export function createHttpBackend(): Backend {
       restoreSession: async (input): Promise<RestoreTableSessionResult> => {
         try {
           const result = await client.restoreTableSession(input.tableId, {
+            cafeSlug: input.cafeSlug,
             sessionId: input.sessionId
           })
 
@@ -181,7 +358,12 @@ export function createHttpBackend(): Backend {
       },
       clearSession: async (input): Promise<ClearTableSessionResult> => {
         try {
-          await client.clearTableSession(await getAdminAccessToken(), input)
+          const context = await getAdminRequestContext()
+          await client.clearTableSession(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
           return { ok: true }
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -193,7 +375,12 @@ export function createHttpBackend(): Backend {
     outChecks: {
       getReceipt: async (input) => {
         try {
-          return await client.getOutCheckReceipt(await getAdminAccessToken(), input)
+          const context = await getAdminRequestContext()
+          return await client.getOutCheckReceipt(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
           throw error
@@ -201,7 +388,12 @@ export function createHttpBackend(): Backend {
       },
       closeOutCheck: async (input) => {
         try {
-          await client.closeOutCheck(await getAdminAccessToken(), input)
+          const context = await getAdminRequestContext()
+          await client.closeOutCheck(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
           return { ok: true }
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -210,7 +402,12 @@ export function createHttpBackend(): Backend {
       },
       transferOutCheckToTab: async (input) => {
         try {
-          await client.transferOutCheckToTab(await getAdminAccessToken(), input)
+          const context = await getAdminRequestContext()
+          await client.transferOutCheckToTab(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
           return { ok: true }
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -219,10 +416,18 @@ export function createHttpBackend(): Backend {
       }
     },
     tabs: {
-      getTabs: async () => client.getTabs(await getAdminAccessToken()) as never,
+      getTabs: async () => {
+        const context = await getAdminRequestContext()
+        return client.getTabs(context.accessToken, { cafeId: context.cafeId }) as never
+      },
       getTabDetail: async (tabId) => {
         try {
-          return await client.getTabDetail(await getAdminAccessToken(), { tabId }) as never
+          const context = await getAdminRequestContext()
+          return await client.getTabDetail(
+            context.accessToken,
+            { tabId },
+            { cafeId: context.cafeId }
+          ) as never
         } catch (error) {
           if (error instanceof BackendHttpError && error.status === 404) return null
           throw error
@@ -230,7 +435,12 @@ export function createHttpBackend(): Backend {
       },
       createTab: async (input) => {
         try {
-          return await client.createTab(await getAdminAccessToken(), input) as never
+          const context = await getAdminRequestContext()
+          return await client.createTab(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          ) as never
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
           throw error
@@ -238,7 +448,12 @@ export function createHttpBackend(): Backend {
       },
       addPayment: async (input) => {
         try {
-          return await client.addTabPayment(await getAdminAccessToken(), input) as never
+          const context = await getAdminRequestContext()
+          return await client.addTabPayment(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          ) as never
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
           throw error
@@ -246,7 +461,12 @@ export function createHttpBackend(): Backend {
       },
       transferTableSessionToTab: async (input) => {
         try {
-          await client.transferTableSessionToTab(await getAdminAccessToken(), input)
+          const context = await getAdminRequestContext()
+          await client.transferTableSessionToTab(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
           return { ok: true }
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -255,19 +475,218 @@ export function createHttpBackend(): Backend {
       }
     },
     menu: {
-      getCategories: async () => client.getMenuCategories() as never,
-      getItems: async () => client.getMenuItems() as never,
-      getTables: async () => client.getTables() as never
+      getCategories: async () => {
+        const context = await getAdminRequestContext()
+        return client.getMenuCategories({ cafeSlug: context.cafeSlug }) as never
+      },
+      getItems: async () => {
+        const context = await getAdminRequestContext()
+        return client.getMenuItems({ cafeSlug: context.cafeSlug }) as never
+      },
+      getTables: async () => {
+        const context = await getAdminRequestContext()
+        return client.getTables({ cafeSlug: context.cafeSlug }) as never
+      },
+      getManagedTables: async () => {
+        const context = await getAdminRequestContext()
+        const response = await client.getAdminTables(
+          context.accessToken,
+          { cafeId: context.cafeId }
+        )
+
+        return response.tables
+      },
+      createTable: async (input): Promise<TableMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.createTable(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateTable: async (input): Promise<TableMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateTable(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateTableStatus: async (input): Promise<TableMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateTableStatus(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      getManagedCategories: async () => {
+        const context = await getAdminRequestContext()
+        const response = await client.getAdminMenuCategories(
+          context.accessToken,
+          { cafeId: context.cafeId }
+        )
+
+        return response.categories
+      },
+      createCategory: async (input): Promise<MenuCategoryMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.createMenuCategory(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateCategory: async (input): Promise<MenuCategoryMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateMenuCategory(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateCategoryOrder: async (input): Promise<MenuCategoryOrderMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateMenuCategoryOrder(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateCategoryStatus: async (input): Promise<MenuCategoryMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateMenuCategoryStatus(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      getManagedItems: async () => {
+        const context = await getAdminRequestContext()
+        const response = await client.getAdminMenuItems(
+          context.accessToken,
+          { cafeId: context.cafeId }
+        )
+
+        return response.items
+      },
+      createItem: async (input): Promise<MenuItemMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.createMenuItem(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateItem: async (input): Promise<MenuItemMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateMenuItem(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateItemAvailability: async (input): Promise<MenuItemMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateMenuItemAvailability(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      },
+      updateItemOrder: async (input): Promise<MenuItemOrderMutationResult> => {
+        try {
+          const context = await getAdminRequestContext()
+          return await client.updateMenuItemOrder(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )
+        } catch (error) {
+          if (error instanceof BackendHttpError) return toMutationError(error)
+          throw error
+        }
+      }
     },
     purchases: {
-      getVendors: async () => client.getVendors(await getAdminAccessToken()) as never,
-      getPurchaseItems: async () => client.getPurchaseItems(await getAdminAccessToken()) as never,
+      getVendors: async () => {
+        const context = await getAdminRequestContext()
+        return client.getVendors(context.accessToken, { cafeId: context.cafeId }) as never
+      },
+      getPurchaseItems: async () => {
+        const context = await getAdminRequestContext()
+        return client.getPurchaseItems(context.accessToken, { cafeId: context.cafeId }) as never
+      },
       getPurchases: async (limit) =>
-        client.getPurchases(await getAdminAccessToken(), limit) as never,
-      getPurchasesData: async () => client.getPurchasesData(await getAdminAccessToken()) as never,
+      {
+        const context = await getAdminRequestContext()
+        return client.getPurchases(context.accessToken, limit, { cafeId: context.cafeId }) as never
+      },
+      getPurchasesData: async (input) => {
+        const context = await getAdminRequestContext()
+        return client.getPurchasesData(context.accessToken, {
+          ...input,
+          cafeId: context.cafeId
+        }) as never
+      },
       createVendor: async (input): Promise<VendorMutationResult> => {
         try {
-          return (await client.createVendor(await getAdminAccessToken(), input)) as VendorMutationResult
+          const context = await getAdminRequestContext()
+          return (await client.createVendor(
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
+          )) as VendorMutationResult
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
           throw error
@@ -277,9 +696,11 @@ export function createHttpBackend(): Backend {
         input: UpdateVendorStatusInput
       ): Promise<VendorMutationResult> => {
         try {
+          const context = await getAdminRequestContext()
           return (await client.updateVendorStatus(
-            await getAdminAccessToken(),
-            input
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
           )) as VendorMutationResult
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -288,9 +709,11 @@ export function createHttpBackend(): Backend {
       },
       createPurchaseItem: async (input): Promise<PurchaseItemMutationResult> => {
         try {
+          const context = await getAdminRequestContext()
           return (await client.createPurchaseItem(
-            await getAdminAccessToken(),
-            input
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
           )) as PurchaseItemMutationResult
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -301,9 +724,11 @@ export function createHttpBackend(): Backend {
         input: UpdatePurchaseItemStatusInput
       ): Promise<PurchaseItemMutationResult> => {
         try {
+          const context = await getAdminRequestContext()
           return (await client.updatePurchaseItemStatus(
-            await getAdminAccessToken(),
-            input
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
           )) as PurchaseItemMutationResult
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -312,9 +737,11 @@ export function createHttpBackend(): Backend {
       },
       createPurchase: async (input): Promise<PurchaseMutationResult> => {
         try {
+          const context = await getAdminRequestContext()
           return (await client.createPurchase(
-            await getAdminAccessToken(),
-            input
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
           )) as PurchaseMutationResult
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -323,9 +750,11 @@ export function createHttpBackend(): Backend {
       },
       updatePurchase: async (input: UpdatePurchaseInput): Promise<PurchaseMutationResult> => {
         try {
+          const context = await getAdminRequestContext()
           return (await client.updatePurchase(
-            await getAdminAccessToken(),
-            input
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
           )) as PurchaseMutationResult
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)
@@ -334,9 +763,11 @@ export function createHttpBackend(): Backend {
       },
       deletePurchase: async (input: DeletePurchaseInput): Promise<PurchaseMutationResult> => {
         try {
+          const context = await getAdminRequestContext()
           return (await client.deletePurchase(
-            await getAdminAccessToken(),
-            input
+            context.accessToken,
+            input,
+            { cafeId: context.cafeId }
           )) as PurchaseMutationResult
         } catch (error) {
           if (error instanceof BackendHttpError) return toMutationError(error)

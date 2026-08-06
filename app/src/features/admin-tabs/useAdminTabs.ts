@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { apiFetch } from '@/lib/api-client'
 import { fetchAdminTabDetailData, fetchAdminTabsData } from '@/lib/admin-api-client'
+import type { AdminTabsData } from '@/lib/admin-data'
 import { centsToInput, parsePriceToCents } from './helpers'
 import type { AdminTabsClientProps, FlashState } from './types'
 
 export function useAdminTabs({ initialData, initialDetail }: AdminTabsClientProps) {
+  const router = useRouter()
   const [data, setData] = useState(initialData)
   const [detail, setDetail] = useState(initialDetail)
   const [flash, setFlash] = useState<FlashState | null>(null)
@@ -22,6 +25,18 @@ export function useAdminTabs({ initialData, initialDetail }: AdminTabsClientProp
     () => data?.tabs.reduce((sum, tab) => sum + tab.due_cents, 0) ?? 0,
     [data]
   )
+
+  useEffect(() => {
+    setData(initialData)
+  }, [initialData])
+
+  useEffect(() => {
+    setDetail(initialDetail)
+
+    if (initialDetail) {
+      setPaymentAmount(centsToInput(initialDetail.tab.due_cents))
+    }
+  }, [initialDetail])
 
   async function refreshTabs() {
     const nextData = await fetchAdminTabsData()
@@ -64,7 +79,7 @@ export function useAdminTabs({ initialData, initialDetail }: AdminTabsClientProp
     setIsCreating(true)
     setFlash(null)
 
-    const result = await apiFetch<{ message?: string }>(
+    const result = await apiFetch<{ message?: string; tab?: AdminTabsData['tabs'][number] }>(
       '/api/admin/tabs',
       {
         method: 'POST',
@@ -88,7 +103,24 @@ export function useAdminTabs({ initialData, initialDetail }: AdminTabsClientProp
     setPhone('')
     setIsCreateOpen(false)
     setFlash({ tone: 'success', message: result.data?.message ?? 'Tab account created.' })
+
+    const createdTab = result.data?.tab
+
+    if (createdTab) {
+      setData((current) => {
+        if (!current || current.tabs.some((tab) => tab.id === createdTab.id)) {
+          return current
+        }
+
+        return {
+          ...current,
+          tabs: [createdTab, ...current.tabs]
+        }
+      })
+    }
+
     await refreshTabs()
+    router.refresh()
   }
 
   async function recordPayment() {
@@ -124,6 +156,7 @@ export function useAdminTabs({ initialData, initialDetail }: AdminTabsClientProp
     setIsPaymentOpen(false)
     setFlash({ tone: 'success', message: result.data?.message ?? 'Tab payment recorded.' })
     await refreshDetail(detail.tab.id)
+    router.refresh()
   }
 
   return {

@@ -66,6 +66,8 @@ export type AdminMenuItem = Pick<
   | 'category_id'
   | 'name'
   | 'description'
+  | 'diet_type'
+  | 'image_url'
   | 'price_cents'
   | 'half_price_cents'
   | 'full_price_cents'
@@ -114,6 +116,13 @@ export type AdminPurchase = {
   lines: AdminPurchaseLine[]
 }
 
+export type AdminPagePagination = {
+  page: number
+  pageSize: number
+  total: number
+  pageCount: number
+}
+
 export type AdminTabAccount = Database['public']['Tables']['tab_accounts']['Row']
 
 export type AdminTabPayment = Database['public']['Tables']['tab_payments']['Row']
@@ -148,6 +157,7 @@ export type AdminPurchasesData = {
   vendors: AdminVendor[]
   purchaseItems: AdminPurchaseItem[]
   purchases: AdminPurchase[]
+  pagination: AdminPagePagination
 }
 
 export type AdminOverviewData = {

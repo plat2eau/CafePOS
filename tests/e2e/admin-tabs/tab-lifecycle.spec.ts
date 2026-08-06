@@ -35,9 +35,10 @@ test('admin creates a tab, transfers a table charge, and clears it with payments
   await expect(page.getByRole('button', { name: 'Clear tab' })).toBeDisabled()
 
   const tabUrl = page.url()
-  await page.goto('/admin/sessions')
+  await page.goto('/admin/tables')
+  await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible()
   await page.getByRole('button', { name: 'Open actions for Table 2' }).click()
-  await page.getByRole('menuitem', { name: 'Clear table' }).click()
+  await page.getByRole('menuitem', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Transfer to tab' }).click()
   const transferDialog = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'Move Table 2 to a tab' })

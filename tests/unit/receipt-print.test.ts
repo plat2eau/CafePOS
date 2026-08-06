@@ -91,7 +91,10 @@ describe('receipt printing logic', () => {
   test('builds UPI QR values and Bluetooth print JSON', () => {
     const payload = buildReceiptPayloadForOrders({
       guestName: 'Guest',
-      orders: [order()]
+      orders: [order()],
+      receiptSettings: {
+        upiId: 'cafe@exampleupi'
+      }
     })
     const qrValue = buildReceiptQrValue(payload)
     const printJson = buildBluetoothPrintJson(payload)
@@ -100,5 +103,15 @@ describe('receipt printing logic', () => {
     expect(qrValue).toContain('am=150.00')
     expect(Object.values(printJson).some((line) => line.content === 'Grand total  ₹150.00')).toBe(true)
     expect(isReceiptPayload(payload)).toBe(true)
+  })
+  test('does not build a UPI QR value when UPI ID is missing', () => {
+    const payload = buildReceiptPayloadForOrders({
+      guestName: 'Guest',
+      orders: [order()]
+    })
+    const printJson = buildBluetoothPrintJson(payload)
+
+    expect(buildReceiptQrValue(payload)).toBeNull()
+    expect(Object.values(printJson).some((line) => line.type === 3)).toBe(false)
   })
 })

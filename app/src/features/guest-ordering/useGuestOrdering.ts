@@ -1,10 +1,10 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
 import { searchMenuItems } from '@/lib/menu-search'
-import { buildQuantityKey, getSelectedItems } from './helpers'
-import type { GuestOrderingExperienceProps, MenuItem, Portion } from './types'
+import { buildQuantityKey, getDietKind, getSelectedItems } from './helpers'
+import type { DietFilter, GuestOrderingExperienceProps, MenuItem, MenuItemDetail, Portion } from './types'
 
 const initialState: PlaceOrderActionState = {
   status: 'idle'
@@ -21,21 +21,38 @@ export function useGuestOrdering({
   const [note, setNote] = useState('')
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   const [searchQuery, setSearchQuery] = useState('')
+  const [dietFilter, setDietFilter] = useState<DietFilter>('all')
   const [showSuccessCard, setShowSuccessCard] = useState(false)
   const [isOrderSheetOpen, setIsOrderSheetOpen] = useState(false)
   const [isNavigatorOpen, setIsNavigatorOpen] = useState(false)
+  const [itemDetailSelection, setItemDetailSelection] = useState<{
+    itemId: string
+    portion: Portion | null
+  } | null>(null)
+  const [isOrderSubmitting, setIsOrderSubmitting] = useState(false)
+  const isOrderSubmittingRef = useRef(false)
   const handleOrderAction = useCallback(
     async (previousState: PlaceOrderActionState, formData: FormData) => {
-      const nextState = await action(previousState, formData)
+      isOrderSubmittingRef.current = true
+      setIsOrderSubmitting(true)
 
-      if (nextState.status === 'success') {
-        setIsOrderSheetOpen(false)
-        setIsNavigatorOpen(false)
-      } else if (nextState.status === 'error') {
-        setIsOrderSheetOpen(true)
+      try {
+        const nextState = await action(previousState, formData)
+
+        if (nextState.status === 'success') {
+          setIsOrderSheetOpen(false)
+          setIsNavigatorOpen(false)
+          setItemDetailSelection(null)
+        } else if (nextState.status === 'error') {
+          setIsOrderSheetOpen(true)
+          setItemDetailSelection(null)
+        }
+
+        return nextState
+      } finally {
+        isOrderSubmittingRef.current = false
+        setIsOrderSubmitting(false)
       }
-
-      return nextState
     },
     [action]
   )
@@ -43,8 +60,7 @@ export function useGuestOrdering({
   const hasHandledSuccessRef = useRef(false)
   const searchBarWrapRef = useRef<HTMLDivElement | null>(null)
   const floatingOrderBarRef = useRef<HTMLDivElement | null>(null)
-  const mobileNavigatorInnerRef = useRef<HTMLDivElement | null>(null)
-  const lastNavigatorScrollIdRef = useRef<string | null>(null)
+  const orderSubmitButtonRef = useRef<HTMLButtonElement | null>(null)
   const [menuStickyOffsetPx, setMenuStickyOffsetPx] = useState(92)
   const [floatingOrderBarHeightPx, setFloatingOrderBarHeightPx] = useState(196)
   const deferredSearchQuery = useDeferredValue(searchQuery)
@@ -57,10 +73,18 @@ export function useGuestOrdering({
   useMeasuredHeight(searchBarWrapRef, 24, setMenuStickyOffsetPx)
   useMeasuredHeight(floatingOrderBarRef, 24, setFloatingOrderBarHeightPx)
 
-  const filteredItems = useMemo(
-    () => searchMenuItems(items, deferredSearchQuery, categoryNameById),
-    [categoryNameById, deferredSearchQuery, items]
-  )
+  const filteredItems = useMemo(() => {
+    const searchResults = searchMenuItems(items, deferredSearchQuery, categoryNameById)
+
+    if (dietFilter === 'all') return searchResults
+
+    return searchResults.filter((item) =>
+      getDietKind({
+        description: item.description,
+        dietType: item.diet_type
+      }) === dietFilter
+    )
+  }, [categoryNameById, deferredSearchQuery, dietFilter, items])
   const filteredCategoryIds = useMemo(
     () => new Set(filteredItems.map((item) => item.category_id)),
     [filteredItems]
@@ -81,6 +105,29 @@ export function useGuestOrdering({
   )
   const [activeCategoryId, setActiveCategoryId] = useState(categorySections[0]?.id ?? '')
   const selectedItems = useMemo(() => getSelectedItems(items, quantities), [items, quantities])
+  const itemDetail = useMemo<MenuItemDetail | null>(() => {
+    if (!itemDetailSelection) return null
+
+    const item = items.find((candidate) => candidate.id === itemDetailSelection.itemId)
+    if (!item) return null
+
+    const portion = itemDetailSelection.portion
+    const title = portion ? `${item.name} (${portion === 'half' ? 'Half' : 'Full'})` : item.name
+    const priceCents =
+      portion === 'half'
+        ? item.half_price_cents ?? 0
+        : portion === 'full'
+          ? item.full_price_cents ?? 0
+          : item.price_cents
+
+    return {
+      item,
+      portion,
+      title,
+      priceCents,
+      quantity: quantities[buildQuantityKey(item.id, portion)] ?? 0
+    }
+  }, [itemDetailSelection, items, quantities])
   const totalCents = selectedItems.reduce(
     (sum, item) => sum + item.quantity * item.unitPriceCents,
     0
@@ -100,12 +147,6 @@ export function useGuestOrdering({
   }, [activeCategoryId, categorySections])
 
   useActiveCategoryScroll(categorySections, activeCategoryId, menuStickyOffsetPx, setActiveCategoryId)
-  useMobileNavigatorScroll(
-    categorySections.length,
-    activeCategoryId,
-    mobileNavigatorInnerRef,
-    lastNavigatorScrollIdRef
-  )
   useCategoryIntersection(categorySections, setActiveCategoryId)
 
   useEffect(() => {
@@ -120,6 +161,7 @@ export function useGuestOrdering({
       setShowSuccessCard(true)
       setIsOrderSheetOpen(false)
       setIsNavigatorOpen(false)
+      setItemDetailSelection(null)
       const timeout = window.setTimeout(() => {
         if (!onOrderSuccess?.()) {
           router.push(`/table/${tableId}/orders?placed=1`)
@@ -133,6 +175,7 @@ export function useGuestOrdering({
       hasHandledSuccessRef.current = false
       setShowSuccessCard(false)
       setIsOrderSheetOpen(true)
+      setItemDetailSelection(null)
       return
     }
 
@@ -162,14 +205,22 @@ export function useGuestOrdering({
   useEffect(() => {
     if (isOrderSheetOpen) {
       setIsNavigatorOpen(false)
+      setItemDetailSelection(null)
     }
   }, [isOrderSheetOpen])
 
   useEffect(() => {
     if (isNavigatorOpen) {
       setIsOrderSheetOpen(false)
+      setItemDetailSelection(null)
     }
   }, [isNavigatorOpen])
+
+  function openItemDetail(itemId: string, portion: Portion | null) {
+    setIsOrderSheetOpen(false)
+    setIsNavigatorOpen(false)
+    setItemDetailSelection({ itemId, portion })
+  }
 
   function adjustQuantity(itemId: string, delta: number) {
     updateQuantity(buildQuantityKey(itemId), delta)
@@ -203,6 +254,20 @@ export function useGuestOrdering({
     setIsNavigatorOpen(false)
   }
 
+  function handleOrderSubmit(event: FormEvent<HTMLFormElement>) {
+    if (isOrderSubmittingRef.current) {
+      event.preventDefault()
+      return
+    }
+
+    isOrderSubmittingRef.current = true
+    setIsOrderSubmitting(true)
+  }
+
+  function submitOrder() {
+    orderSubmitButtonRef.current?.click()
+  }
+
   return {
     activeCategoryId,
     adjustPortionQuantity,
@@ -210,23 +275,31 @@ export function useGuestOrdering({
     categorySections,
     floatingOrderBarRef,
     formAction,
+    dietFilter,
     isNavigatorOpen,
     isOrderSheetOpen,
+    isOrderSubmitting,
+    itemDetail,
     itemsByCategory,
     jumpToCategory,
-    mobileNavigatorInnerRef,
     note,
     orderFormId,
+    orderSubmitButtonRef,
+    openItemDetail,
+    handleOrderSubmit,
     orderLayoutStyle,
     quantities,
     searchBarWrapRef,
     searchQuery,
     selectedItems,
+    setItemDetailSelection,
     setIsNavigatorOpen,
     setIsOrderSheetOpen,
+    setDietFilter,
     setNote,
     setSearchQuery,
     setShowSuccessCard,
+    submitOrder,
     showSuccessCard,
     state,
     totalCents
@@ -340,33 +413,6 @@ function useActiveCategoryScroll(
       }
     }
   }, [activeCategoryId, categorySections, menuStickyOffsetPx, setActiveCategoryId])
-}
-
-function useMobileNavigatorScroll(
-  categoryCount: number,
-  activeCategoryId: string,
-  mobileNavigatorInnerRef: React.RefObject<HTMLDivElement | null>,
-  lastNavigatorScrollIdRef: React.RefObject<string | null>
-) {
-  useEffect(() => {
-    if (categoryCount < 2) return
-    if (typeof window === 'undefined') return
-    if (window.matchMedia('(min-width: 640px)').matches) return
-    if (!activeCategoryId) return
-
-    const container = mobileNavigatorInnerRef.current
-    if (!container) return
-
-    if (lastNavigatorScrollIdRef.current === activeCategoryId) return
-
-    const pill = container.querySelector(
-      `[data-category-id="${activeCategoryId}"]`
-    ) as HTMLElement | null
-    if (!pill) return
-
-    lastNavigatorScrollIdRef.current = activeCategoryId
-    pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
-  }, [activeCategoryId, categoryCount, lastNavigatorScrollIdRef, mobileNavigatorInnerRef])
 }
 
 function useCategoryIntersection(

@@ -7,12 +7,14 @@ import { getTableLiveTicketPath, useLiveSocket } from '@/lib/live-client'
 
 type GuestOrderHistoryPollerProps = {
   active?: boolean
+  cafeSlug?: string
   intervalMs?: number
   tableId: string
 }
 
 export default function GuestOrderHistoryPoller({
   active = true,
+  cafeSlug,
   tableId
 }: GuestOrderHistoryPollerProps) {
   const router = useRouter()
@@ -22,11 +24,15 @@ export default function GuestOrderHistoryPoller({
       router.refresh()
     }
   }, [router])
+  const handleUnauthorized = useCallback(() => {
+    router.refresh()
+  }, [router])
 
   useLiveSocket({
     active,
-    ticketPath: getTableLiveTicketPath(tableId),
-    onEvent: handleTableLiveEvent
+    ticketPath: getTableLiveTicketPath(tableId, cafeSlug),
+    onEvent: handleTableLiveEvent,
+    onUnauthorized: handleUnauthorized
   })
 
   return null

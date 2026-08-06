@@ -10,6 +10,8 @@ export type HttpClientOptions = {
 
 export type RequestOptions<TSchema extends z.ZodTypeAny> = {
   accessToken?: string
+  cafeId?: string
+  cache?: RequestCache
   method?: HttpMethod
   body?: unknown
   schema: TSchema

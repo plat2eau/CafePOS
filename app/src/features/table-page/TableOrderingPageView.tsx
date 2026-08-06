@@ -1,17 +1,21 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import type { ComponentProps } from 'react'
 import { EmptyStateCard } from '@/components/AppCards'
+import { CafeColorSchemeProvider } from '@/components/CafeColorSchemeProvider'
 import GuestCustomerFlow from '@/components/GuestCustomerFlow'
 import GuestOrderHistory from '@/components/GuestOrderHistory'
 import GuestPaymentTab from '@/components/GuestPaymentTab'
 import GuestSessionAutoResume from '@/components/GuestSessionAutoResume'
 import GuestSessionForm from '@/components/GuestSessionForm'
 import GuestServiceRequestPanel from '@/components/GuestServiceRequestPanel'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
+import { CustomerBrandLogo } from '@/features/table-page/CustomerBrandLogo'
 import type { getAdminAuthContext } from '@/lib/admin-auth'
 import type { backend } from '@/lib/backend'
+import { getReceiptDisplaySettings } from '@/lib/receipt-settings'
+import type { ReceiptSettings } from '@/lib/receipt-print'
 
 type TableOrderingData = Awaited<ReturnType<typeof backend.tableSessions.getOrderingPageData>>
 type AdminAuthContext = NonNullable<Awaited<ReturnType<typeof getAdminAuthContext>>>
@@ -19,6 +23,7 @@ type AdminAuthContext = NonNullable<Awaited<ReturnType<typeof getAdminAuthContex
 type TableOrderingPageViewProps = {
   activeOrdererName: string
   adminAuth: AdminAuthContext | null
+  cafeSlug?: string
   canAccessOrdering: boolean
   isAdminPreview: boolean
   isCurrentGuestSession: boolean
@@ -35,6 +40,7 @@ export function TableOrderingPageView({
   activeOrdererName,
   activeSession,
   adminAuth,
+  cafeSlug,
   canAccessOrdering,
   categories,
   hasError,
@@ -43,6 +49,7 @@ export function TableOrderingPageView({
   items,
   orders,
   ordersErrorMessage,
+  receiptSettings,
   accessibleSessionId,
   placed,
   placeOrderAction,
@@ -55,16 +62,26 @@ export function TableOrderingPageView({
 }: TableOrderingPageViewProps) {
   return (
     <main>
+      <CafeColorSchemeProvider
+        lightColorScheme={receiptSettings?.lightColorScheme}
+        darkColorScheme={receiptSettings?.darkColorScheme}
+      />
       <section className="hero heroShell">
         {!isAdminPreview ? (
           <GuestSessionAutoResume
             tableId={tableId}
+            cafeSlug={cafeSlug}
             activeSessionId={activeSession?.id ?? null}
             canAccessOrdering={canAccessOrdering}
           />
         ) : null}
 
-        <TableHero hasError={hasError} table={table} />
+        <TableHero
+          brandName={getReceiptDisplaySettings({ receiptSettings }).name}
+          hasError={hasError}
+          receiptSettings={receiptSettings}
+          table={table}
+        />
 
         {!hasError && table && table.is_active && !canAccessOrdering ? (
           <StartTableOrderCard
@@ -78,6 +95,7 @@ export function TableOrderingPageView({
           <div className="sectionStack compact">
             <GuestTableMeta
               activeSession={activeSession}
+              cafeSlug={cafeSlug}
               isAdminPreview={isAdminPreview}
               tableId={tableId}
               tableLabel={table?.label ?? `Table ${tableId}`}
@@ -85,6 +103,7 @@ export function TableOrderingPageView({
 
             <GuestCustomerFlow
               tableId={tableId}
+              cafeSlug={cafeSlug}
               categories={categories ?? []}
               items={items ?? []}
               initialPlaced={placed === '1'}
@@ -97,7 +116,7 @@ export function TableOrderingPageView({
               }
               previewMode={isAdminPreview}
               menuIntro={null}
-              desktopServicePanel={
+              serviceRequestWidget={
                 <GuestServiceRequestPanel action={serviceRequestAction} previewMode={isAdminPreview} />
               }
               orderHistory={
@@ -125,30 +144,23 @@ export function TableOrderingPageView({
 
 function TableHero({
   hasError,
+  brandName,
+  receiptSettings,
   table
-}: Pick<TableOrderingData, 'hasError' | 'table'>) {
+}: Pick<TableOrderingData, 'hasError' | 'table'> & {
+  brandName: string
+  receiptSettings: ReceiptSettings | null
+}) {
+  const displaySettings = getReceiptDisplaySettings({ receiptSettings })
+
   return (
     <div className="heroHeader compact">
-      <div className="customerBrandBlink" aria-hidden="true">
-        <div className="customerBrandBlinkFrame">
-          <Image
-            src="/cheekoo-light.png"
-            alt=""
-            className="customerBrandBlinkAsset customerBrandBlinkAssetLight"
-            width={894}
-            height={144}
-            priority
-          />
-          <Image
-            src="/cheekoo-dark.png"
-            alt=""
-            className="customerBrandBlinkAsset customerBrandBlinkAssetDark"
-            width={894}
-            height={144}
-            priority
-          />
-        </div>
-      </div>
+      <CustomerBrandLogo
+        brandName={brandName}
+        logoDarkUrl={displaySettings.logoDarkUrl}
+        logoLightUrl={displaySettings.logoLightUrl}
+        logoUrl={displaySettings.logoUrl}
+      />
       <div className="heroHeaderRow">
         <div className="sectionStack">
           {hasError ? (
@@ -210,25 +222,31 @@ function StartTableOrderCard({
 
 function GuestTableMeta({
   activeSession,
+  cafeSlug,
   isAdminPreview,
   tableId,
   tableLabel
 }: Pick<TableOrderingData, 'activeSession'> & {
+  cafeSlug?: string
   isAdminPreview: boolean
   tableId: string
   tableLabel: string
 }) {
+  const orderHistoryPath = cafeSlug
+    ? `/c/${cafeSlug}/table/${tableId}?tab=orders`
+    : `/table/${tableId}?tab=orders`
+
   return (
     <div className="metaPillRow guestDesktopTopMetaRow">
-      <strong className="metaPill">{tableLabel}</strong>
+      <Badge variant="meta" className="font-bold">{tableLabel}</Badge>
       {activeSession ? (
-        <span className="metaPill">
+        <Badge variant="meta">
           Session PIN &nbsp; <strong>{activeSession.session_pin}</strong>
-        </span>
+        </Badge>
       ) : null}
-      {isAdminPreview ? <span className="metaPill">Admin preview</span> : null}
+      {isAdminPreview ? <Badge variant="meta">Admin preview</Badge> : null}
       <Button asChild variant="secondary" size="sm" className="guestDesktopTopHistoryButton">
-        <Link href={`/table/${tableId}?tab=orders`}>View order history</Link>
+        <Link href={orderHistoryPath}>View order history</Link>
       </Button>
     </div>
   )

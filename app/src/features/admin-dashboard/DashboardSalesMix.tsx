@@ -19,7 +19,7 @@ export function DashboardSalesMix({ dashboard }: DashboardSalesMixProps) {
         <h2>Table vs out-check orders</h2>
         <p>Revenue and order volume split for selected-range non-cancelled business.</p>
 
-        <div className="stack">
+        <div className="contentStack">
           <SummaryRow>
             <strong>Table sales</strong>
             <span>
@@ -48,7 +48,7 @@ export function DashboardSalesMix({ dashboard }: DashboardSalesMixProps) {
         <h2>Order status breakdown</h2>
         <p>Counts for all orders created in the selected range, including cancellations.</p>
 
-        <div className="stack">
+        <div className="contentStack">
           {Object.entries(dashboard.salesMix.statusBreakdown).map(([status, count]) => (
             <SummaryRow key={status}>
               <StatusBadge>{status}</StatusBadge>

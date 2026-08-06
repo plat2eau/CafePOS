@@ -7,12 +7,14 @@ import { getTableSessionStorageKey } from '@/lib/table-session'
 
 type GuestSessionAutoResumeProps = {
   tableId: string
+  cafeSlug?: string
   activeSessionId: string | null
   canAccessOrdering: boolean
 }
 
 export default function GuestSessionAutoResume({
   tableId,
+  cafeSlug,
   activeSessionId,
   canAccessOrdering
 }: GuestSessionAutoResumeProps) {
@@ -21,11 +23,29 @@ export default function GuestSessionAutoResume({
   const [, startTransition] = useTransition()
 
   useEffect(() => {
-    const storageKey = getTableSessionStorageKey(tableId)
+    const storageKey = getTableSessionStorageKey(tableId, cafeSlug)
+    const restoreUrl = cafeSlug
+      ? `/api/c/${cafeSlug}/table/${tableId}/session/restore`
+      : `/api/table/${tableId}/session/restore`
+    const logoutUrl = cafeSlug
+      ? `/api/c/${cafeSlug}/table/${tableId}/session/logout`
+      : `/api/table/${tableId}/session/logout`
+
+    async function logoutGuestSession() {
+      window.localStorage.removeItem(storageKey)
+      await apiFetch<{ ok: boolean }>(
+        logoutUrl,
+        {
+          method: 'POST',
+          cache: 'no-store'
+        },
+        'Could not clear the table session.'
+      )
+    }
 
     if (!activeSessionId) {
-      window.localStorage.removeItem(storageKey)
       restoreAttemptedRef.current = false
+      window.localStorage.removeItem(storageKey)
       return
     }
 
@@ -42,6 +62,8 @@ export default function GuestSessionAutoResume({
     const storedSessionId = window.localStorage.getItem(storageKey)
 
     if (storedSessionId !== activeSessionId) {
+      restoreAttemptedRef.current = false
+      void logoutGuestSession()
       return
     }
 
@@ -50,7 +72,7 @@ export default function GuestSessionAutoResume({
 
     async function restoreGuestSession() {
       const result = await apiFetch<{ ok: boolean }>(
-        `/api/table/${tableId}/session/restore`,
+        restoreUrl,
         {
           method: 'POST',
           headers: {
@@ -80,7 +102,7 @@ export default function GuestSessionAutoResume({
     return () => {
       cancelled = true
     }
-  }, [activeSessionId, canAccessOrdering, router, startTransition, tableId])
+  }, [activeSessionId, cafeSlug, canAccessOrdering, router, startTransition, tableId])
 
   return null
 }

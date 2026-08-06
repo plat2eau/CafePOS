@@ -1,5 +1,5 @@
 import type { AdminOrder } from '@/lib/admin-data'
-import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
+import { buildReceiptPayloadForOrders, type ReceiptSettings } from '@/lib/receipt-print'
 
 type TableReceiptInput = {
   accessibleSessionId: string | null
@@ -19,6 +19,7 @@ type TableReceiptInput = {
     status: string
     total_cents: number
   }> | null
+  receiptSettings?: ReceiptSettings | null
   tableId: string
 }
 
@@ -27,6 +28,7 @@ export function buildTableReceiptPayload({
   activeOrdererName,
   guestName,
   orders,
+  receiptSettings,
   tableId
 }: TableReceiptInput) {
   const receiptOrders = toReceiptOrders({
@@ -39,7 +41,8 @@ export function buildTableReceiptPayload({
   return accessibleSessionId && receiptOrders.length > 0
     ? buildReceiptPayloadForOrders({
       guestName: guestName || activeOrdererName || 'Guest',
-      orders: receiptOrders
+      orders: receiptOrders,
+      receiptSettings
     })
     : null
 }

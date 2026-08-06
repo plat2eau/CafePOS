@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiFetch } from '@/lib/api-client'
 import { fetchAdminTabsData } from '@/lib/admin-api-client'
 import { buildReceiptPayloadForOrders } from '@/lib/receipt-print'
+import type { ReceiptSettings } from '@/lib/receipt-print'
 import type {
   AdminOrder,
   AdminOutCheck,
@@ -25,6 +26,7 @@ type UseSettlementWorkflowOptions = {
   expandedTableId: string | null
   setExpandedTableId: (tableId: string | null) => void
   refreshOverview: () => Promise<AdminOverviewData | null>
+  receiptSettings?: ReceiptSettings | null
   setOverview: Dispatch<SetStateAction<AdminOverviewData>>
   setFlash: (flash: FlashState | null) => void
   onUnauthorized: () => void
@@ -36,6 +38,7 @@ export function useSettlementWorkflow({
   expandedTableId,
   setExpandedTableId,
   refreshOverview,
+  receiptSettings,
   setOverview,
   setFlash,
   onUnauthorized
@@ -115,7 +118,8 @@ export function useSettlementWorkflow({
         guestName: activeSettlementTarget.guestName,
         orders: billableSettlementOrders,
         discountPercentage: clearTargetDiscountPercentage,
-        discountAmountCents: clearTargetDiscountAmountCents
+        discountAmountCents: clearTargetDiscountAmountCents,
+        receiptSettings
       })
       : null
   const receiptPrint = useReceiptPrintWorkflow({

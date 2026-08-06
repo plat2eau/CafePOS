@@ -1,7 +1,9 @@
 import Link from 'next/link'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import DatabaseStatus from '@/components/DatabaseStatus'
+import { platformBranding } from '@/lib/platform-branding'
 
 const links = [
   {
@@ -17,12 +19,12 @@ const links = [
   {
     href: '/admin/login',
     title: 'Admin Login',
-    description: 'Staff login backed by the CafePOS service.'
+    description: `Staff login backed by the ${platformBranding.appName} service.`
   },
   {
-    href: '/admin/sessions',
-    title: 'Admin Sessions',
-    description: 'List active table sessions and manage orders.'
+    href: '/admin/orders',
+    title: 'Daily Orders',
+    description: 'List active, processed, table, and out orders.'
   }
 ]
 
@@ -32,15 +34,15 @@ export default function HomePage() {
       <section className="hero heroShell">
         <div className="heroHeader">
           <p className="eyebrow">Fresh Start</p>
-          <h1>CafePOS</h1>
+          <h1>{platformBranding.appName}</h1>
           <p className="lead">
-            We are rebuilding this project as a responsive web app with one codebase, less custom
-            backend work, and a more reliable data layer.
+            {platformBranding.tagline} Run QR orders, staff workflows, tabs, receipts, and
+            settlements from one responsive workspace.
           </p>
           <div className="metaPillRow">
-            <span className="metaPill">Responsive-first layout</span>
-            <span className="metaPill">Next.js app router</span>
-            <span className="metaPill">Fastify + Postgres backend</span>
+            <Badge variant="meta">Responsive-first layout</Badge>
+            <Badge variant="meta">Next.js app router</Badge>
+            <Badge variant="meta">Fastify + Postgres backend</Badge>
           </div>
         </div>
 
@@ -49,7 +51,7 @@ export default function HomePage() {
             <Link href="/table/1">Open guest flow</Link>
           </Button>
           <Button asChild variant="secondary" size="form" className="md:w-auto">
-            <Link href="/admin/login">Open admin flow</Link>
+            <Link href="/admin/login" prefetch={false}>Open admin flow</Link>
           </Button>
         </div>
 
@@ -61,7 +63,7 @@ export default function HomePage() {
               key={link.href}
               className="flex flex-col gap-3 rounded-[18px] border-border bg-card p-[clamp(18px,2.8vw,24px)] shadow-none transition-[transform,box-shadow,border-color] hover:-translate-y-[2px] hover:border-[rgb(var(--accent-rgb)/0.35)] hover:shadow-[0_16px_32px_rgb(var(--shadow-rgb)/0.08)] [&_p]:leading-6 [&_p]:text-[var(--muted)]"
             >
-              <Link href={link.href}>
+              <Link href={link.href} prefetch={link.href.startsWith('/admin') ? false : undefined}>
                 <p className="eyebrow">Route</p>
                 <h2>{link.title}</h2>
                 <p>{link.description}</p>

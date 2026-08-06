@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation'
 import ReceiptPrintActions from '@/components/ReceiptPrintActions'
 import {
   buildReceiptQrValue,
-  cafeReceiptHeader,
   formatReceiptTimestamp,
+  getReceiptDisplaySettings,
   getReceiptDiscountLabel,
+  getReceiptTaxRegistrationLine,
   toReceiptPrice
 } from '@/lib/receipt-print'
 import { verifyReceiptToken } from '@/lib/receipt-print-server'
@@ -32,10 +33,15 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
 
   const responsePath = `/api/print/receipt?token=${encodeURIComponent(token)}`
   const discountLabel = getReceiptDiscountLabel(payload)
-  const qrCodeDataUrl = await QRCode.toDataURL(buildReceiptQrValue(payload), {
-    margin: 1,
-    width: 240
-  })
+  const receiptSettings = getReceiptDisplaySettings(payload)
+  const taxRegistrationLine = getReceiptTaxRegistrationLine(payload)
+  const qrValue = buildReceiptQrValue(payload)
+  const qrCodeDataUrl = qrValue
+    ? await QRCode.toDataURL(qrValue, {
+        margin: 1,
+        width: 240
+      })
+    : null
 
   return (
     <main>
@@ -46,9 +52,11 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
 
         <article className="receiptPaperCard">
           <header className="receiptHeader">
-            <h1>{cafeReceiptHeader.name}</h1>
-            <p>{cafeReceiptHeader.address}</p>
-            <p>{cafeReceiptHeader.phone}</p>
+            <h1>{receiptSettings.name}</h1>
+            {receiptSettings.address ? <p>{receiptSettings.address}</p> : null}
+            {receiptSettings.phone ? <p>{receiptSettings.phone}</p> : null}
+            {receiptSettings.receiptHeader ? <p>{receiptSettings.receiptHeader}</p> : null}
+            {taxRegistrationLine ? <p>{taxRegistrationLine}</p> : null}
           </header>
 
           <div className="receiptRule" />
@@ -66,7 +74,7 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
 
           <div className="receiptRule" />
 
-          <div className="stack">
+          <div className="contentStack">
             {payload.orders.map((order) => (
               <section className="receiptOrderBlock" key={order.id}>
                 <div className="summaryRow receiptOrderHeader">
@@ -112,24 +120,56 @@ export default async function ReceiptPage({ searchParams }: ReceiptPageProps) {
             </>
           ) : null}
 
+          {payload.serviceChargePercentage && payload.serviceChargeAmountCents ? (
+            <>
+              <div className="summaryRow receiptDiscountRow">
+                <span>Service charge ({payload.serviceChargePercentage}%)</span>
+                <strong>{toReceiptPrice(payload.serviceChargeAmountCents)}</strong>
+              </div>
+              <div className="receiptRule" />
+            </>
+          ) : null}
+
+          {payload.taxPercentage && payload.taxAmountCents ? (
+            <>
+              <div className="summaryRow receiptDiscountRow">
+                <span>{receiptSettings.taxRegistrationLabel ?? 'Tax'} ({payload.taxPercentage}%)</span>
+                <strong>{toReceiptPrice(payload.taxAmountCents)}</strong>
+              </div>
+              <div className="receiptRule" />
+            </>
+          ) : null}
+
           <div className="summaryRow receiptGrandTotal">
             <strong>Grand total</strong>
             <strong>{toReceiptPrice(payload.grandTotalCents)}</strong>
           </div>
 
-          <div className="receiptRule" />
+          {qrCodeDataUrl ? (
+            <>
+              <div className="receiptRule" />
+              <div className="receiptQrBlock">
+                <p>Scan this QR code to pay.</p>
+                <Image
+                  src={qrCodeDataUrl}
+                  alt="Receipt QR code"
+                  className="receiptQrImage"
+                  width={240}
+                  height={240}
+                  unoptimized
+                />
+              </div>
+            </>
+          ) : null}
 
-          <div className="receiptQrBlock">
-            <p>Scan this QR code to pay.</p>
-            <Image
-              src={qrCodeDataUrl}
-              alt="Receipt QR code"
-              className="receiptQrImage"
-              width={240}
-              height={240}
-              unoptimized
-            />
-          </div>
+          {receiptSettings.receiptFooter ? (
+            <>
+              <div className="receiptRule" />
+              <div className="receiptQrBlock">
+                <p>{receiptSettings.receiptFooter}</p>
+              </div>
+            </>
+          ) : null}
         </article>
       </section>
     </main>

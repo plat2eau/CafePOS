@@ -4,9 +4,11 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button, ButtonSpinner } from '@/components/ui/button'
 import { FlashMessage } from '@/components/ui/flash-message'
+import { FormActions } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { signInAdminServiceClient } from '@/lib/backend/http/admin-auth-client'
+import { platformBranding } from '@/lib/platform-branding'
 
 type AdminLoginFormProps = {
   initialError?: string
@@ -43,7 +45,7 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
     }
 
     startTransition(() => {
-      router.replace('/admin/sessions')
+      router.replace(result.redirectPath)
       router.refresh()
     })
   }
@@ -57,7 +59,7 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="staff@cafepos.com"
+          placeholder={platformBranding.exampleStaffEmail}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           required
@@ -78,7 +80,7 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
         />
       </div>
 
-      <div className="formActions">
+      <FormActions>
         <Button
           type="submit"
           size="form"
@@ -98,7 +100,7 @@ export default function AdminLoginForm({ initialError }: AdminLoginFormProps) {
         <p className="formSupportText">
           Use a staff account that has access to the admin area.
         </p>
-      </div>
+      </FormActions>
 
       {message ? <FlashMessage tone="error">{message}</FlashMessage> : null}
     </form>

@@ -1,6 +1,6 @@
 import { AdminDashboardView } from '@/features/admin-dashboard/AdminDashboardView'
 import { parseSearchTimestamp } from '@/features/admin-dashboard/helpers'
-import { requireAdminAuth } from '@/lib/admin-auth'
+import { requireAdminAuth, withAdminAuthRedirect } from '@/lib/admin-auth'
 import { backend } from '@/lib/backend'
 
 type AdminDashboardPageProps = {
@@ -16,10 +16,10 @@ export default async function AdminDashboardPage({ searchParams }: AdminDashboar
   const fromTimestamp = parseSearchTimestamp(params.from)
   const toTimestamp = parseSearchTimestamp(params.to)
   const timezone = params.timezone?.trim() || 'Asia/Kolkata'
-  const [, dashboard] = await Promise.all([
-    requireAdminAuth(),
-    backend.admin.getDashboard({ fromTimestamp, toTimestamp, timezone })
-  ])
+  const dashboard = await withAdminAuthRedirect(async () => {
+    await requireAdminAuth()
+    return backend.admin.getDashboard({ fromTimestamp, toTimestamp, timezone })
+  })
 
   return <AdminDashboardView dashboard={dashboard} />
 }

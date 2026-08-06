@@ -18,7 +18,7 @@ test('guest cart validation, quantity changes, and notes reach admin order detai
   await expect(page.getByRole('button', { name: 'Place order' })).toBeHidden()
 
   await page.getByRole('button', { name: 'Add one Espresso' }).click()
-  await page.getByRole('button', { name: 'Place order' }).click()
+  await page.getByRole('button', { name: 'View Cart' }).click()
   const cart = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'Review your order' })
   })
@@ -32,10 +32,10 @@ test('guest cart validation, quantity changes, and notes reach admin order detai
 
   await cart.getByLabel('Note for the cafe').fill('No sugar please')
   await cart.getByRole('button', { name: 'Place order' }).click()
+  await expect(page).toHaveURL(/tab=orders/)
   await expect(page.getByRole('heading', { name: 'Your order has been sent' })).toBeVisible()
 
   await loginAdminInBrowser(page)
-  await expect(page.getByText('Note Guest', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Details' }).first().click()
+  await expect(page.getByText(/Note Guest/)).toBeVisible()
   await expect(page.getByText('Note: No sugar please').first()).toBeVisible()
 })

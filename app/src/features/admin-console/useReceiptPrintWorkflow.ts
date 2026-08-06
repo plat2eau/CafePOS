@@ -127,9 +127,11 @@ export function useReceiptPrintWorkflow({
       return
     }
 
-    frameWindow.focus()
-    frameWindow.print()
-    setReceiptLaunchMessage('Windows print dialog opened.')
+    window.setTimeout(() => {
+      frameWindow.focus()
+      frameWindow.print()
+      setReceiptLaunchMessage('Windows print dialog opened.')
+    }, 150)
   }
 
   return {

@@ -15,7 +15,7 @@ export default async function AdminLoginPage({ searchParams }: AdminLoginPagePro
   const auth = await getAdminAuthContext()
 
   if (auth) {
-    redirect('/admin/sessions')
+    redirect(auth.activeCafe ? '/admin/orders' : '/admin/cafe')
   }
 
   const { error } = await searchParams
@@ -52,8 +52,8 @@ export default async function AdminLoginPage({ searchParams }: AdminLoginPagePro
           />
           <EmptyStateCard
             eyebrow="Required"
-            title="Staff profile row"
-            description="That user also needs a matching `staff_profiles.user_id` entry with `staff` or `admin`."
+            title="Cafe membership"
+            description="That user also needs an active cafe membership before they can open a cafe workspace."
             density="default"
           />
         </div>

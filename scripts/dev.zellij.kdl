@@ -1,0 +1,15 @@
+layout {
+    cwd "."
+
+    tab name="CafePOS Dev" {
+        pane split_direction="vertical" {
+            pane name="App" command="powershell.exe" {
+                args "-NoExit" "-Command" "npm run dev:app"
+            }
+
+            pane name="Service" command="powershell.exe" {
+                args "-NoExit" "-Command" "npm run dev:service"
+            }
+        }
+    }
+}

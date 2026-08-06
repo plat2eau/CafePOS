@@ -7,25 +7,16 @@ import GuestOrderingExperience from '@/components/GuestOrderingExperience'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { useGuestCustomerTabs } from '@/features/guest-customer-flow/useGuestCustomerTabs'
+import type { MenuItem } from '@/features/guest-ordering/types'
 
 type MenuCategory = {
   id: string
   name: string
 }
 
-type MenuItem = {
-  id: string
-  category_id: string
-  name: string
-  description: string | null
-  price_cents: number
-  half_price_cents: number | null
-  full_price_cents: number | null
-  sort_order: number
-}
-
 type GuestCustomerFlowProps = {
   tableId: string
+  cafeSlug?: string
   categories: MenuCategory[]
   items: MenuItem[]
   initialPlaced?: boolean
@@ -37,13 +28,14 @@ type GuestCustomerFlowProps = {
   guestName: string
   previewMode?: boolean
   menuIntro: ReactNode
-  desktopServicePanel: ReactNode
+  serviceRequestWidget: ReactNode
   orderHistory: ReactNode
   paymentTab: ReactNode
 }
 
 export default function GuestCustomerFlow({
   tableId,
+  cafeSlug,
   categories,
   items,
   initialPlaced = false,
@@ -52,7 +44,7 @@ export default function GuestCustomerFlow({
   guestName,
   previewMode = false,
   menuIntro,
-  desktopServicePanel,
+  serviceRequestWidget,
   orderHistory,
   paymentTab
 }: GuestCustomerFlowProps) {
@@ -60,12 +52,15 @@ export default function GuestCustomerFlow({
 
   return (
     <div className="guestCustomerFlow">
-      <GuestOrderHistoryPoller active={customerTabs.activeTab === 'orders'} tableId={tableId} />
+      <GuestOrderHistoryPoller
+        active
+        cafeSlug={cafeSlug}
+        tableId={tableId}
+      />
 
       <div className={`guestCustomerTabPanel ${customerTabs.activeTab === 'menu' ? 'isActive' : ''}`}>
         <div className="sectionStack">
           {menuIntro}
-          <div className="guestDesktopOnly">{desktopServicePanel}</div>
           <GuestOrderingExperience
             tableId={tableId}
             categories={categories}
@@ -112,6 +107,7 @@ export default function GuestCustomerFlow({
           </Button>
         ))}
       </nav>
+      {serviceRequestWidget}
     </div>
   )
 }

@@ -1,0 +1,37 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]:
+        - link "← Back to home" [ref=e5] [cursor=pointer]:
+          - /url: /
+        - paragraph [ref=e6]: Admin Auth
+        - heading "Staff login" [level=1] [ref=e7]
+        - paragraph [ref=e8]: Sign in with a service admin account so the admin routes stay restricted to cafe staff.
+      - article [ref=e9]:
+        - paragraph [ref=e10]: Secure access
+        - heading "Open the staff console" [level=2] [ref=e11]
+        - paragraph [ref=e12]: Use your staff credentials to enter the live sessions and order management area.
+        - generic [ref=e13]:
+          - generic [ref=e14]:
+            - generic [ref=e15]: Email
+            - textbox "Email" [ref=e16]:
+              - /placeholder: staff@cafepos.com
+          - generic [ref=e17]:
+            - generic [ref=e18]: Password
+            - textbox "Password" [ref=e19]:
+              - /placeholder: Your password
+          - generic [ref=e20]:
+            - button "Sign in to admin" [ref=e21]
+            - paragraph [ref=e22]: Use a staff account that has access to the admin area.
+          - alert [ref=e23]:
+            - generic [ref=e24]: Please sign in with a staff account to open the admin area.
+      - generic [ref=e25]:
+        - generic [ref=e26]:
+          - paragraph [ref=e27]: Required
+          - heading "Service admin user" [level=2] [ref=e28]
+          - paragraph [ref=e29]: The email and password must belong to an active admin user in the backend service.
+        - generic [ref=e30]:
+          - paragraph [ref=e31]: Required
+          - heading "Staff profile row" [level=2] [ref=e32]
+          - paragraph [ref=e33]: "That user also needs a matching `staff_profiles.user_id` entry with `staff` or `admin`."
+  - alert [ref=e34]

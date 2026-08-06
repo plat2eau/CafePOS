@@ -1,7 +1,18 @@
+'use client'
+
 import Link from 'next/link'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
-import { SummaryRow } from '@/components/ui/summary-row'
+import { ManagementActionBar, ManagementRowSelector } from '@/features/management-ui'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table'
 import type { AdminTabsData } from '@/lib/admin-data'
 import { toPrice } from './helpers'
 
@@ -12,17 +23,17 @@ type TabsListViewProps = {
 }
 
 export function TabsListView({ data, totalDue, onOpenCreate }: TabsListViewProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(data?.tabs[0]?.id ?? null)
+  const selectedTab = data?.tabs.find((tab) => tab.id === selectedId) ?? null
+
   return (
     <>
       <div className="adminConsoleHeader">
         <div className="heroHeader compact">
-          <p className="eyebrow">Tabs</p>
+          <p className="eyebrow">Daily Operations</p>
           <h1>Customer tabs</h1>
           <p className="lead">Track customer dues transferred from table sessions and out-checks.</p>
         </div>
-        <Button type="button" onClick={onOpenCreate}>
-          New tab
-        </Button>
       </div>
 
       <div className="compactGrid">
@@ -37,35 +48,60 @@ export function TabsListView({ data, totalDue, onOpenCreate }: TabsListViewProps
       </div>
 
       <SectionCard>
-        <div className="purchaseLedgerGrid">
-          {data?.tabs.length === 0 ? (
-            <p className="finePrint">No tab accounts yet.</p>
-          ) : (
-            data?.tabs.map((tab) => (
-              <Link className="tabAccountCard" key={tab.id} href={`/admin/tabs/${tab.id}`}>
-                <div>
-                  <p className="eyebrow">Tab account</p>
-                  <h2>{tab.name}</h2>
-                  <p className="finePrint">{tab.phone}</p>
-                </div>
-                <div className="dialogSummary">
-                  <SummaryRow variant="total">
-                    <span>Due</span>
-                    <strong>{toPrice(tab.due_cents)}</strong>
-                  </SummaryRow>
-                  <SummaryRow>
-                    <span>Orders</span>
-                    <strong>{tab.total_orders}</strong>
-                  </SummaryRow>
-                  <SummaryRow>
-                    <span>Last payment</span>
-                    <strong>{tab.last_payment_cents === null ? 'None' : toPrice(tab.last_payment_cents)}</strong>
-                  </SummaryRow>
-                </div>
-              </Link>
-            ))
-          )}
-        </div>
+        <ManagementActionBar
+          actions={
+            <Button type="button" onClick={onOpenCreate}>
+              New tab
+            </Button>
+          }
+          className="mb-4"
+        />
+        {data?.tabs.length === 0 ? (
+          <p className="finePrint">No tab accounts yet.</p>
+        ) : (
+          <div className="rounded-lg border border-border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10" />
+                  <TableHead>Name</TableHead>
+                  <TableHead>Phone</TableHead>
+                  <TableHead>Orders</TableHead>
+                  <TableHead>Due</TableHead>
+                  <TableHead>Last payment</TableHead>
+                  <TableHead>State</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data?.tabs.map((tab) => (
+                  <TableRow key={tab.id} data-state={selectedId === tab.id ? 'selected' : undefined}>
+                    <TableCell>
+                      <ManagementRowSelector
+                        checked={selectedId === tab.id}
+                        value={tab.id}
+                        ariaLabel={`Select ${tab.name}`}
+                        onSelect={() => setSelectedId(tab.id)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        className="font-semibold text-primary underline decoration-transparent underline-offset-4 transition-colors hover:decoration-current focus-visible:decoration-current"
+                        href={`/admin/tabs/${tab.id}`}
+                      >
+                        {tab.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{tab.phone}</TableCell>
+                    <TableCell>{tab.total_orders}</TableCell>
+                    <TableCell className="font-semibold">{toPrice(tab.due_cents)}</TableCell>
+                    <TableCell>{tab.last_payment_cents === null ? 'None' : toPrice(tab.last_payment_cents)}</TableCell>
+                    <TableCell>{tab.is_active ? 'Active' : 'Inactive'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </SectionCard>
     </>
   )

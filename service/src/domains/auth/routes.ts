@@ -8,12 +8,8 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 
 import { createRequireAdmin } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
-import {
-  loginAdmin,
-  refreshAdminSession,
-  revokeAdminSession,
-  verifyAdminAccessToken
-} from './repository.js'
+import { loginAdmin, refreshAdminSession, revokeAdminSession, verifyAdminAccessToken } from './repository.js'
+import { registerAdminProfileRoute } from './profile-route.js'
 
 type AuthRoutesOptions = {
   database: Database
@@ -21,12 +17,7 @@ type AuthRoutesOptions = {
 const invalidCredentialsMessage = 'Invalid email or password.'
 const invalidSessionMessage = 'Admin session is invalid or expired.'
 
-function sendAuthError(
-  reply: FastifyReply,
-  requestId: string,
-  message: string,
-  statusCode = 401
-) {
+function sendAuthError(reply: FastifyReply, requestId: string, message: string, statusCode = 401) {
   return reply.status(statusCode).send({
     error: {
       code: 'unauthorized',
@@ -36,16 +27,15 @@ function sendAuthError(
   })
 }
 
-export async function registerAuthRoutes(
-  app: FastifyInstance,
-  options: AuthRoutesOptions
-): Promise<void> {
+export async function registerAuthRoutes(app: FastifyInstance, options: AuthRoutesOptions): Promise<void> {
   const requireAdmin = createRequireAdmin(options.database)
 
   app.get('/auth/admin/me', { preHandler: requireAdmin }, async (request) => ({
     ok: true,
     auth: request.admin
   }))
+
+  await registerAdminProfileRoute(app, options)
 
   app.post(
     '/auth/admin/login',
@@ -93,11 +83,7 @@ export async function registerAuthRoutes(
       })
     }
 
-    const result = await verifyAdminAccessToken(
-      options.database.pool,
-      parsed.data.accessToken,
-      request.id
-    )
+    const result = await verifyAdminAccessToken(options.database.pool, parsed.data.accessToken, request.id)
 
     if (!result) {
       return sendAuthError(reply, request.id, invalidSessionMessage)

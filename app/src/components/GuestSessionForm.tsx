@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { GuestSessionActionState } from '@/app/table/[tableId]/actions'
 import FormActionButton from '@/components/FormActionButton'
 import { FlashMessage } from '@/components/ui/flash-message'
+import { FormActions } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -84,10 +85,10 @@ export default function GuestSessionForm({
         </div>
       ) : null}
 
-      <div className="formActions">
+      <FormActions>
         <FormActionButton label="Continue to menu" loadingLabel="Opening your table..." />
         <p className="formSupportText">{helperText}</p>
-      </div>
+      </FormActions>
 
       {state.status !== 'idle' ? (
         <FlashMessage tone={state.status === 'success' ? 'success' : 'error'}>

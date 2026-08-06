@@ -17,10 +17,12 @@ type BaseClient = {
 }
 
 type AdminClient = BaseClient & {
+  cafeId: string
   kind: 'admin'
 }
 
 type TableClient = BaseClient & {
+  cafeId: string
   kind: 'table'
   tableId: string
 }
@@ -44,14 +46,20 @@ export class LiveHub {
     this.logger = options.logger
   }
 
-  addAdminClient(socket: WebSocket) {
-    const client: AdminClient = { isAlive: true, kind: 'admin', socket }
+  addAdminClient(socket: WebSocket, cafeId: string) {
+    const client: AdminClient = { cafeId, isAlive: true, kind: 'admin', socket }
     this.adminClients.add(client)
     this.registerClient(client)
   }
 
-  addTableClient(socket: WebSocket, tableId: string) {
-    const client: TableClient = { isAlive: true, kind: 'table', socket, tableId }
+  addTableClient(socket: WebSocket, input: { cafeId: string; tableId: string }) {
+    const client: TableClient = {
+      cafeId: input.cafeId,
+      isAlive: true,
+      kind: 'table',
+      socket,
+      tableId: input.tableId
+    }
     this.tableClients.add(client)
     this.registerClient(client)
   }
@@ -69,6 +77,10 @@ export class LiveHub {
 
   getConnectionCount() {
     return this.adminClients.size + this.tableClients.size
+  }
+
+  getCafeConnectionCount(cafeId: string) {
+    return this.clients().filter((client) => client.cafeId === cafeId).length
   }
 
   hasHeartbeat() {
@@ -192,48 +204,66 @@ export class LiveHub {
     }
   }
 
-  broadcastAdminOverviewChanged(reason: string) {
-    this.sendToAdmins({
+  broadcastAdminOverviewChanged(input: string | { cafeId?: string; reason: string }) {
+    const cafeId = typeof input === 'string' ? undefined : input.cafeId
+    const reason = typeof input === 'string' ? input : input.reason
+
+    this.sendToAdmins(cafeId, {
       type: 'admin.overview.changed',
       changedAt: new Date().toISOString(),
+      cafeId,
       reason
     })
   }
 
   broadcastAdminAuthInvalid() {
-    this.sendToAdmins({
+    this.sendToAdmins(undefined, {
       type: 'admin.auth.invalid',
       changedAt: new Date().toISOString()
     })
   }
 
-  broadcastTableOrdersChanged(input: { sessionId?: string | null; tableId: string }) {
-    this.sendToTable(input.tableId, {
+  broadcastTableOrdersChanged(input: {
+    cafeId?: string
+    sessionId?: string | null
+    tableId: string
+  }) {
+    this.sendToTable(input, {
       type: 'table.orders.changed',
       changedAt: new Date().toISOString(),
+      cafeId: input.cafeId,
       tableId: input.tableId,
       sessionId: input.sessionId ?? null
     })
   }
 
-  broadcastTableSessionChanged(input: { sessionId?: string | null; tableId: string }) {
-    this.sendToTable(input.tableId, {
+  broadcastTableSessionChanged(input: {
+    cafeId?: string
+    sessionId?: string | null
+    tableId: string
+  }) {
+    this.sendToTable(input, {
       type: 'table.session.changed',
       changedAt: new Date().toISOString(),
+      cafeId: input.cafeId,
       tableId: input.tableId,
       sessionId: input.sessionId ?? null
     })
   }
 
-  private sendToAdmins(event: LiveEvent) {
+  private sendToAdmins(cafeId: string | undefined, event: LiveEvent) {
     for (const client of this.adminClients) {
+      if (cafeId && client.cafeId !== cafeId) {
+        continue
+      }
+
       this.send(client.socket, event)
     }
   }
 
-  private sendToTable(tableId: string, event: LiveEvent) {
+  private sendToTable(input: { cafeId?: string; tableId: string }, event: LiveEvent) {
     for (const client of this.tableClients) {
-      if (client.tableId === tableId) {
+      if (client.tableId === input.tableId && (!input.cafeId || client.cafeId === input.cafeId)) {
         this.send(client.socket, event)
       }
     }

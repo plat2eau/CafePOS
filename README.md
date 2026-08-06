@@ -5,7 +5,7 @@ CafePOS is a monorepo with a Next.js frontend and a Fastify backend service back
 ## Project Layout
 
 - `app`: Next.js application.
-- `service`: Fastify backend service, Postgres migrations, seeds, and menu/table config sync.
+- `service`: Fastify backend service, Postgres migrations, seeds, and cafe provisioning.
 - `packages/backend-contract`: shared runtime schemas and TypeScript contract types.
 
 ## Requirements
@@ -68,11 +68,10 @@ service/config/tables.json
 service/config/menu.json
 ```
 
-Validate and sync it with:
+Validate it with:
 
 ```bash
 npm run config:validate -w service
-npm run config:sync -w service
 ```
 
 ## Run

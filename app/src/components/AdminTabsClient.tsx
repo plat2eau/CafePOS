@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect } from 'react'
+import { toast } from 'sonner'
 import { CreateTabDialog } from '@/features/admin-tabs/CreateTabDialog'
 import { RecordPaymentDialog } from '@/features/admin-tabs/RecordPaymentDialog'
 import { TabDetailView } from '@/features/admin-tabs/TabDetailView'
@@ -10,6 +12,12 @@ import { FlashMessage } from '@/components/ui/flash-message'
 
 export default function AdminTabsClient(props: AdminTabsClientProps) {
   const tabs = useAdminTabs(props)
+
+  useEffect(() => {
+    if (tabs.flash?.tone === 'success') {
+      toast.success(tabs.flash.message)
+    }
+  }, [tabs.flash])
 
   return (
     <div className="sectionStack">
@@ -23,7 +31,9 @@ export default function AdminTabsClient(props: AdminTabsClientProps) {
         />
       )}
 
-      {tabs.flash ? <FlashMessage tone={tabs.flash.tone}>{tabs.flash.message}</FlashMessage> : null}
+      {tabs.flash?.tone === 'error' ? (
+        <FlashMessage tone={tabs.flash.tone}>{tabs.flash.message}</FlashMessage>
+      ) : null}
 
       <CreateTabDialog
         open={tabs.isCreateOpen}

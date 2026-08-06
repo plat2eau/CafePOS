@@ -23,7 +23,7 @@ export function ActiveOrdersRail({
     const carousel = carouselRef.current
     if (!carousel) return
 
-    const firstItem = carousel.querySelector('.activeOrdersCarouselItem')
+    const firstItem = carousel.querySelector('[data-active-order-carousel-item]')
     const itemWidth =
       firstItem instanceof HTMLElement
         ? firstItem.getBoundingClientRect().width
@@ -37,15 +37,16 @@ export function ActiveOrdersRail({
 
   return (
     <SectionCard>
-      <div className="activeOrdersHeader">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2>Active orders</h2>
         </div>
         {orders.length > 0 ? (
-          <div className="activeOrdersNav" aria-label="Active order navigation">
+          <div className="hidden items-center gap-2 md:flex" aria-label="Active order navigation">
             <Button
               variant="secondary"
               size="icon"
+              className="rounded-full text-xl leading-none"
               type="button"
               aria-label="Previous active orders"
               onClick={() => scroll('previous')}
@@ -55,6 +56,7 @@ export function ActiveOrdersRail({
             <Button
               variant="secondary"
               size="icon"
+              className="rounded-full text-xl leading-none"
               type="button"
               aria-label="Next active orders"
               onClick={() => scroll('next')}
@@ -70,10 +72,18 @@ export function ActiveOrdersRail({
           <em>No active orders.</em>
         </p>
       ) : (
-        <div className="activeOrdersCarousel" aria-label="Active orders" ref={carouselRef}>
-          <div className="activeOrdersCarouselTrack">
+        <div
+          className="mt-4 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [scroll-snap-type:x_proximity] [&::-webkit-scrollbar]:hidden"
+          aria-label="Active orders"
+          ref={carouselRef}
+        >
+          <div className="flex min-w-max gap-3.5 pb-1">
             {orders.map((order) => (
-              <div className="activeOrdersCarouselItem" key={order.id}>
+              <div
+                className="h-full flex-[0_0_min(360px,calc(100vw-48px))] [scroll-snap-align:start] [&>*]:h-full"
+                data-active-order-carousel-item
+                key={order.id}
+              >
                 <OrderCard
                   title={order.table_id ? `Table ${order.table_id}` : 'Out check'}
                   timestamp={formatTimestamp(order.created_at)}

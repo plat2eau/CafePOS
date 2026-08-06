@@ -1,153 +1,95 @@
-import {
-  createOrRefreshTableSessionRequestSchema,
-  createTableServiceRequestSchema,
-  placeTableOrderRequestSchema,
-  restoreTableSessionRequestSchema
-} from '@cafepos/backend-contract'
-import type { FastifyInstance } from 'fastify'
+import { placeTableOrderRequestSchema } from '@cafepos/backend-contract'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
 import { invalidateAdminOverviewCache } from '../admin-live/repository.js'
 import {
-  createOrRefreshTableSession,
-  createTableServiceRequest,
-  getTableOrderingPageData,
-  placeTableOrder,
-  restoreTableSession
-} from './repository.js'
+  assertCafeCanMutate,
+  assertCafeCanPlaceOrder
+} from '../entitlements/service.js'
+import { assertTenantHttpRateLimit } from '../entitlements/rate-limit.js'
+import { badRequest, resolveGuestTenantScope } from './route-context.js'
+import { placeTableOrder } from './repository.js'
+import { registerGuestSessionRoutes } from './session-routes.js'
 
-type LiveOrderingRoutesOptions = {
+export type LiveOrderingRoutesOptions = {
   database: Database
   liveHub: LiveHub
-}
-
-function badRequest(requestId: string, message: string) {
-  return {
-    error: {
-      code: 'bad_request',
-      message,
-      requestId
-    }
-  }
 }
 
 export async function registerLiveOrderingRoutes(
   app: FastifyInstance,
   options: LiveOrderingRoutesOptions
 ): Promise<void> {
-  app.get('/tables/:tableId/ordering-page', async (request, reply) => {
-    const params = request.params as { tableId?: string }
-    const query = request.query as {
-      currentSessionId?: string
-      isAdminPreview?: string
-    }
-    const tableId = String(params.tableId ?? '').trim()
+  await registerGuestSessionRoutes(app, options)
 
-    if (!tableId) {
-      return reply.status(400).send(badRequest(request.id, 'Missing table id.'))
-    }
-
-    return getTableOrderingPageData(options.database.pool, {
-      tableId,
-      currentSessionId: query.currentSessionId,
-      isAdminPreview: query.isAdminPreview === 'true'
-    })
-  })
-
-  app.post('/tables/:tableId/sessions', async (request, reply) => {
-    const params = request.params as { tableId?: string }
-    const tableId = String(params.tableId ?? '').trim()
-    const parsed = createOrRefreshTableSessionRequestSchema.safeParse(request.body)
-
-    if (!tableId || !parsed.success) {
-      return reply.status(400).send(badRequest(request.id, 'Invalid table session payload.'))
-    }
-
-    const result = await createOrRefreshTableSession(
-      options.database.pool,
-      tableId,
-      parsed.data,
-      request.id
-    )
-
-    if (result.ok) {
-      invalidateAdminOverviewCache()
-      options.liveHub.broadcastAdminOverviewChanged('table_session_changed')
-      options.liveHub.broadcastTableSessionChanged({
-        tableId,
-        sessionId: result.sessionId
-      })
-    }
-
-    return result
-  })
-
-  app.post('/tables/:tableId/sessions/restore', async (request, reply) => {
-    const params = request.params as { tableId?: string }
-    const tableId = String(params.tableId ?? '').trim()
-    const parsed = restoreTableSessionRequestSchema.safeParse(request.body)
-
-    if (!tableId || !parsed.success) {
-      return reply.status(400).send(badRequest(request.id, 'Invalid restore payload.'))
-    }
-
-    const result = await restoreTableSession(options.database.pool, tableId, parsed.data.sessionId)
-
-    if (!result.ok) {
-      result.error.requestId = request.id
-      return reply.status(404).send(result)
-    }
-
-    return result
-  })
-
-  app.post('/tables/:tableId/service-requests', async (request, reply) => {
-    const params = request.params as { tableId?: string }
-    const tableId = String(params.tableId ?? '').trim()
-    const parsed = createTableServiceRequestSchema.safeParse(request.body)
-
-    if (!tableId || !parsed.success) {
-      return reply.status(400).send(badRequest(request.id, 'Invalid service request payload.'))
-    }
-
-    const result = await createTableServiceRequest(
-      options.database.pool,
-      tableId,
-      parsed.data,
-      request.id
-    )
-
-    if (result.ok) {
-      invalidateAdminOverviewCache()
-      options.liveHub.broadcastAdminOverviewChanged('service_request_created')
-      options.liveHub.broadcastTableSessionChanged({
-        tableId,
-        sessionId: parsed.data.currentSessionId ?? null
-      })
-    }
-
-    return result
-  })
-
-  app.post('/orders/table', async (request, reply) => {
+  const orderHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     const parsed = placeTableOrderRequestSchema.safeParse(request.body)
+    const scope = await resolveGuestTenantScope(options.database, request, reply)
 
     if (!parsed.success) {
       return reply.status(400).send(badRequest(request.id, 'Invalid table order payload.'))
     }
 
-    const result = await placeTableOrder(options.database.pool, parsed.data, request.id)
+    if (!scope) {
+      return undefined
+    }
+
+    const rateLimitMessage = assertTenantHttpRateLimit(scope)
+
+    if (rateLimitMessage) {
+      return reply.status(429).send({
+        error: {
+          code: 'request_error',
+          message: rateLimitMessage,
+          requestId: request.id
+        }
+      })
+    }
+
+    const blockedMessage = await assertCafeCanMutate(options.database.pool, scope)
+
+    if (blockedMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: blockedMessage,
+          requestId: request.id
+        }
+      })
+    }
+
+    const limitMessage = await assertCafeCanPlaceOrder(options.database.pool, scope)
+
+    if (limitMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: limitMessage,
+          requestId: request.id
+        }
+      })
+    }
+
+    const result = await placeTableOrder(options.database.pool, scope, parsed.data, request.id)
 
     if (result.ok) {
-      invalidateAdminOverviewCache()
-      options.liveHub.broadcastAdminOverviewChanged('table_order_placed')
+      invalidateAdminOverviewCache({ cafeId: scope.cafeId })
+      options.liveHub.broadcastAdminOverviewChanged({
+        cafeId: scope.cafeId,
+        reason: 'table_order_placed'
+      })
       options.liveHub.broadcastTableOrdersChanged({
+        cafeId: scope.cafeId,
         tableId: parsed.data.tableId,
         sessionId: parsed.data.currentSessionId ?? null
       })
     }
 
     return result
-  })
+  }
+
+  app.post('/orders/table', orderHandler)
+  app.post('/c/:cafeSlug/orders/table', orderHandler)
 }

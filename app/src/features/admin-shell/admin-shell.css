@@ -1,0 +1,468 @@
+.adminShell {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.adminShell:not([data-sidebar='true']) {
+  display: block;
+}
+
+.adminShellSidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  gap: 28px;
+  border-right: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel-strong) 92%, transparent);
+  padding: 22px 18px;
+  backdrop-filter: blur(18px);
+}
+
+.adminShellLogo {
+  display: inline-flex;
+  width: 100%;
+}
+
+.adminShellLogoFrame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 894 / 144;
+}
+
+.adminShellLogoAsset {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left center;
+  opacity: 0;
+}
+
+.adminShellLogoAssetLight {
+  opacity: 1;
+}
+
+.adminShellLogoAssetDark {
+  opacity: 0;
+}
+
+.adminShellLogoAssetCustomLight {
+  opacity: 1;
+}
+
+.adminShellLogoAssetCustomDark {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .adminShellLogoAssetLight {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .adminShellLogoAssetDark {
+  opacity: 1;
+}
+
+html[data-color-scheme='dark'] .adminShellLogoAssetCustomLight {
+  opacity: 0;
+}
+
+html[data-color-scheme='dark'] .adminShellLogoAssetCustomDark {
+  opacity: 1;
+}
+
+.adminShellNav {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.adminShellNavGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adminShellNavGroup p {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.adminShellNavItem {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 750;
+  padding: 0 12px;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.adminShellNavItem:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.adminShellNavItem[data-active='true'] {
+  border-color: rgb(var(--accent-rgb) / 0.32);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.adminShellMain {
+  min-width: 0;
+  padding: 18px 0 32px;
+}
+
+.adminLimitWarningBar {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  margin: -18px 0 16px;
+  border-bottom: 1px solid rgb(180 83 9 / 0.35);
+  background: rgb(255 251 235);
+  color: rgb(69 26 3);
+  padding: 10px max(20px, calc((100% - 1100px) / 2 + 20px));
+}
+
+.adminLimitWarningBarIcon {
+  flex: 0 0 auto;
+  color: rgb(180 83 9);
+}
+
+.adminLimitWarningBarContent {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+
+.adminLimitWarningBarContent strong {
+  color: rgb(69 26 3);
+}
+
+.adminLimitWarningBarContent span {
+  color: rgb(113 63 18);
+  font-weight: 700;
+}
+
+.adminLimitWarningBarClose {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(180 83 9 / 0.28);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.72);
+  color: rgb(146 64 14);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.adminLimitWarningBarClose:hover {
+  border-color: rgb(180 83 9 / 0.48);
+  background: rgb(254 243 199);
+}
+
+.adminLimitWarningBarClose:focus-visible {
+  outline: 3px solid rgb(217 119 6 / 0.24);
+  outline-offset: 2px;
+}
+
+.adminLimitWarningBar.isExceeded {
+  border-bottom-color: rgb(185 28 28 / 0.3);
+  background: rgb(254 242 242);
+  color: rgb(69 10 10);
+}
+
+.adminLimitWarningBar.isExceeded .adminLimitWarningBarIcon {
+  color: rgb(185 28 28);
+}
+
+.adminLimitWarningBar.isExceeded .adminLimitWarningBarContent strong {
+  color: rgb(69 10 10);
+}
+
+.adminLimitWarningBar.isExceeded .adminLimitWarningBarContent span {
+  color: rgb(127 29 29);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBar {
+  border-bottom-color: rgb(234 179 8 / 0.35);
+  background: rgb(234 179 8 / 0.12);
+  color: rgb(254 249 195);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarIcon,
+html[data-color-scheme='dark'] .adminLimitWarningBarClose {
+  color: rgb(234 179 8);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarContent strong {
+  color: rgb(254 249 195);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarContent span {
+  color: rgb(254 240 138);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarClose {
+  border-color: rgb(234 179 8 / 0.32);
+  background: rgb(234 179 8 / 0.08);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBarClose:hover {
+  border-color: rgb(234 179 8 / 0.5);
+  background: rgb(234 179 8 / 0.16);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBar.isExceeded {
+  border-bottom-color: rgb(248 113 113 / 0.35);
+  background: rgb(248 113 113 / 0.15);
+  color: rgb(254 226 226);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBar.isExceeded .adminLimitWarningBarIcon {
+  color: rgb(248 113 113);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBar.isExceeded .adminLimitWarningBarContent strong {
+  color: rgb(254 226 226);
+}
+
+html[data-color-scheme='dark'] .adminLimitWarningBar.isExceeded .adminLimitWarningBarContent span {
+  color: rgb(254 202 202);
+}
+
+.adminShellTopbar {
+  display: flex;
+  width: min(1100px, calc(100% - 40px));
+  min-height: 62px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 auto 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 8px 10px 8px 16px;
+  box-shadow: 0 12px 30px rgb(var(--shadow-rgb) / 0.07);
+}
+
+.adminShellCafeContext {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adminShellCafeContext strong,
+.adminShellCafeContext span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adminShellCafeContext strong {
+  font-size: 0.98rem;
+}
+
+.adminShellCafeContext span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.adminShellTopbarActions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.adminShellLiveControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.adminShellStatus {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-bg-strong);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0 10px;
+}
+
+.adminShellStatus::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.adminShellStatus[data-state='online'] {
+  border-color: color-mix(in srgb, var(--success) 42%, var(--border));
+  background: var(--success-glow);
+  color: var(--success);
+}
+
+.adminShellStatus[data-state='loading'] {
+  border-color: rgb(var(--accent-rgb) / 0.36);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.adminShellStatus[data-state='error'] {
+  border-color: color-mix(in srgb, var(--destructive) 38%, var(--border));
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+}
+
+.adminShellRefreshButton {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-bg-strong);
+  color: var(--accent);
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.adminShellRefreshButton:hover:not(:disabled) {
+  border-color: rgb(var(--accent-rgb) / 0.32);
+  background: var(--accent-soft);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.adminShellRefreshButton:focus-visible {
+  outline: 3px solid rgb(var(--accent-rgb) / 0.26);
+  outline-offset: 2px;
+}
+
+.adminShellRefreshButton:disabled {
+  cursor: wait;
+  opacity: 1;
+}
+
+.adminShellRefreshButton[data-state='loading'] {
+  border-color: rgb(var(--accent-rgb) / 0.36);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.adminShellRefreshButton[data-state='error'] {
+  border-color: color-mix(in srgb, var(--destructive) 38%, var(--border));
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+}
+
+.adminShellMobileNav {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .adminShell {
+    display: block;
+  }
+
+  .adminShellSidebar {
+    display: none;
+  }
+
+  .adminShellMain {
+    padding-top: 12px;
+  }
+
+  .adminShellTopbar {
+    width: min(1100px, calc(100% - 24px));
+    margin-bottom: 10px;
+  }
+
+  .adminShellMobileNav {
+    display: flex;
+    width: min(1100px, calc(100% - 24px));
+    gap: 8px;
+    margin: 0 auto 12px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .adminShellMobileNav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .adminShellMobileNavItem {
+    display: inline-flex;
+    min-height: 38px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 800;
+    padding: 0 13px;
+    white-space: nowrap;
+  }
+
+  .adminShellMobileNavItem[data-active='true'] {
+    border-color: rgb(var(--accent-rgb) / 0.35);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+}
+
+@media (max-width: 639px) {
+  .adminShellTopbar {
+    width: 100%;
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+
+  .adminShellStatus {
+    display: none;
+  }
+}
