@@ -1,0 +1,15 @@
+alter table public.tables alter column cafe_id drop default;
+alter table public.menu_categories alter column cafe_id drop default;
+alter table public.menu_items alter column cafe_id drop default;
+alter table public.table_sessions alter column cafe_id drop default;
+alter table public.out_checks alter column cafe_id drop default;
+alter table public.orders alter column cafe_id drop default;
+alter table public.order_items alter column cafe_id drop default;
+alter table public.service_requests alter column cafe_id drop default;
+alter table public.vendors alter column cafe_id drop default;
+alter table public.purchase_items alter column cafe_id drop default;
+alter table public.purchases alter column cafe_id drop default;
+alter table public.purchase_lines alter column cafe_id drop default;
+alter table public.tab_accounts alter column cafe_id drop default;
+alter table public.tab_charges alter column cafe_id drop default;
+alter table public.tab_payments alter column cafe_id drop default;

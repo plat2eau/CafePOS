@@ -63,11 +63,13 @@ describe('cafe mutation status policy', () => {
 describe('tenant HTTP rate limit', () => {
   test('limits requests per cafe and user bucket', () => {
     clearTenantHttpRateLimitBuckets()
+    const cafeA = 'unit-cafe-a'
+    const cafeB = 'unit-cafe-b'
 
     for (let index = 0; index < 120; index += 1) {
       expect(
         assertTenantHttpRateLimit({
-          cafeId: '11111111-1111-4111-8111-111111111111',
+          cafeId: cafeA,
           userId: 'admin-user'
         })
       ).toBeNull()
@@ -75,20 +77,20 @@ describe('tenant HTTP rate limit', () => {
 
     expect(
       assertTenantHttpRateLimit({
-        cafeId: '11111111-1111-4111-8111-111111111111',
+        cafeId: cafeA,
         userId: 'admin-user'
       })
     ).toContain('Too many requests')
 
     expect(
       assertTenantHttpRateLimit({
-        cafeId: '22222222-2222-4222-8222-222222222222',
+        cafeId: cafeB,
         userId: 'admin-user'
       })
     ).toBeNull()
     expect(
       assertTenantHttpRateLimit({
-        cafeId: '11111111-1111-4111-8111-111111111111',
+        cafeId: cafeA,
         userId: 'another-user'
       })
     ).toBeNull()

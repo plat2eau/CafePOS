@@ -12,10 +12,7 @@ import {
   assertCafeCanCreateMenuCategory,
   createRequireCafeMutation
 } from '../entitlements/service.js'
-import {
-  defaultCafeId,
-  findCafeTenantBySlug
-} from '../tenancy/repository.js'
+import { findCafeTenantBySlug } from '../tenancy/repository.js'
 import {
   createMenuCategory,
   getAdminMenuCategories,
@@ -64,7 +61,8 @@ async function resolvePublicMenuCafeId(
   const cafeSlug = query.cafeSlug?.trim()
 
   if (!cafeSlug) {
-    return defaultCafeId
+    sendBadRequest(reply, 'Cafe slug is required.')
+    return null
   }
 
   const cafe = await findCafeTenantBySlug(options.database.pool, cafeSlug)

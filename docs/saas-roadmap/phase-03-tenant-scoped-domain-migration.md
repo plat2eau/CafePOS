@@ -307,7 +307,7 @@ Verify:
 - Live broadcasts and caches are keyed by cafe.
 - Print and live tickets include tenant identity.
 - Integration tests prove read and mutation isolation across at least two cafes.
-- Existing e2e flows pass under the default cafe.
+- Existing e2e flows pass with an explicit cafe context.
 - `npm run typecheck` and `npm run lint` pass.
 
 ## Risks

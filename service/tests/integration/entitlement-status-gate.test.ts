@@ -1,11 +1,13 @@
 import pg from 'pg'
-import { afterAll, beforeEach, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
 import {
   adminHeaders,
   buildTestApp,
   cleanMutableData,
+  getTestCafeId,
   loginAdmin,
+  testCafeSlug,
   testDatabaseUrl
 } from './helpers.js'
 
@@ -14,9 +16,9 @@ const pool = new pg.Pool({
   ssl: false
 })
 
-const defaultCafeId = '11111111-1111-4111-8111-111111111111'
+let testCafeId = ''
 
-async function setDefaultCafeSubscriptionStatus(status: 'active' | 'disabled') {
+async function setTestCafeSubscriptionStatus(status: 'active' | 'disabled') {
   await pool.query(
     `
       insert into public.cafe_subscriptions (
@@ -39,11 +41,11 @@ async function setDefaultCafeSubscriptionStatus(status: 'active' | 'disabled') {
           notes = excluded.notes,
           updated_at = now()
     `,
-    [defaultCafeId, status]
+    [testCafeId, status]
   )
 }
 
-async function clearDefaultCafeEntitlementOverrides() {
+async function clearTestCafeEntitlementOverrides() {
   await pool.query(
     `
       update public.cafe_entitlements
@@ -55,11 +57,11 @@ async function clearDefaultCafeEntitlementOverrides() {
           updated_at = now()
       where cafe_id = $1
     `,
-    [defaultCafeId]
+    [testCafeId]
   )
 }
 
-async function setDefaultCafeEntitlementOverride(column: string, value: number) {
+async function setTestCafeEntitlementOverride(column: string, value: number) {
   const allowedColumns = new Set([
     'active_live_session_limit',
     'daily_order_soft_limit',
@@ -81,11 +83,11 @@ async function setDefaultCafeEntitlementOverride(column: string, value: number) 
           updated_at = now()
       where cafe_id = $1
     `,
-    [defaultCafeId, value]
+    [testCafeId, value]
   )
 }
 
-async function countDefaultCafeResource(table: string, predicate: string) {
+async function countTestCafeResource(table: string, predicate: string) {
   const allowedTables = new Set(['menu_categories', 'menu_items', 'tables'])
 
   if (!allowedTables.has(table)) {
@@ -94,17 +96,17 @@ async function countDefaultCafeResource(table: string, predicate: string) {
 
   const result = await pool.query<{ count: number }>(
     `select count(*)::int as count from public.${table} where cafe_id = $1 and ${predicate}`,
-    [defaultCafeId]
+    [testCafeId]
   )
 
   return result.rows[0]?.count ?? 0
 }
 
-async function makeDefaultAdminOwner() {
-  await setDefaultAdminMembershipRole('owner')
+async function makeTestAdminOwner() {
+  await setTestAdminMembershipRole('owner')
 }
 
-async function setDefaultAdminMembershipRole(role: 'admin' | 'owner') {
+async function setTestAdminMembershipRole(role: 'admin' | 'owner') {
   await pool.query(
     `
       update public.cafe_memberships
@@ -116,7 +118,7 @@ async function setDefaultAdminMembershipRole(role: 'admin' | 'owner') {
           select id from public.admin_users where email = 'admin.test@cafepos.local'
         )
     `,
-    [defaultCafeId, role]
+    [testCafeId, role]
   )
 }
 
@@ -158,21 +160,25 @@ async function createActiveStaffMembership(userId: string) {
           status = 'active',
           updated_at = now()
     `,
-    [defaultCafeId, userId]
+    [testCafeId, userId]
   )
 }
 
 describe('cafe status entitlement gate', () => {
+  beforeAll(async () => {
+    testCafeId = await getTestCafeId()
+  })
+
   beforeEach(async () => {
     await cleanMutableData()
-    await setDefaultCafeSubscriptionStatus('active')
-    await clearDefaultCafeEntitlementOverrides()
-    await setDefaultAdminMembershipRole('admin')
+    await setTestCafeSubscriptionStatus('active')
+    await clearTestCafeEntitlementOverrides()
+    await setTestAdminMembershipRole('admin')
   })
 
   afterAll(async () => {
-    await setDefaultAdminMembershipRole('admin')
-    await setDefaultCafeSubscriptionStatus('active')
+    await setTestAdminMembershipRole('admin')
+    await setTestCafeSubscriptionStatus('active')
     await pool.end()
   })
 
@@ -181,7 +187,7 @@ describe('cafe status entitlement gate', () => {
 
     try {
       const accessToken = await loginAdmin(app)
-      await setDefaultCafeSubscriptionStatus('disabled')
+      await setTestCafeSubscriptionStatus('disabled')
       const response = await app.inject({
         headers: adminHeaders(accessToken),
         method: 'POST',
@@ -206,7 +212,7 @@ describe('cafe status entitlement gate', () => {
 
     try {
       const accessToken = await loginAdmin(app)
-      await pool.query('delete from public.cafe_subscriptions where cafe_id = $1', [defaultCafeId])
+      await pool.query('delete from public.cafe_subscriptions where cafe_id = $1', [testCafeId])
       const response = await app.inject({
         headers: adminHeaders(accessToken),
         method: 'POST',
@@ -230,7 +236,7 @@ describe('cafe status entitlement gate', () => {
     const app = await buildTestApp()
 
     try {
-      await setDefaultCafeSubscriptionStatus('disabled')
+      await setTestCafeSubscriptionStatus('disabled')
       const response = await app.inject({
         method: 'POST',
         payload: {
@@ -239,7 +245,7 @@ describe('cafe status entitlement gate', () => {
             phone: '9000000001'
           }
         },
-        url: '/tables/1/sessions'
+        url: `/c/${testCafeSlug}/tables/1/sessions`
       })
 
       expect(response.statusCode).toBe(403)
@@ -254,8 +260,8 @@ describe('cafe status entitlement gate', () => {
 
     try {
       const accessToken = await loginAdmin(app)
-      const activeTables = await countDefaultCafeResource('tables', 'is_active = true')
-      await setDefaultCafeEntitlementOverride('max_active_tables', activeTables)
+      const activeTables = await countTestCafeResource('tables', 'is_active = true')
+      await setTestCafeEntitlementOverride('max_active_tables', activeTables)
       const response = await app.inject({
         headers: adminHeaders(accessToken),
         method: 'POST',
@@ -278,10 +284,10 @@ describe('cafe status entitlement gate', () => {
 
     try {
       const accessToken = await loginAdmin(app)
-      const activeCategories = await countDefaultCafeResource('menu_categories', 'is_active = true')
-      const activeItems = await countDefaultCafeResource('menu_items', 'is_available = true')
-      await setDefaultCafeEntitlementOverride('max_active_menu_categories', activeCategories)
-      await setDefaultCafeEntitlementOverride('max_active_menu_items', activeItems)
+      const activeCategories = await countTestCafeResource('menu_categories', 'is_active = true')
+      const activeItems = await countTestCafeResource('menu_items', 'is_available = true')
+      await setTestCafeEntitlementOverride('max_active_menu_categories', activeCategories)
+      await setTestCafeEntitlementOverride('max_active_menu_items', activeItems)
 
       const categoryResponse = await app.inject({
         headers: adminHeaders(accessToken),
@@ -321,7 +327,7 @@ describe('cafe status entitlement gate', () => {
     const app = await buildTestApp()
 
     try {
-      await setDefaultCafeEntitlementOverride('daily_order_soft_limit', 1)
+      await setTestCafeEntitlementOverride('daily_order_soft_limit', 1)
       const sessionResponse = await app.inject({
         method: 'POST',
         payload: {
@@ -330,7 +336,7 @@ describe('cafe status entitlement gate', () => {
             phone: '9000000002'
           }
         },
-        url: '/tables/1/sessions'
+        url: `/c/${testCafeSlug}/tables/1/sessions`
       })
       const sessionId = sessionResponse.json().sessionId as string
       const payload = {
@@ -352,12 +358,12 @@ describe('cafe status entitlement gate', () => {
       const firstOrder = await app.inject({
         method: 'POST',
         payload,
-        url: '/orders/table'
+        url: `/c/${testCafeSlug}/orders/table`
       })
       const secondOrder = await app.inject({
         method: 'POST',
         payload,
-        url: '/orders/table'
+        url: `/c/${testCafeSlug}/orders/table`
       })
 
       expect(firstOrder.statusCode).toBe(200)
@@ -372,7 +378,7 @@ describe('cafe status entitlement gate', () => {
     const app = await buildTestApp()
 
     try {
-      await makeDefaultAdminOwner()
+      await makeTestAdminOwner()
       const existingStaffId = await createAdminUserForLimitTest(
         'limit.existing@cafepos.local',
         'Existing Staff'
@@ -380,7 +386,7 @@ describe('cafe status entitlement gate', () => {
       await createActiveStaffMembership(existingStaffId)
       await createAdminUserForLimitTest('limit.target@cafepos.local', 'Limit Target')
       const accessToken = await loginAdmin(app)
-      await setDefaultCafeEntitlementOverride('max_staff_users', 1)
+      await setTestCafeEntitlementOverride('max_staff_users', 1)
       const response = await app.inject({
         headers: adminHeaders(accessToken),
         method: 'POST',
@@ -403,7 +409,7 @@ describe('cafe status entitlement gate', () => {
 
     try {
       const accessToken = await loginAdmin(app)
-      await setDefaultCafeEntitlementOverride('active_live_session_limit', 1)
+      await setTestCafeEntitlementOverride('active_live_session_limit', 1)
       const firstTicket = await app.inject({
         headers: adminHeaders(accessToken),
         method: 'POST',

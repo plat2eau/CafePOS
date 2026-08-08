@@ -51,9 +51,19 @@ npm run db:migrate -w service
 npm run db:seed -w service
 ```
 
-Create or update a local admin user:
+Provision a local cafe, then create or update an admin user for that cafe:
 
 ```powershell
+$env:PROVISION_CAFE_NAME="CafePOS Local Cafe"
+$env:PROVISION_CAFE_SLUG="cafepos-local-cafe"
+$env:PROVISION_CAFE_STATUS="active"
+$env:PROVISION_OWNER_EMAIL="owner@cafepos.local"
+$env:PROVISION_OWNER_PASSWORD="ChangeMe123!"
+npm run db:provision-cafe -w service
+```
+
+```powershell
+$env:ADMIN_CAFE_SLUG="cafepos-local-cafe"
 $env:ADMIN_EMAIL="admin@cafepos.local"
 $env:ADMIN_PASSWORD="ChangeMe123!"
 $env:ADMIN_ROLE="admin"

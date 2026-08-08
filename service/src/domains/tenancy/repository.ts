@@ -1,8 +1,6 @@
 import type { CafeMembershipRole } from '@cafepos/backend-contract'
 import type pg from 'pg'
 
-export const defaultCafeId = '11111111-1111-4111-8111-111111111111'
-
 export type CafeTenant = {
   id: string
   name: string
@@ -10,9 +8,10 @@ export type CafeTenant = {
   status: string
 }
 
-export async function ensureDefaultCafeMembershipForAdmin(
+export async function ensureCafeMembershipForAdmin(
   pool: pg.Pool,
   input: {
+    cafeId: string
     role: CafeMembershipRole
     userId: string
   }
@@ -26,7 +25,7 @@ export async function ensureDefaultCafeMembershipForAdmin(
           status = 'active',
           updated_at = now()
     `,
-    [defaultCafeId, input.userId, input.role]
+    [input.cafeId, input.userId, input.role]
   )
 }
 

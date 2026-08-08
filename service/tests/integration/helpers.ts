@@ -13,6 +13,27 @@ export const testAdmin = {
   password: 'TestAdmin123!'
 }
 
+export const testCafeSlug = 'cafepos-test-cafe'
+
+export async function getTestCafeId() {
+  const pool = new pg.Pool({
+    connectionString: testDatabaseUrl,
+    ssl: false
+  })
+
+  try {
+    const result = await pool.query<{ id: string }>(
+      'select id from public.cafes where slug = $1 limit 1',
+      [testCafeSlug]
+    )
+
+    expect(result.rows[0]?.id).toBeTruthy()
+    return result.rows[0].id
+  } finally {
+    await pool.end()
+  }
+}
+
 export function getTestConfig(): ServiceConfig {
   return {
     DATABASE_SSL: false,
@@ -89,7 +110,7 @@ export async function createTableSession(
   }
   const response = await app.inject({
     method: 'POST',
-    url: `/tables/${tableId}/sessions`,
+    url: `/c/${testCafeSlug}/tables/${tableId}/sessions`,
     payload: {
       orderIdentity
     }
@@ -131,7 +152,7 @@ export async function placeTableOrder(
 
   const response = await app.inject({
     method: 'POST',
-    url: '/orders/table',
+    url: `/c/${testCafeSlug}/orders/table`,
     payload: {
       currentSessionId: session.sessionId,
       note: '',

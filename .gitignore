@@ -26,3 +26,5 @@ coverage
 
 # test
 test-results/*
+.vercel
+.env*

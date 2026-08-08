@@ -3,8 +3,15 @@ import pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
 import { createAdminUser } from '../../src/domains/auth/repository.js'
-import { defaultCafeId } from '../../src/domains/tenancy/repository.js'
-import { adminHeaders, buildTestApp, loginAdmin, testAdmin, testDatabaseUrl } from './helpers.js'
+import {
+  adminHeaders,
+  buildTestApp,
+  getTestCafeId,
+  loginAdmin,
+  testAdmin,
+  testCafeSlug,
+  testDatabaseUrl
+} from './helpers.js'
 
 const phase04CafeId = '66666666-6666-4666-8666-666666666666'
 const phase04StaffEmail = 'phase04-staff@cafepos.local'
@@ -15,6 +22,7 @@ const phase04Ids = {
   item: 'phase-04-latte',
   table: 'phase-04-table'
 }
+let testCafeId = ''
 
 async function withPhase04Pool<T>(callback: (pool: pg.Pool) => Promise<T>): Promise<T> {
   const pool = new pg.Pool({
@@ -39,15 +47,15 @@ async function resetPhase04Fixture() {
 
     await pool.query(
       'delete from public.menu_items where cafe_id = $1 or (cafe_id = $2 and id = $3)',
-      [phase04CafeId, defaultCafeId, phase04Ids.item]
+      [phase04CafeId, testCafeId, phase04Ids.item]
     )
     await pool.query(
       'delete from public.menu_categories where cafe_id = $1 or (cafe_id = $2 and id = $3)',
-      [phase04CafeId, defaultCafeId, phase04Ids.category]
+      [phase04CafeId, testCafeId, phase04Ids.category]
     )
     await pool.query(
       'delete from public.tables where cafe_id = $1 or (cafe_id = $2 and id = $3)',
-      [phase04CafeId, defaultCafeId, phase04Ids.table]
+      [phase04CafeId, testCafeId, phase04Ids.table]
     )
     await pool.query('delete from public.admin_sessions where user_id = any($1::uuid[])', [
       testUserIds
@@ -62,22 +70,22 @@ async function resetPhase04Fixture() {
   })
 }
 
-async function restoreDefaultCafeSettings() {
+async function restoreTestCafeSettings() {
   await withPhase04Pool(async (pool) => {
     await pool.query(
       `
         update public.cafes
-        set name = 'Default Cafe',
+        set name = 'CafePOS Test Cafe',
             status = 'active',
             updated_at = now()
         where id = $1
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
     await pool.query(
       `
         insert into public.cafe_settings (cafe_id, display_name, currency_code, timezone)
-        values ($1, 'Default Cafe', 'INR', 'Asia/Kolkata')
+        values ($1, 'CafePOS Test Cafe', 'INR', 'Asia/Kolkata')
         on conflict (cafe_id) do update
         set display_name = excluded.display_name,
             address = null,
@@ -91,7 +99,7 @@ async function restoreDefaultCafeSettings() {
             timezone = excluded.timezone,
             updated_at = now()
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
   })
 }
@@ -112,7 +120,7 @@ async function setTestAdminRole(role: 'owner' | 'admin' | 'staff') {
             status = excluded.status,
             updated_at = now()
       `,
-      [defaultCafeId, user.rows[0].id, role]
+      [testCafeId, user.rows[0].id, role]
     )
   })
 }
@@ -128,7 +136,7 @@ async function getTestAdminMembershipId() {
           and users.email = $2
         limit 1
       `,
-      [defaultCafeId, testAdmin.email]
+      [testCafeId, testAdmin.email]
     )
 
     return result.rows[0]?.id ?? ''
@@ -169,13 +177,14 @@ describe('phase 04 management workflows', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
+    testCafeId = await getTestCafeId()
     app = await buildTestApp()
   })
 
   afterAll(async () => {
     await app.close()
     await resetPhase04Fixture()
-    await restoreDefaultCafeSettings()
+    await restoreTestCafeSettings()
     await setTestAdminRole('admin')
   })
 
@@ -189,7 +198,7 @@ describe('phase 04 management workflows', () => {
     const accessToken = await loginAdmin(app)
     const headers = {
       ...adminHeaders(accessToken),
-      'x-cafepos-cafe-id': defaultCafeId
+      'x-cafepos-cafe-id': testCafeId
     }
     const saved = await app.inject({
       headers,
@@ -227,7 +236,7 @@ describe('phase 04 management workflows', () => {
     const staffEdit = await app.inject({
       headers: {
         ...adminHeaders(staffAccessToken),
-        'x-cafepos-cafe-id': defaultCafeId
+        'x-cafepos-cafe-id': testCafeId
       },
       method: 'PATCH',
       payload: {
@@ -273,7 +282,7 @@ describe('phase 04 management workflows', () => {
     const accessToken = await loginAdmin(app)
     const headers = {
       ...adminHeaders(accessToken),
-      'x-cafepos-cafe-id': defaultCafeId
+      'x-cafepos-cafe-id': testCafeId
     }
     const auditStartedAt = await withPhase04Pool((pool) =>
       pool.query<{ started_at: string }>('select now() as started_at')
@@ -354,7 +363,7 @@ describe('phase 04 management workflows', () => {
             and created_at >= $2
           order by created_at asc
         `,
-        [defaultCafeId, auditStartedAt.rows[0].started_at]
+        [testCafeId, auditStartedAt.rows[0].started_at]
       )
     )
 
@@ -402,7 +411,7 @@ describe('phase 04 management workflows', () => {
     const accessToken = await loginAdmin(app)
     const headers = {
       ...adminHeaders(accessToken),
-      'x-cafepos-cafe-id': defaultCafeId
+      'x-cafepos-cafe-id': testCafeId
     }
     const created = await app.inject({
       headers,
@@ -440,7 +449,7 @@ describe('phase 04 management workflows', () => {
     expect(created.statusCode).toBe(200)
     expect(created.json().table).toMatchObject({
       id: phase04Ids.table,
-      qrPath: `/c/default/table/${phase04Ids.table}`
+      qrPath: `/c/${testCafeSlug}/table/${phase04Ids.table}`
     })
     expect(duplicate.statusCode).toBe(200)
     expect(duplicate.json().table.id).toMatch(/^phase-04-table-\d+$/)
@@ -457,7 +466,7 @@ describe('phase 04 management workflows', () => {
     const ownerAccessToken = await loginAdmin(app)
     const ownerHeaders = {
       ...adminHeaders(ownerAccessToken),
-      'x-cafepos-cafe-id': defaultCafeId
+      'x-cafepos-cafe-id': testCafeId
     }
     const invited = await app.inject({
       headers: ownerHeaders,
@@ -483,7 +492,7 @@ describe('phase 04 management workflows', () => {
     const adminMutation = await app.inject({
       headers: {
         ...adminHeaders(adminAccessToken),
-        'x-cafepos-cafe-id': defaultCafeId
+        'x-cafepos-cafe-id': testCafeId
       },
       method: 'PATCH',
       payload: {
@@ -497,7 +506,7 @@ describe('phase 04 management workflows', () => {
     const deactivated = await app.inject({
       headers: {
         ...adminHeaders(ownerAccessTokenAfterRoleReset),
-        'x-cafepos-cafe-id': defaultCafeId
+        'x-cafepos-cafe-id': testCafeId
       },
       method: 'PATCH',
       payload: {
@@ -536,7 +545,7 @@ describe('phase 04 management workflows', () => {
     const ownerAccessToken = await loginAdmin(app)
     const ownerHeaders = {
       ...adminHeaders(ownerAccessToken),
-      'x-cafepos-cafe-id': defaultCafeId
+      'x-cafepos-cafe-id': testCafeId
     }
     const originalOwnerMembershipId = await getTestAdminMembershipId()
     const secondOwner = await app.inject({

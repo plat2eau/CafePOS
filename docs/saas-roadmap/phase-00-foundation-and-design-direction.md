@@ -234,7 +234,7 @@ Known follow-up:
 
 - Rotate `PRINT_TOKEN_SECRET` in any real environment if the previous example value was copied.
 - Build or replace the public root page as a later product/brand slice.
-- Begin Phase 01 with the documented hybrid tenant URL strategy and default cafe migration path.
+- Begin Phase 01 with the documented hybrid tenant URL strategy and explicit tenant provisioning path.
 
 ## Verification
 

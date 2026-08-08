@@ -26,10 +26,10 @@ export default function CafeSelectionForm({
     () => memberships.filter((membership) => membership.cafe.planCode && membership.cafe.planIsActive),
     [memberships]
   )
-  const defaultCafeId =
+  const initialCafeId =
     activeCafeId ??
     (selectableMemberships.length === 1 ? selectableMemberships[0]?.cafe.id ?? null : null)
-  const [selectedCafeId, setSelectedCafeId] = useState(defaultCafeId)
+  const [selectedCafeId, setSelectedCafeId] = useState(initialCafeId)
   const [isAutoSelecting, setIsAutoSelecting] = useState(false)
   const activeCafeIds = useMemo(
     () => new Set(selectableMemberships.map((membership) => membership.cafe.id)),

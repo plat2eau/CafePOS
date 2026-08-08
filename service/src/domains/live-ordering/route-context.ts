@@ -4,10 +4,7 @@ import type { Database } from '../../infra/postgres/pool.js'
 import { setRequestLogContext } from '../../infra/http/request-log-context.js'
 import type { LiveHub } from '../../live/hub.js'
 import { invalidateAdminOverviewCache } from '../admin-live/repository.js'
-import {
-  defaultCafeId,
-  findCafeTenantBySlug
-} from '../tenancy/repository.js'
+import { findCafeTenantBySlug } from '../tenancy/repository.js'
 import type { GuestTenantScope } from './session-repository.js'
 
 export function badRequest(requestId: string, message: string) {
@@ -36,11 +33,14 @@ export async function resolveGuestTenantScope(
   const cafeSlug = (params.cafeSlug ?? query.cafeSlug)?.trim()
 
   if (!cafeSlug) {
-    setRequestLogContext(request, {
-      actorType: 'guest',
-      cafeId: defaultCafeId
+    reply.status(400).send({
+      error: {
+        code: 'bad_request',
+        message: 'Cafe slug is required.',
+        requestId: request.id
+      }
     })
-    return { cafeId: defaultCafeId }
+    return null
   }
 
   const cafe = await findCafeTenantBySlug(database.pool, cafeSlug)

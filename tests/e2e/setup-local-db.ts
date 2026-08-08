@@ -24,10 +24,13 @@ function runServiceScript(script: string, extraEnv: NodeJS.ProcessEnv = {}) {
 runServiceScript('db:reset', {
   CONFIRM_DB_RESET: 'cafepos'
 })
-runServiceScript('db:seed')
-runServiceScript('db:create-admin', {
-  ADMIN_DISPLAY_NAME: 'Test Admin',
-  ADMIN_EMAIL: 'admin.test@cafepos.local',
-  ADMIN_PASSWORD: 'TestAdmin123!',
-  ADMIN_ROLE: 'admin'
+runServiceScript('db:provision-cafe', {
+  PROVISION_CAFE_NAME: 'CafePOS Test Cafe',
+  PROVISION_CAFE_SLUG: 'cafepos-test-cafe',
+  PROVISION_CAFE_STATUS: 'active',
+  PROVISION_OWNER_DISPLAY_NAME: 'Test Admin',
+  PROVISION_OWNER_EMAIL: 'admin.test@cafepos.local',
+  PROVISION_OWNER_PASSWORD: 'TestAdmin123!',
+  PROVISION_PLAN_CODE: 'internal_demo'
 })
+runServiceScript('db:seed')

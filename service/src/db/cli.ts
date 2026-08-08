@@ -18,7 +18,8 @@ import {
 import { createAdminUser } from '../domains/auth/repository.js'
 import { provisionCafe } from '../domains/provisioning/service.js'
 import {
-  ensureDefaultCafeMembershipForAdmin
+  ensureCafeMembershipForAdmin,
+  findCafeTenantBySlug
 } from '../domains/tenancy/repository.js'
 import { loadServiceEnvFile } from '../infra/config/dotenv.js'
 import { loadConfig } from '../infra/config/env.js'
@@ -182,23 +183,35 @@ async function tables(): Promise<void> {
 
 async function createAdmin(): Promise<void> {
   const envSchema = z.object({
+    ADMIN_CAFE_SLUG: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/),
     ADMIN_DISPLAY_NAME: z.string().trim().max(120).optional(),
     ADMIN_EMAIL: adminLoginRequestSchema.shape.email,
     ADMIN_PASSWORD: adminLoginRequestSchema.shape.password,
     ADMIN_ROLE: cafeMembershipRoleSchema.default('admin')
   })
   const parsed = envSchema.parse(process.env)
+  const cafe = await findCafeTenantBySlug(pool, parsed.ADMIN_CAFE_SLUG)
+
+  if (!cafe) {
+    throw new Error(`Cafe not found for ADMIN_CAFE_SLUG=${parsed.ADMIN_CAFE_SLUG}`)
+  }
+
   const auth = await createAdminUser(pool, {
     email: parsed.ADMIN_EMAIL,
     password: parsed.ADMIN_PASSWORD,
     displayName: parsed.ADMIN_DISPLAY_NAME?.trim() || null
   })
-  await ensureDefaultCafeMembershipForAdmin(pool, {
+  await ensureCafeMembershipForAdmin(pool, {
+    cafeId: cafe.id,
     role: parsed.ADMIN_ROLE as CafeMembershipRole,
     userId: auth.userId
   })
 
-  console.log(`created admin ${auth.email} (${parsed.ADMIN_ROLE})`)
+  console.log(`created admin ${auth.email} (${parsed.ADMIN_ROLE}) for cafe ${cafe.slug}`)
 }
 
 async function provisionCafeCommand(): Promise<void> {

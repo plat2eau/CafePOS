@@ -1,11 +1,13 @@
 import pg from 'pg'
-import { afterAll, beforeEach, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
 import {
   adminHeaders,
   buildTestApp,
   cleanMutableData,
+  getTestCafeId,
   loginAdmin,
+  testCafeSlug,
   testDatabaseUrl
 } from './helpers.js'
 
@@ -14,12 +16,12 @@ const pool = new pg.Pool({
   ssl: false
 })
 
-const defaultCafeId = '11111111-1111-4111-8111-111111111111'
 const supportHeaders = {
   'x-cafepos-support-key': 'integration-support-key'
 }
+let testCafeId = ''
 
-async function restoreDefaultCafeStatus() {
+async function restoreTestCafeStatus() {
   await pool.query(
     `
       update public.cafes
@@ -27,7 +29,7 @@ async function restoreDefaultCafeStatus() {
           updated_at = now()
       where id = $1
     `,
-    [defaultCafeId]
+    [testCafeId]
   )
   await pool.query(
     `
@@ -40,18 +42,22 @@ async function restoreDefaultCafeStatus() {
           updated_at = now()
       where cafe_id = $1
     `,
-    [defaultCafeId]
+    [testCafeId]
   )
 }
 
 describe('support console', () => {
+  beforeAll(async () => {
+    testCafeId = await getTestCafeId()
+  })
+
   beforeEach(async () => {
     await cleanMutableData()
-    await restoreDefaultCafeStatus()
+    await restoreTestCafeStatus()
   })
 
   afterAll(async () => {
-    await restoreDefaultCafeStatus()
+    await restoreTestCafeStatus()
     await pool.end()
   })
 
@@ -76,8 +82,8 @@ describe('support console', () => {
       expect(withKey.json().cafes).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            id: defaultCafeId,
-            slug: 'default',
+            id: testCafeId,
+            slug: testCafeSlug,
             subscriptionStatus: 'active'
           })
         ])
@@ -94,7 +100,7 @@ describe('support console', () => {
       const detail = await app.inject({
         headers: supportHeaders,
         method: 'GET',
-        url: `/support/cafes/${defaultCafeId}`
+        url: `/support/cafes/${testCafeId}`
       })
       expect(detail.statusCode).toBe(200)
       expect(detail.json().users).toEqual(
@@ -113,12 +119,12 @@ describe('support console', () => {
           notes: 'Pilot paused by support.',
           status: 'disabled'
         },
-        url: `/support/cafes/${defaultCafeId}/subscription`
+        url: `/support/cafes/${testCafeId}/subscription`
       })
       expect(disabled.statusCode).toBe(200)
       expect(disabled.json().cafe).toMatchObject({
         cafeStatus: 'disabled',
-        id: defaultCafeId,
+        id: testCafeId,
         subscriptionStatus: 'disabled'
       })
 
@@ -129,7 +135,7 @@ describe('support console', () => {
           planCode: 'pilot_growth',
           status: 'active'
         },
-        url: `/support/cafes/${defaultCafeId}/subscription`
+        url: `/support/cafes/${testCafeId}/subscription`
       })
       expect(reactivated.statusCode).toBe(200)
       expect(reactivated.json().cafe).toMatchObject({

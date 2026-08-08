@@ -73,9 +73,8 @@ Tenant resolution order:
 
 1. If the request host is a tenant subdomain such as `cheekoos.cafepos.in`, extract `cheekoos`.
 2. Otherwise, if the path starts with `/c/[cafeSlug]`, extract the slug from the path.
-3. Otherwise, use the default cafe only for local development, tests, or documented legacy demo
-   compatibility.
-4. Never resolve real guest table traffic by `tableId` alone.
+3. Otherwise, reject the request as missing tenant context.
+4. Never resolve guest table traffic by `tableId` alone.
 
 ### Legacy Table URLs
 
@@ -85,9 +84,9 @@ Current URLs shaped as:
 /table/[tableId]
 ```
 
-should be treated as transitional. During migration they may point to the default cafe for local
-development, demo compatibility, or a temporary redirect. They should not be the long-term public
-QR URL for real cafes.
+should be treated as transitional. They must either redirect to an explicit
+`/c/[cafeSlug]/table/[tableId]` URL or fail with missing tenant context. They should not be the
+long-term public QR URL for real cafes.
 
 ## Decision 2: Cafe Identity
 
@@ -211,4 +210,4 @@ Phase 01 may start when:
 - `admin_users` as global identity is accepted.
 - `cafe_memberships` as role source of truth is accepted.
 - Current-session logout behavior is preserved.
-- Default cafe migration strategy is accepted.
+- Explicit tenant provisioning is accepted for development, tests, and production workflows.

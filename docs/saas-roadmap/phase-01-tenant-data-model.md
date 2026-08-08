@@ -2,8 +2,8 @@
 
 ## Goal
 
-Introduce a real tenant data model while keeping the existing single-cafe product usable through
-a default cafe. This phase creates the database backbone for SaaS isolation.
+Introduce a real tenant data model while requiring product flows to resolve an explicit cafe
+context. This phase creates the database backbone for SaaS isolation.
 
 ## Core Design
 
@@ -150,9 +150,9 @@ and cover it with repository tests before moving on.
 ## Migration Strategy
 
 1. Create `cafes`, `cafe_settings`, and `cafe_memberships`.
-2. Insert a default cafe for all existing development data.
+2. Provision an explicit cafe for existing development data.
 3. Add nullable `cafe_id` columns to business tables.
-4. Backfill all existing rows to the default cafe.
+4. Backfill existing rows to the explicitly selected migration cafe.
 5. Add indexes for tenant-scoped reads.
 6. Add `not null` constraints after backfill.
 7. Convert unique indexes from global to tenant-local.
@@ -170,7 +170,7 @@ and cover it with repository tests before moving on.
 
 ## Test Strategy
 
-- Add migration/reset tests for the default cafe path.
+- Add migration/reset tests for explicit cafe ownership.
 - Add repository tests proving tenant-local uniqueness.
 - Add tests for duplicate table IDs across two cafes.
 - Add tests for duplicate tab phone numbers across two cafes.
@@ -187,7 +187,7 @@ Goal:
 Stop when:
 
 - Fresh migrations create the tables.
-- One default cafe can be inserted.
+- One cafe can be provisioned.
 - Existing admin users can be linked to that cafe through a membership.
 
 Verify:
@@ -209,15 +209,15 @@ Verify:
 
 - Run migrations against a local database.
 
-### Milestone 01C: Backfill Default Cafe Ownership
+### Milestone 01C: Backfill Cafe Ownership
 
 Goal:
 
-- Attach all existing business rows to the default cafe.
+- Attach all existing business rows to the selected migration cafe.
 
 Stop when:
 
-- Every business row has a default `cafe_id`.
+- Every business row has an explicit `cafe_id`.
 - Backfill scripts are idempotent.
 
 Verify:
@@ -277,21 +277,21 @@ Goal:
 Stop when:
 
 - Menu/table config sync targets a cafe.
-- Existing local development flow still creates usable data.
+- Existing local development flow still creates usable data for an explicit cafe.
 
 Verify:
 
-- Run config validation/sync and smoke the default cafe data path.
+- Run config validation/sync and smoke an explicit cafe data path.
 
 ## Success Criteria
 
-- A fresh database migration creates one default cafe and valid settings.
-- Existing development seed data is attached to the default cafe.
+- A fresh database setup provisions a cafe and valid settings.
+- Existing development seed data is attached to explicitly provisioned cafes.
 - Every business table has a non-null `cafe_id`.
 - Tenant-local unique indexes replace unsafe global business uniqueness.
 - Two cafes can both have table `1` without data collision.
 - Two cafes can both have a tab customer with the same phone number.
-- Existing single-cafe flows still work against the default cafe.
+- Existing single-cafe flows still work with explicit cafe context.
 - `npm run typecheck`, `npm run lint`, and relevant database tests pass after code changes.
 
 ## Risks

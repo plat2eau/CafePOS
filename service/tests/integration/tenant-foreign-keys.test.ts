@@ -1,8 +1,7 @@
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
-import { defaultCafeId } from '../../src/domains/tenancy/repository.js'
-import { testDatabaseUrl } from './helpers.js'
+import { getTestCafeId, testDatabaseUrl } from './helpers.js'
 
 const pool = new pg.Pool({
   connectionString: testDatabaseUrl,
@@ -10,6 +9,7 @@ const pool = new pg.Pool({
 })
 
 const otherCafeId = '33333333-3333-4333-8333-333333333333'
+let testCafeId = ''
 
 async function ensureOtherCafe() {
   await pool.query(
@@ -24,6 +24,7 @@ async function ensureOtherCafe() {
 
 describe('tenant-aware foreign keys', () => {
   beforeAll(async () => {
+    testCafeId = await getTestCafeId()
     await ensureOtherCafe()
   })
 
@@ -38,7 +39,7 @@ describe('tenant-aware foreign keys', () => {
         values ($1, 'fk-category', 'FK Category')
         on conflict (cafe_id, id) do nothing
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
 
     await expect(
@@ -59,7 +60,7 @@ describe('tenant-aware foreign keys', () => {
         values ($1, 'fk-table', 'FK Table')
         on conflict (cafe_id, id) do nothing
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
 
     await expect(
@@ -80,7 +81,7 @@ describe('tenant-aware foreign keys', () => {
         values ($1, 'FK Customer')
         returning id
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
     const outCheckId = order.rows[0].id
     const orderResult = await pool.query<{ id: string }>(
@@ -94,7 +95,7 @@ describe('tenant-aware foreign keys', () => {
         values ($1, $2, 'out', 'FK Customer')
         returning id
       `,
-      [defaultCafeId, outCheckId]
+      [testCafeId, outCheckId]
     )
 
     await expect(
@@ -138,7 +139,7 @@ describe('tenant-aware foreign keys', () => {
         values ($1, 'FK Purchase Item')
         returning id
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
 
     await expect(
@@ -168,7 +169,7 @@ describe('tenant-aware foreign keys', () => {
         values ($1, 'FK Tab', '9000000999')
         returning id
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
 
     await expect(

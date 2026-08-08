@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
 
 import {
@@ -15,7 +16,7 @@ function order(overrides: Partial<TestOrder> = {}): TestOrder {
   return {
     created_at: '2026-07-22T10:00:00.000Z',
     guest_name: 'Guest',
-    id: '11111111-1111-4111-8111-111111111111',
+    id: randomUUID(),
     items: [
       {
         id: 'item-1',
@@ -31,7 +32,7 @@ function order(overrides: Partial<TestOrder> = {}): TestOrder {
     ordered_by_name: 'Ada',
     ordered_by_phone: '9000000001',
     out_check_id: null,
-    session_id: '22222222-2222-4222-8222-222222222222',
+    session_id: randomUUID(),
     status: 'placed',
     table_id: '1',
     total_cents: 15000,

@@ -2,12 +2,13 @@ import type { FastifyInstance } from 'fastify'
 import pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
-import { defaultCafeId } from '../../src/domains/tenancy/repository.js'
 import {
   adminHeaders,
   buildTestApp,
   cleanMutableData,
+  getTestCafeId,
   testAdmin,
+  testCafeSlug,
   testDatabaseUrl
 } from './helpers.js'
 
@@ -37,6 +38,8 @@ type LoginResponseBody = {
   ok: true
   session: AdminSession
 }
+
+let testCafeId = ''
 
 async function loginAdminSession(app: FastifyInstance): Promise<AdminSession> {
   const response = await app.inject({
@@ -114,7 +117,7 @@ async function resetTestAdminMemberships() {
         insert into public.cafe_memberships (cafe_id, user_id, role, status)
         values ($1, $2, 'admin', 'active')
       `,
-      [defaultCafeId, userId]
+      [testCafeId, userId]
     )
   })
 }
@@ -156,7 +159,7 @@ async function addTestAdminCafeMembership(input: {
   })
 }
 
-async function deactivateDefaultTestAdminMembership() {
+async function deactivateTestAdminMembership() {
   await withAuthSetupPool(async (pool) => {
     const user = await pool.query<{ id: string }>(
       'select id from public.admin_users where email = $1 limit 1',
@@ -171,7 +174,7 @@ async function deactivateDefaultTestAdminMembership() {
         where cafe_id = $1
           and user_id = $2
       `,
-      [defaultCafeId, user.rows[0].id]
+      [testCafeId, user.rows[0].id]
     )
   })
 }
@@ -180,6 +183,7 @@ describe('admin auth sessions', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
+    testCafeId = await getTestCafeId()
     app = await buildTestApp()
   })
 
@@ -198,8 +202,8 @@ describe('admin auth sessions', () => {
     expect(body.auth.memberships).toEqual([
       expect.objectContaining({
         cafe: expect.objectContaining({
-          id: defaultCafeId,
-          slug: 'default'
+          id: testCafeId,
+          slug: testCafeSlug
         }),
         role: 'admin',
         status: 'active'
@@ -207,10 +211,10 @@ describe('admin auth sessions', () => {
     ])
     expect(body.auth.activeCafe).toEqual(
       expect.objectContaining({
-        id: defaultCafeId,
+        id: testCafeId,
         membershipStatus: 'active',
         role: 'admin',
-        slug: 'default'
+        slug: testCafeSlug
       })
     )
   })
@@ -239,15 +243,15 @@ describe('admin auth sessions', () => {
     expect(me.statusCode).toBe(200)
     expect(me.json().auth.activeCafe).toEqual(
       expect.objectContaining({
-        id: defaultCafeId,
+        id: testCafeId,
         role: 'admin',
-        slug: 'default'
+        slug: testCafeSlug
       })
     )
     expect(refresh.statusCode).toBe(200)
     expect(refreshBody.auth.memberships).toEqual([
       expect.objectContaining({
-        cafe: expect.objectContaining({ id: defaultCafeId }),
+        cafe: expect.objectContaining({ id: testCafeId }),
         role: 'admin',
         status: 'active'
       })
@@ -255,7 +259,7 @@ describe('admin auth sessions', () => {
     expect(cafeContext.statusCode).toBe(200)
     expect(cafeContext.json().cafe).toEqual(
       expect.objectContaining({
-        cafeId: defaultCafeId,
+        cafeId: testCafeId,
         role: 'admin',
         userId: login.auth.userId
       })
@@ -273,7 +277,7 @@ describe('admin auth sessions', () => {
     expect(body.auth.memberships).toHaveLength(2)
     expect(body.auth.memberships.map((membership) => membership.cafe.slug).sort()).toEqual([
       'auth-second-cafe',
-      'default'
+      testCafeSlug
     ])
     expect(body.auth.memberships).toContainEqual(
       expect.objectContaining({
@@ -286,7 +290,7 @@ describe('admin auth sessions', () => {
   })
 
   test('excludes inactive memberships from admin login context', async () => {
-    await deactivateDefaultTestAdminMembership()
+    await deactivateTestAdminMembership()
     await addTestAdminCafeMembership({
       role: 'staff',
       slug: 'auth-inactive-cafe',
@@ -371,7 +375,7 @@ describe('admin auth sessions', () => {
     }
     const adminHeadersForDefault = {
       ...adminHeaders(login.session.accessToken),
-      'x-cafepos-cafe-id': defaultCafeId
+      'x-cafepos-cafe-id': testCafeId
     }
 
     expect(

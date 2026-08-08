@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
 import { cleanMutableData, loginAdminInBrowser } from '../helpers'
@@ -17,7 +18,7 @@ test('KOT token opens print page and invalid token is rejected', async ({ page }
         guestName: 'Print Guest',
         orders: [
           {
-            id: '11111111-1111-4111-8111-111111111111',
+            id: randomUUID(),
             createdAt: new Date().toISOString(),
             note: 'Less sugar',
             orderedByName: 'Print Guest',

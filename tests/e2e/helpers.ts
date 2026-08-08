@@ -14,7 +14,7 @@ const databaseUrl =
 const accessTokenCookieName = 'cafepos-admin-access-token'
 const refreshTokenCookieName = 'cafepos-admin-refresh-token'
 const activeCafeCookieName = 'cafepos-admin-active-cafe-id'
-const defaultCafeId = '11111111-1111-4111-8111-111111111111'
+export const testCafeSlug = 'cafepos-test-cafe'
 
 function createSessionToken() {
   return randomBytes(32).toString('base64url')
@@ -22,6 +22,25 @@ function createSessionToken() {
 
 function hashSessionToken(token: string) {
   return createHash('sha256').update(token).digest('base64url')
+}
+
+export async function getTestCafeId() {
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    ssl: false
+  })
+
+  try {
+    const result = await pool.query<{ id: string }>(
+      'select id from public.cafes where slug = $1 limit 1',
+      [testCafeSlug]
+    )
+
+    expect(result.rows[0]?.id).toBeTruthy()
+    return result.rows[0].id
+  } finally {
+    await pool.end()
+  }
 }
 
 export async function cleanMutableData() {
@@ -56,6 +75,7 @@ export async function cleanMutableData() {
 export async function loginAdminInBrowser(page: Page) {
   const session = await createAdminSessionDirect()
   const appUrl = new URL(appBaseUrl)
+  const cafeId = await getTestCafeId()
 
   await page.context().addCookies([
     {
@@ -78,7 +98,7 @@ export async function loginAdminInBrowser(page: Page) {
     },
     {
       name: activeCafeCookieName,
-      value: defaultCafeId,
+      value: cafeId,
       domain: appUrl.hostname,
       path: '/',
       httpOnly: true,
@@ -175,16 +195,19 @@ export async function createTableOrder(
     name: input.name ?? `Guest ${input.tableId}`,
     phone: input.phone ?? `90000000${input.tableId.padStart(2, '0')}`
   }
-  const sessionResponse = await request.post(`${serviceBaseUrl}/tables/${input.tableId}/sessions`, {
-    data: {
-      orderIdentity
+  const sessionResponse = await request.post(
+    `${serviceBaseUrl}/c/${testCafeSlug}/tables/${input.tableId}/sessions`,
+    {
+      data: {
+        orderIdentity
+      }
     }
-  })
+  )
   expect(sessionResponse.ok(), await sessionResponse.text()).toBeTruthy()
   const sessionBody = await sessionResponse.json()
   expect(sessionBody.ok, JSON.stringify(sessionBody)).toBeTruthy()
 
-  const orderResponse = await request.post(`${serviceBaseUrl}/orders/table`, {
+  const orderResponse = await request.post(`${serviceBaseUrl}/c/${testCafeSlug}/orders/table`, {
     data: {
       tableId: input.tableId,
       currentSessionId: sessionBody.sessionId,
@@ -241,15 +264,17 @@ export async function getActiveSessionPin(tableId: string) {
   })
 
   try {
+    const cafeId = await getTestCafeId()
     const result = await pool.query<{ session_pin: string }>(
       `
         select session_pin
         from public.table_sessions
         where table_id = $1
+          and cafe_id = $2
           and status = 'active'
         limit 1
       `,
-      [tableId]
+      [tableId, cafeId]
     )
 
     expect(result.rows[0]?.session_pin).toMatch(/^\d{4}$/)
@@ -266,13 +291,14 @@ export async function createTabDirect(input = { name: 'E2E Tab', phone: '9111111
   })
 
   try {
+    const cafeId = await getTestCafeId()
     const result = await pool.query<{ id: string }>(
       `
-        insert into public.tab_accounts (name, phone)
-        values ($1, $2)
+        insert into public.tab_accounts (cafe_id, name, phone)
+        values ($1, $2, $3)
         returning id
       `,
-      [input.name, input.phone]
+      [cafeId, input.name, input.phone]
     )
 
     return {
@@ -299,34 +325,36 @@ export async function createChargedTabDirect(
   })
 
   try {
+    const cafeId = await getTestCafeId()
     const tab = await pool.query<{ id: string }>(
       `
-        insert into public.tab_accounts (name, phone)
-        values ($1, $2)
+        insert into public.tab_accounts (cafe_id, name, phone)
+        values ($1, $2, $3)
         returning id
       `,
-      [input.name, input.phone]
+      [cafeId, input.name, input.phone]
     )
     const outCheck = await pool.query<{ id: string }>(
       `
-        insert into public.out_checks (customer_name, customer_phone, status, closed_at)
-        values ($1, $2, 'closed', now())
+        insert into public.out_checks (cafe_id, customer_name, customer_phone, status, closed_at)
+        values ($1, $2, $3, 'closed', now())
         returning id
       `,
-      [input.name, input.phone]
+      [cafeId, input.name, input.phone]
     )
     await pool.query(
       `
         insert into public.tab_charges (
           tab_account_id,
+          cafe_id,
           source_type,
           out_check_id,
           amount_cents,
           order_count
         )
-        values ($1, 'out_check', $2, $3, $4)
+        values ($1, $2, 'out_check', $3, $4, $5)
       `,
-      [tab.rows[0].id, outCheck.rows[0].id, input.amountCents, input.orderCount]
+      [tab.rows[0].id, cafeId, outCheck.rows[0].id, input.amountCents, input.orderCount]
     )
 
     return {

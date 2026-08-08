@@ -2,8 +2,7 @@ import pg from 'pg'
 import { afterAll, describe, expect, test } from 'vitest'
 
 import { listAuditEvents, writeAuditEvent } from '../../src/domains/audit-log/repository.js'
-import { defaultCafeId } from '../../src/domains/tenancy/repository.js'
-import { testDatabaseUrl } from './helpers.js'
+import { getTestCafeId, testDatabaseUrl } from './helpers.js'
 
 const pool = new pg.Pool({
   connectionString: testDatabaseUrl,
@@ -16,10 +15,11 @@ describe('audit log infrastructure', () => {
   })
 
   test('writes append-only tenant-scoped audit events with sanitized metadata', async () => {
+    const cafeId = await getTestCafeId()
     const event = await writeAuditEvent(pool, {
       action: 'test.audit_event_created',
       actorType: 'system',
-      cafeId: defaultCafeId,
+      cafeId,
       entityId: 'test-entity',
       entityType: 'test_entity',
       metadata: {
@@ -36,7 +36,7 @@ describe('audit log infrastructure', () => {
 
     expect(result.rows[0]).toEqual({
       action: 'test.audit_event_created',
-      cafe_id: defaultCafeId,
+      cafe_id: cafeId,
       metadata: {
         nextStatus: 'completed'
       }
@@ -48,7 +48,7 @@ describe('audit log infrastructure', () => {
       ])
     ).rejects.toThrow()
 
-    const listed = await listAuditEvents(pool, { cafeId: defaultCafeId, limit: 1 })
+    const listed = await listAuditEvents(pool, { cafeId, limit: 1 })
 
     expect(listed.events).toEqual([
       expect.objectContaining({

@@ -1,8 +1,7 @@
 import pg from 'pg'
-import { afterAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
-import { defaultCafeId } from '../../src/domains/tenancy/repository.js'
-import { testAdmin, testDatabaseUrl } from './helpers.js'
+import { getTestCafeId, testAdmin, testCafeSlug, testDatabaseUrl } from './helpers.js'
 
 const pool = new pg.Pool({
   connectionString: testDatabaseUrl,
@@ -65,13 +64,18 @@ const tenantLocalUniqueIndexes = [
 ] as const
 
 const secondCafeId = '22222222-2222-4222-8222-222222222222'
+let testCafeId = ''
 
 describe('tenant foundation data', () => {
+  beforeAll(async () => {
+    testCafeId = await getTestCafeId()
+  })
+
   afterAll(async () => {
     await pool.end()
   })
 
-  test('creates the default cafe, settings, and admin membership', async () => {
+  test('creates an explicit test cafe, settings, and admin membership', async () => {
     const result = await pool.query<{
       cafe_id: string
       display_name: string
@@ -97,17 +101,17 @@ describe('tenant foundation data', () => {
         where cafes.id = $1
           and users.email = $2
       `,
-      [defaultCafeId, testAdmin.email]
+      [testCafeId, testAdmin.email]
     )
 
     expect(result.rows).toEqual([
       {
-        cafe_id: defaultCafeId,
-        display_name: 'Default Cafe',
+        cafe_id: testCafeId,
+        display_name: 'CafePOS Test Cafe',
         email: testAdmin.email,
-        membership_role: 'admin',
+        membership_role: 'owner',
         membership_status: 'active',
-        slug: 'default',
+        slug: testCafeSlug,
         status: 'active'
       }
     ])
@@ -142,7 +146,7 @@ describe('tenant foundation data', () => {
     )
   })
 
-  test('backfills default cafe ownership for all business rows', async () => {
+  test('requires explicit cafe ownership for all business rows', async () => {
     for (const tableName of businessTables) {
       const result = await pool.query<{ null_count: string }>(
         `select count(*) as null_count from public.${tableName} where cafe_id is null`
@@ -150,6 +154,26 @@ describe('tenant foundation data', () => {
 
       expect(result.rows[0], tableName).toEqual({ null_count: '0' })
     }
+  })
+
+  test('does not keep legacy cafe_id defaults on business tables', async () => {
+    const result = await pool.query<{
+      column_default: string | null
+      table_name: string
+    }>(
+      `
+        select table_name, column_default
+        from information_schema.columns
+        where table_schema = 'public'
+          and table_name = any($1::text[])
+          and column_name = 'cafe_id'
+        order by table_name
+      `,
+      [businessTables]
+    )
+
+    expect(result.rows).toHaveLength(businessTables.length)
+    expect(result.rows.every((row) => row.column_default === null)).toBe(true)
   })
 
   test('adds tenant-first indexes for business reads', async () => {
@@ -217,11 +241,11 @@ describe('tenant foundation data', () => {
     await pool.query(
       `
         insert into public.tab_accounts (cafe_id, name, phone)
-        values ($1, 'Default Cafe Tab', '9000000001')
+        values ($1, 'Test Cafe Tab', '9000000001')
         on conflict (cafe_id, phone) do update
         set name = excluded.name
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
 
     const result = await pool.query<{
@@ -252,9 +276,9 @@ describe('tenant foundation data', () => {
     await pool.query(
       `
         insert into public.tab_accounts (cafe_id, name, phone)
-        values ($1, 'Default Cafe Tab', '9000000002')
+        values ($1, 'Test Cafe Tab', '9000000002')
       `,
-      [defaultCafeId]
+      [testCafeId]
     )
 
     await expect(
@@ -263,7 +287,7 @@ describe('tenant foundation data', () => {
           insert into public.tables (cafe_id, id, label)
           values ($1, '1', 'Duplicate Table 1')
         `,
-        [defaultCafeId]
+        [testCafeId]
       )
     ).rejects.toThrow()
     await expect(
@@ -272,7 +296,7 @@ describe('tenant foundation data', () => {
           insert into public.menu_categories (cafe_id, id, name)
           values ($1, 'coffee', 'Duplicate Coffee')
         `,
-        [defaultCafeId]
+        [testCafeId]
       )
     ).rejects.toThrow()
     await expect(
@@ -281,7 +305,7 @@ describe('tenant foundation data', () => {
           insert into public.menu_items (cafe_id, id, category_id, name, price_cents)
           values ($1, 'c1', 'coffee', 'Duplicate Espresso', 10000)
         `,
-        [defaultCafeId]
+        [testCafeId]
       )
     ).rejects.toThrow()
     await expect(
@@ -290,7 +314,7 @@ describe('tenant foundation data', () => {
           insert into public.tab_accounts (cafe_id, name, phone)
           values ($1, 'Duplicate Tab', '9000000002')
         `,
-        [defaultCafeId]
+        [testCafeId]
       )
     ).rejects.toThrow()
   })

@@ -45,7 +45,7 @@ Features:
 - `cafe_settings` table.
 - `cafe_memberships` table.
 - `cafe_id` on all business tables.
-- Default cafe migration for existing data.
+- Explicit cafe provisioning for development and pilot data.
 - Tenant-local unique indexes.
 - Tenant-aware foreign keys where practical.
 - Updated seeds and config sync.
@@ -54,7 +54,7 @@ Features:
 
 Deliverable:
 
-- The database can safely hold multiple cafes while existing single-cafe flows continue through a default cafe.
+- The database can safely hold multiple cafes while product flows resolve an explicit cafe context.
 
 ## Phase 02: Identity, Roles, and Request Context
 

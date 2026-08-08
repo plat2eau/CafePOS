@@ -133,7 +133,7 @@ Seed data should support:
 
 Phase 01:
 
-- Create the default cafe and tenant-owned seed shape.
+- Create an explicitly provisioned demo cafe and tenant-owned seed shape.
 - Make table IDs and menu IDs cafe-local.
 
 Phase 05:

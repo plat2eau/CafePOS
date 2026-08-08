@@ -67,15 +67,15 @@ Start with Phase 00 and Phase 01 together in a short architecture sprint:
 
 - Inventory secrets, environments, current deployment assumptions, and committed configuration.
 - Decide public tenant URL strategy before touching table routes.
-- Write the first tenancy migration around a default cafe so existing local behavior keeps working.
+- Keep tenant context explicit in development, tests, and production workflows.
 - Add tenant model tests before migrating every repository.
 - Create the first SaaS app shell/navigation draft so backend changes are aimed at real workflows.
 
 The first implementation milestone should be:
 
-- A default cafe exists in development data.
+- Development data is created through explicit cafe provisioning.
 - Business tables have `cafe_id` columns and tenant-safe indexes.
-- Existing single-cafe flows still run through the default cafe.
+- Guest and admin flows resolve a deliberate cafe context instead of falling back to a built-in cafe.
 - The next phase can add request-context resolution without redesigning the schema again.
 
 ## Medium-Reasoning Mode
