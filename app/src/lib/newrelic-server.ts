@@ -1,6 +1,20 @@
 import 'server-only'
 
-type NewRelicModule = typeof import('newrelic')
+type NewRelicModule = {
+  agent?: {
+    collector?: {
+      isConnected?: () => boolean
+    }
+    once: (event: 'errored' | 'started', listener: () => void) => void
+    removeListener: (event: 'errored' | 'started', listener: () => void) => void
+  }
+  getBrowserTimingHeader: (options: {
+    allowTransactionlessInjection: boolean
+    hasToRemoveScriptWrapper: boolean
+  }) => string
+  noticeError: (error: Error, attributes?: Record<string, unknown>) => void
+  recordCustomEvent: (eventType: string, attributes: Record<string, unknown>) => void
+}
 
 const AGENT_START_TIMEOUT_MS = 8_000
 const NEXT_PRODUCTION_BUILD_PHASE = 'phase-production-build'
@@ -39,7 +53,10 @@ export async function loadNewRelicAgent(): Promise<NewRelicModule> {
     throw new Error('New Relic agent is not enabled')
   }
 
-  const newrelic = await import('newrelic')
+  const loaded = await import(/* webpackIgnore: true */ 'newrelic') as
+    | NewRelicModule
+    | { default: NewRelicModule }
+  const newrelic = 'default' in loaded ? loaded.default : loaded
 
   await waitForAgent(newrelic)
 
@@ -51,7 +68,11 @@ export async function getNewRelicBrowserTimingHeader(): Promise<string> {
     return ''
   }
 
-  const newrelic = await loadNewRelicAgent()
+  const newrelic = await loadNewRelicAgent().catch(() => null)
+
+  if (!newrelic) {
+    return ''
+  }
 
   return newrelic.getBrowserTimingHeader({
     allowTransactionlessInjection: true,

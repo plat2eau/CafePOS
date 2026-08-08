@@ -7,7 +7,7 @@
     "dev": "node --env-file=.env --experimental-loader newrelic/esm-loader.mjs -r newrelic --import tsx --watch src/server.ts",
     "prebuild": "npm --prefix ../packages/backend-contract run build",
     "build": "tsc -p tsconfig.json",
-    "start": "node --env-file=.env --experimental-loader newrelic/esm-loader.mjs -r newrelic dist/server.js",
+    "start": "node --experimental-loader newrelic/esm-loader.mjs -r newrelic dist/server.js",
     "build:start": "npm run build && npm run start",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
