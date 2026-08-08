@@ -16,6 +16,7 @@
     "dev:service": "npm run dev -w service",
     "build": "npm run build -w @cafepos/backend-contract && npm run build -w app && npm run build -w service",
     "start": "npm run start -w app",
+    "start:heroku": "node scripts/heroku-start.mjs",
     "lint": "npm run lint -w @cafepos/backend-contract && npm run lint -w app && npm run lint -w service",
     "typecheck": "npm run typecheck -w @cafepos/backend-contract && npm run typecheck -w app && npm run typecheck -w service",
     "test:unit": "vitest run --config vitest.unit.config.ts",
@@ -24,7 +25,7 @@
     "test:e2e": "playwright test",
     "test:all": "npm run test:unit && npm run test:integration && npm run test:e2e:setup && npm run test:e2e",
     "clean": "npm run clean -w @cafepos/backend-contract && npm run clean -w app && npm run clean -w service",
-    "heroku-postbuild": "npm run build -w service"
+    "heroku-postbuild": "node scripts/heroku-build.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.51.1",
