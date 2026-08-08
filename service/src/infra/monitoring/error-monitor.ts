@@ -20,6 +20,28 @@ function truncate(value: string | undefined): string | undefined {
   return value && value.length > MAX_TEXT_LENGTH ? `${value.slice(0, MAX_TEXT_LENGTH)}...` : value
 }
 
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error))
+}
+
+async function captureNewRelicBackendError(error: unknown, context: RequestCompletionLog): Promise<void> {
+  if (process.env.NEW_RELIC_ENABLED !== 'true' || !process.env.NEW_RELIC_LICENSE_KEY) {
+    return
+  }
+
+  const newrelic = await import('newrelic')
+
+  newrelic.noticeError(toError(error), {
+    cafeId: context.cafeId,
+    elapsedMs: context.elapsedMs,
+    method: context.method,
+    path: context.path,
+    requestId: context.requestId,
+    statusCode: context.statusCode,
+    userId: context.userId
+  })
+}
+
 export function sanitizeError(error: unknown): ErrorMonitorEvent['error'] {
   if (error instanceof Error) {
     return {
@@ -37,6 +59,8 @@ export function sanitizeError(error: unknown): ErrorMonitorEvent['error'] {
 export function createErrorMonitor(webhookUrl?: string): ErrorMonitor {
   return {
     captureBackendError(error, context) {
+      void captureNewRelicBackendError(error, context).catch(() => undefined)
+
       if (!webhookUrl) {
         return
       }

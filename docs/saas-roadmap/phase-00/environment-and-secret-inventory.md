@@ -22,6 +22,11 @@ Source: `app/.env.example`
 | --- | --- | --- | --- | --- | --- |
 | `NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH` | App | development, staging, production | No | empty string | Public client value. May point to a hosted alert sound path. |
 | `BACKEND_SERVICE_URL` | App server | development, staging, production | No | `http://localhost:4000` | Server-side URL used by the Next app to call the Fastify service. |
+| `ERROR_MONITORING_WEBHOOK_URL` | App server | development, staging, production | Maybe | empty string | Optional fallback webhook for frontend runtime/API monitoring events. |
+| `NEW_RELIC_ENABLED` | App server | development, staging, production | No | `false` | Explicit gate for New Relic APM/browser publishing. Set to `true` only where telemetry should be sent. |
+| `NEW_RELIC_APP_NAME` | App server | staging, production | No | `CafePOS App` | New Relic APM/browser app name. |
+| `NEW_RELIC_LICENSE_KEY` | App server | staging, production | Yes | empty string | Enables New Relic Node/browser monitoring when set. |
+| `NEW_RELIC_LOG_LEVEL` | App server | staging, production | No | `info` | Optional New Relic agent log level. |
 | `PRINT_TOKEN_SECRET` | App server | development, staging, production | Yes | placeholder only | Must be long, random, server-only, and unique per environment. |
 
 ### Backend Service
@@ -35,6 +40,11 @@ Source: `service/.env.example`
 | `FRONTEND_ORIGIN` | Service | development, staging, production | No | `http://localhost:3000` | CORS origin. Use exact production/staging app origins. |
 | `DATABASE_URL` | Service | development, staging, production | Yes | local Postgres URL | Must be managed as a secret outside local development. |
 | `DATABASE_SSL` | Service | development, staging, production | No | `false` | Production should normally use SSL if the database provider requires it. |
+| `ERROR_MONITORING_WEBHOOK_URL` | Service | development, staging, production | Maybe | empty string | Optional fallback webhook for backend error monitoring events. |
+| `NEW_RELIC_ENABLED` | Service | development, staging, production | No | `false` | Explicit gate for New Relic APM publishing. Set to `true` only where telemetry should be sent. |
+| `NEW_RELIC_APP_NAME` | Service | staging, production | No | `CafePOS Service` | New Relic APM service name. |
+| `NEW_RELIC_LICENSE_KEY` | Service | staging, production | Yes | empty string | Enables New Relic Node monitoring when set. |
+| `NEW_RELIC_LOG_LEVEL` | Service | staging, production | No | `info` | Optional New Relic agent log level. |
 
 ## Planned Environment Variables
 

@@ -7,8 +7,7 @@ import { captureClientError } from '@/lib/error-monitoring'
 import { platformBranding } from '@/lib/platform-branding'
 
 export default function ErrorBoundary({
-  error,
-  reset
+  error
 }: {
   error: Error & { digest?: string }
   reset: () => void
@@ -26,7 +25,7 @@ export default function ErrorBoundary({
       <p className="text-sm leading-6 text-muted-foreground">
         The issue has been captured. Try again, or return to the previous screen.
       </p>
-      <Button type="button" onClick={reset}>
+      <Button type="button" onClick={() => window.location.reload()}>
         Try again
       </Button>
     </main>

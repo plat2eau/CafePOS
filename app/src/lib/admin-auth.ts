@@ -6,25 +6,15 @@ import {
   refreshTokenCookieName
 } from '@/lib/admin-session-cookies'
 import { BackendHttpError } from '@/lib/backend/http/client'
-import { loadAdminContextFromServiceTokens } from '@/lib/backend/http/admin-auth'
-import type { CafeMembershipSummary, SelectedCafeSummary } from '@cafepos/backend-contract'
+import {
+  activeCafeCookieName,
+  getCachedAdminSessionContext,
+  resolveSelectedCafe,
+  type AdminAuthContext
+} from '@/lib/admin-session-context'
 
 export { accessTokenCookieName, getAdminCookieOptions, refreshTokenCookieName }
-
-export const activeCafeCookieName = 'cafepos-admin-active-cafe-id'
-
-export type AdminAuthContext = {
-  userId: string
-  email: string | null
-  profile: {
-    user_id: string
-    display_name: string | null
-    avatar_url: string | null
-    created_at: string
-  }
-  memberships?: CafeMembershipSummary[]
-  activeCafe?: SelectedCafeSummary | null
-}
+export { activeCafeCookieName, resolveSelectedCafe, type AdminAuthContext }
 
 export async function setAdminAuthCookies(accessToken: string, refreshToken: string) {
   const cookieStore = await cookies()
@@ -46,29 +36,6 @@ export async function clearAdminAuthCookies() {
       cookieStore.delete(cookie.name)
     }
   }
-}
-
-export function resolveSelectedCafe(
-  auth: AdminAuthContext,
-  activeCafeId: string | undefined
-): SelectedCafeSummary | null {
-  const memberships = auth.memberships ?? []
-  const matchingMembership = activeCafeId
-    ? memberships.find(
-        (membership) => membership.cafe.id === activeCafeId && membership.status === 'active'
-      )
-    : null
-
-  if (matchingMembership) {
-    return {
-      ...matchingMembership.cafe,
-      membershipId: matchingMembership.membershipId,
-      role: matchingMembership.role,
-      membershipStatus: matchingMembership.status
-    }
-  }
-
-  return auth.activeCafe ?? null
 }
 
 export async function setActiveCafeCookie(cafeId: string) {
@@ -94,7 +61,6 @@ export async function getAdminAuthContext(
   const cookieStore = await cookies()
   const accessToken = cookieStore.get(accessTokenCookieName)?.value
   const refreshToken = cookieStore.get(refreshTokenCookieName)?.value
-  const activeCafeId = cookieStore.get(activeCafeCookieName)?.value
 
   if (!accessToken || !refreshToken) {
     if (options.clearInvalidSession && (accessToken || refreshToken)) {
@@ -104,12 +70,9 @@ export async function getAdminAuthContext(
     return null
   }
 
-  const { auth, refreshedSession } = await loadAdminContextFromServiceTokens({
-    accessToken,
-    refreshToken
-  })
+  const session = await getCachedAdminSessionContext()
 
-  if (!auth) {
+  if (!session) {
     if (options.clearInvalidSession) {
       await clearAdminAuthCookies()
     }
@@ -119,20 +82,16 @@ export async function getAdminAuthContext(
 
   if (
     options.persistRefreshedSession &&
-    refreshedSession &&
-    (refreshedSession.accessToken !== accessToken || refreshedSession.refreshToken !== refreshToken)
+    (session.accessToken !== accessToken || session.refreshToken !== refreshToken)
   ) {
     try {
-      await setAdminAuthCookies(refreshedSession.accessToken, refreshedSession.refreshToken)
+      await setAdminAuthCookies(session.accessToken, session.refreshToken)
     } catch {
       // Server components can use the refreshed auth context for this render, but cannot write cookies.
     }
   }
 
-  return {
-    ...auth,
-    activeCafe: resolveSelectedCafe(auth, activeCafeId)
-  }
+  return session.auth
 }
 
 export async function requireAdminAuth() {

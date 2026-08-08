@@ -1,13 +1,10 @@
 import 'server-only'
 
 import { cookies } from 'next/headers'
-import { cache } from 'react'
 import {
-  accessTokenCookieName,
   activeCafeCookieName,
-  getAdminCookieOptions,
-  refreshTokenCookieName
-} from '@/lib/admin-auth'
+  getCachedAdminSessionContext
+} from '@/lib/admin-session-context'
 import type {
   Backend,
   BackendMutationError,
@@ -34,7 +31,6 @@ import type {
 } from '@/lib/backend/types'
 
 import { BackendHttpError, createBackendHttpClient } from './client'
-import { loadAdminContextFromServiceTokens } from './admin-auth'
 
 function notMigrated(method: string): () => Promise<never> {
   return async () => {
@@ -42,25 +38,10 @@ function notMigrated(method: string): () => Promise<never> {
   }
 }
 
-const getAdminSessionContext = cache(async () => {
-  const cookieStore = await cookies()
-  const accessToken = cookieStore.get(accessTokenCookieName)?.value
-  const refreshToken = cookieStore.get(refreshTokenCookieName)?.value
+async function getAdminAccessToken(): Promise<string> {
+  const session = await getCachedAdminSessionContext()
 
-  if (!accessToken || !refreshToken) {
-    throw new BackendHttpError(401, {
-      code: 'unauthorized',
-      message: 'Admin session is required.',
-      requestId: 'next'
-    })
-  }
-
-  const result = await loadAdminContextFromServiceTokens({
-    accessToken,
-    refreshToken
-  })
-
-  if (!result.auth) {
+  if (!session) {
     throw new BackendHttpError(401, {
       code: 'unauthorized',
       message: 'Admin session is invalid or expired.',
@@ -68,25 +49,7 @@ const getAdminSessionContext = cache(async () => {
     })
   }
 
-  if (result.refreshedSession) {
-    const options = getAdminCookieOptions()
-
-    try {
-      cookieStore.set(accessTokenCookieName, result.refreshedSession.accessToken, options)
-      cookieStore.set(refreshTokenCookieName, result.refreshedSession.refreshToken, options)
-    } catch {
-      // Server components can use the refreshed token for this render, but cannot write cookies.
-    }
-  }
-
-  return {
-    accessToken: result.refreshedSession?.accessToken ?? accessToken,
-    auth: result.auth
-  }
-})
-
-async function getAdminAccessToken(): Promise<string> {
-  return (await getAdminSessionContext()).accessToken
+  return session.accessToken
 }
 
 async function getAdminRequestContext(): Promise<{
@@ -95,7 +58,16 @@ async function getAdminRequestContext(): Promise<{
   cafeSlug?: string
 }> {
   const cookieStore = await cookies()
-  const session = await getAdminSessionContext()
+  const session = await getCachedAdminSessionContext()
+
+  if (!session) {
+    throw new BackendHttpError(401, {
+      code: 'unauthorized',
+      message: 'Admin session is invalid or expired.',
+      requestId: 'next'
+    })
+  }
+
   const cafeId = cookieStore.get(activeCafeCookieName)?.value
   const membership = cafeId
     ? (session.auth.memberships ?? []).find(
