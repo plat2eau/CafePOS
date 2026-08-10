@@ -1,0 +1,9 @@
+{
+    "redirects": [
+        {
+            "source": "/table/:tableId",
+            "destination": "https://app.orderdeskpos.in/c/default/table/:tableId",
+            "permanent": true
+        }
+    ]
+}
