@@ -1,6 +1,7 @@
 import type { SyntheticEvent } from 'react'
 import { useCallback, useState } from 'react'
 import { apiFetch } from '@/lib/api-client'
+import { buildCurrentOriginPrintPageUrl } from '@/lib/print-page-url'
 import type { ReceiptPayload } from '@/lib/receipt-print'
 import type { FlashState, SettlementTarget } from './types'
 
@@ -42,7 +43,7 @@ export function useReceiptPrintWorkflow({
       'Could not open the receipt right now.'
     )
 
-    if (!result.ok || !result.data?.token || !result.data?.receiptUrl) {
+    if (!result.ok || !result.data?.token) {
       if (!result.ok && result.status === 401) {
         onUnauthorized()
         return null
@@ -110,12 +111,12 @@ export function useReceiptPrintWorkflow({
 
     const result = await createReceiptToken()
 
-    if (!result?.receiptUrl) {
+    if (!result?.token) {
       setIsOpeningReceipt(false)
       return
     }
 
-    setReceiptPrintFrameUrl(result.receiptUrl)
+    setReceiptPrintFrameUrl(buildCurrentOriginPrintPageUrl('/print/receipt', result.token))
     setIsOpeningReceipt(false)
   }
 
@@ -128,9 +129,13 @@ export function useReceiptPrintWorkflow({
     }
 
     window.setTimeout(() => {
-      frameWindow.focus()
-      frameWindow.print()
-      setReceiptLaunchMessage('Windows print dialog opened.')
+      try {
+        frameWindow.focus()
+        frameWindow.print()
+        setReceiptLaunchMessage('Windows print dialog opened.')
+      } catch {
+        setReceiptLaunchMessage('Could not open the Windows print dialog from this domain.')
+      }
     }, 150)
   }
 

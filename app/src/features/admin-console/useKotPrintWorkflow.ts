@@ -2,6 +2,7 @@ import type { SyntheticEvent } from 'react'
 import { useState } from 'react'
 import { apiFetch } from '@/lib/api-client'
 import { buildKotPayloadForOrders } from '@/lib/kot-print'
+import { buildCurrentOriginPrintPageUrl } from '@/lib/print-page-url'
 import type {
   AdminOutCheck,
   AdminOrder,
@@ -133,7 +134,7 @@ export function useKotPrintWorkflow({
       'Could not open the KOT right now.'
     )
 
-    if (!result.ok || !result.data?.token || !result.data?.kotUrl) {
+    if (!result.ok || !result.data?.token) {
       if (!result.ok && result.status === 401) {
         onUnauthorized()
         return null
@@ -209,12 +210,12 @@ export function useKotPrintWorkflow({
 
     const result = await createPrintToken()
 
-    if (!result?.kotUrl) {
+    if (!result?.token) {
       setPendingTableId(null)
       return
     }
 
-    setPrintFrameUrl(result.kotUrl)
+    setPrintFrameUrl(buildCurrentOriginPrintPageUrl('/print/kot', result.token))
     setPendingTableId(null)
   }
 
@@ -226,9 +227,13 @@ export function useKotPrintWorkflow({
       return
     }
 
-    frameWindow.focus()
-    frameWindow.print()
-    setLaunchMessage('Windows print dialog opened.')
+    try {
+      frameWindow.focus()
+      frameWindow.print()
+      setLaunchMessage('Windows print dialog opened.')
+    } catch {
+      setLaunchMessage('Could not open the Windows print dialog from this domain.')
+    }
   }
 
   return {
