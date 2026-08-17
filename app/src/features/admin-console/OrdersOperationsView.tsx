@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { OrderCardItems } from '@/components/OrderCardItems'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/ui/section-card'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -170,28 +171,26 @@ function OrderCard({
           <p className="finePrint">Updated {formatTimestamp(order.created_at)}</p>
         </div>
 
-        <div className={`min-h-0 flex-1 overflow-y-auto rounded-xl border px-2.5 py-2 ${itemPreviewClassName}`}>
-          {order.items.length === 0 ? (
-            <p className="finePrint">No items</p>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
-              {order.items.map((item) => (
-                <li key={item.id} className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="truncate">{item.item_name}</span>
-                  <span className="shrink-0 font-semibold">x{item.quantity}</span>
-                  {visualState === 'active' ? (
-                    <span className="flex shrink-0 gap-1">
-                      <AdminOrderItemActions
-                        order={order}
-                        item={item}
-                        orderMutations={orderMutations}
-                      />
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className={`min-h-0 flex-1 overflow-y-auto rounded-xl border px-2.5 py-2 text-sm ${itemPreviewClassName}`}>
+          <OrderCardItems
+            className="rounded-none"
+            items={order.items.map((item) => ({
+              id: item.id,
+              name: item.item_name,
+              quantity: item.quantity,
+              total: toPrice(item.line_total_cents),
+              actions: visualState === 'active' ? (
+                <AdminOrderItemActions
+                  order={order}
+                  item={item}
+                  orderMutations={orderMutations}
+                />
+              ) : null
+            }))}
+            orderTitle={`Order ${order.id.slice(0, 8)}`}
+            orderTotal={toPrice(order.total_cents)}
+            showInlineTotals={false}
+          />
         </div>
         {order.note ? <p className="finePrint">Note: {order.note}</p> : null}
 

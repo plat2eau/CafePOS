@@ -1,6 +1,6 @@
 import { Button, ButtonSpinner } from '@/components/ui/button'
 import { LoadingButton } from '@/components/ui/loading-button'
-import { Check, ChefHat, ClipboardList, X, type LucideIcon } from 'lucide-react'
+import { Check, ChefHat, ClipboardList, Trash2, X, type LucideIcon } from 'lucide-react'
 import type { AdminOrder } from '@/lib/admin-data'
 import { orderStatuses } from './helpers'
 import type { useAdminOrderMutations } from './useAdminOrderMutations'
@@ -36,12 +36,15 @@ export function AdminOrderItemActions({
       </LoadingButton>
       <Button
         variant="secondary"
-        size="sm"
+        size="icon"
+        className="size-9 rounded-md"
         type="button"
+        title={`Remove ${item.item_name}`}
+        aria-label={`Remove ${item.item_name} from order`}
         disabled={isPending}
         onClick={() => orderMutations.requestRemoveOrderItem(order, item)}
       >
-        Remove
+        <Trash2 aria-hidden="true" className="size-4" strokeWidth={2.25} />
       </Button>
     </>
   )

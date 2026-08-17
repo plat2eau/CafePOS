@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { OrderCardItems, type OrderCardItem } from '@/components/OrderCardItems'
 import { SectionCard, type SectionCardProps } from '@/components/ui/section-card'
 import { SurfaceCard } from '@/components/ui/surface-card'
 import { SummaryRow } from '@/components/ui/summary-row'
@@ -51,14 +52,6 @@ function EmptyStateCard({
   )
 }
 
-type OrderCardItem = {
-  id?: string
-  name: string
-  quantity: number
-  total: string
-  actions?: React.ReactNode
-}
-
 type OrderCardProps = {
   title: string
   timestamp?: string
@@ -87,19 +80,7 @@ function OrderCard({
         {timestamp ? <span>{timestamp}</span> : <span />}
       </SummaryRow>
       <div>{summary}</div>
-      <div className="flex flex-col gap-3">
-        {items.map((item, index) => (
-          <SummaryRow key={item.id ?? `${item.name}-${index}`}>
-            <span>
-              {item.name} x {item.quantity}
-            </span>
-            <div className="flex shrink-0 items-center gap-2">
-              {item.actions}
-              <strong>{item.total}</strong>
-            </div>
-          </SummaryRow>
-        ))}
-      </div>
+      <OrderCardItems items={items} orderTitle={title} orderTotal={total} />
       {note ? <p>Note: {note}</p> : null}
       <SummaryRow variant="total">
         <span>Total</span>

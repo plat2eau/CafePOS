@@ -32,7 +32,7 @@ export function PurchaseItemDialog({
           onClose()
         }
       }}
-      title="Add item"
+      title="Add purchasable item"
       description="Add an item to the purchase catalog."
     >
       <div className="flex min-h-full flex-col gap-4">
@@ -60,7 +60,7 @@ export function PurchaseItemDialog({
             loadingLabel="Adding item..."
             onClick={onSubmit}
           >
-            Add item
+            Add purchasable item
           </LoadingButton>
         </ManagementDrawerFooter>
       </div>

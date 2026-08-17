@@ -20,7 +20,6 @@ type PurchaseLedgerProps = {
   isLoadingPage: boolean
   pagination: AdminPagePagination
   purchases: AdminPurchase[]
-  onCreatePurchase: () => void
   onEditPurchase: (purchase: AdminPurchase) => void
   onPageChange: (input: { page: number; pageSize: number }) => void
   onRemovePurchase: (target: RemovePurchaseTarget) => void
@@ -28,7 +27,6 @@ type PurchaseLedgerProps = {
 
 export function PurchaseLedger({
   isLoadingPage,
-  onCreatePurchase,
   pagination,
   purchases,
   onEditPurchase,
@@ -61,19 +59,14 @@ export function PurchaseLedger({
     <div className="flex flex-col gap-4">
       <ManagementActionBar
         actions={
-          <>
-            <Button type="button" onClick={onCreatePurchase}>
-              Add purchase
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!selectedPurchase}
-              onClick={() => selectedPurchase ? onEditPurchase(selectedPurchase) : undefined}
-            >
-              Edit
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!selectedPurchase}
+            onClick={() => selectedPurchase ? onEditPurchase(selectedPurchase) : undefined}
+          >
+            Edit
+          </Button>
         }
       />
 

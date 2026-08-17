@@ -32,7 +32,7 @@ export function PurchasesHeader({ onOpenCreatePanel }: PurchasesHeaderProps) {
             Add vendor
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onOpenCreatePanel('item')}>
-            Add item
+            Add purchasable item
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
