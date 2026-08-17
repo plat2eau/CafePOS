@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { cleanMutableData, loginAdminInBrowser } from '../helpers'
+import { cleanMutableData, guestTablePath, loginAdminInBrowser } from '../helpers'
 
 test.beforeEach(async () => {
   await cleanMutableData()
@@ -9,7 +9,7 @@ test.beforeEach(async () => {
 test('guest cart validation, quantity changes, and notes reach admin order details', async ({
   page
 }) => {
-  await page.goto('/table/3')
+  await page.goto(guestTablePath('3'))
   await page.getByLabel('Guest name').fill('Note Guest')
   await page.getByLabel('Phone number').fill('9000000007')
   await page.getByRole('button', { name: 'Continue to menu' }).click()
@@ -17,7 +17,7 @@ test('guest cart validation, quantity changes, and notes reach admin order detai
   await expect(page.getByRole('heading', { name: 'Espresso' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Place order' })).toBeHidden()
 
-  await page.getByRole('button', { name: 'Add one Espresso' }).click()
+  await page.getByRole('button', { name: 'Add one Espresso', exact: true }).click()
   await page.getByRole('button', { name: 'View Cart' }).click()
   const cart = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'Review your order' })
@@ -25,9 +25,9 @@ test('guest cart validation, quantity changes, and notes reach admin order detai
   await expect(cart).toBeVisible()
   await expect(cart.getByText('₹150.00').filter({ visible: true }).first()).toBeVisible()
 
-  await cart.getByRole('button', { name: 'Add one Espresso' }).click()
+  await cart.getByRole('button', { name: 'Add one Espresso', exact: true }).click()
   await expect(cart.getByText('₹300.00').filter({ visible: true }).first()).toBeVisible()
-  await cart.getByRole('button', { name: 'Remove one Espresso' }).click()
+  await cart.getByRole('button', { name: 'Remove one Espresso', exact: true }).click()
   await expect(cart.getByText('₹150.00').filter({ visible: true }).first()).toBeVisible()
 
   await cart.getByLabel('Note for the cafe').fill('No sugar please')

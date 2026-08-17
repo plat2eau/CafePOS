@@ -2,6 +2,8 @@ import { execSync } from 'node:child_process'
 
 const databaseUrl =
   process.env.DATABASE_URL ?? 'postgres://postgres:12345@localhost:5432/cafepos_test'
+const integrationTestCafeId =
+  process.env.TEST_CAFE_ID ?? '265fc61c-19ec-407c-ae38-d6c5418086e9'
 function buildEnv(extraEnv: NodeJS.ProcessEnv) {
   return Object.fromEntries(
     Object.entries({
@@ -25,6 +27,7 @@ runServiceScript('db:reset', {
   CONFIRM_DB_RESET: 'cafepos'
 })
 runServiceScript('db:provision-cafe', {
+  PROVISION_CAFE_ID: integrationTestCafeId,
   PROVISION_CAFE_NAME: 'CafePOS Test Cafe',
   PROVISION_CAFE_SLUG: 'cafepos-test-cafe',
   PROVISION_CAFE_STATUS: 'active',

@@ -63,6 +63,7 @@ export default function GuestCustomerFlow({
           {menuIntro}
           <GuestOrderingExperience
             tableId={tableId}
+            cafeSlug={cafeSlug}
             categories={categories}
             items={items}
             action={action}

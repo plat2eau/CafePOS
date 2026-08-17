@@ -171,7 +171,7 @@ async function createFixtureCafe(
   await pool.query(
     `
       insert into public.cafe_subscriptions (cafe_id, plan_code, status, notes)
-      values ($1, 'pilot_starter', 'active', 'Integration tenant fixture.')
+      values ($1, 'cafe_starter', 'active', 'Integration tenant fixture.')
     `,
     [cafeId]
   )

@@ -197,7 +197,7 @@ export async function updateSupportCafeSubscription(
         )
         values (
           $1,
-          coalesce($2, 'pilot_starter'),
+          coalesce($2, 'cafe_starter'),
           $3,
           case when $3 = 'past_due' then now() else null end,
           case when $3 = 'disabled' then now() else null end,

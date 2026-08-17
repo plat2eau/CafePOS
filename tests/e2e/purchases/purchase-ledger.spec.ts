@@ -35,6 +35,17 @@ async function createPurchaseReferences(page: Page, input: { itemName: string; v
   }, input)
 }
 
+async function openAddPurchaseDialog(page: Page) {
+  await page.getByRole('button', { name: 'Open purchase add menu' }).click()
+  await page.getByRole('menuitem', { name: 'Add purchase' }).click()
+  const purchaseDialog = page.getByRole('dialog').filter({
+    has: page.getByRole('heading', { name: 'Add purchase' })
+  })
+
+  await expect(purchaseDialog).toBeVisible()
+  return purchaseDialog
+}
+
 test('admin creates purchase reference data and records a validated purchase', async ({
   page
 }) => {
@@ -49,11 +60,7 @@ test('admin creates purchase reference data and records a validated purchase', a
 
   await createPurchaseReferences(page, { itemName, vendorName })
   await page.reload()
-  await page.getByRole('button', { name: 'Add purchase' }).click()
-  const purchaseDialog = page.getByRole('dialog').filter({
-    has: page.getByRole('heading', { name: 'Add purchase' })
-  })
-  await expect(purchaseDialog).toBeVisible()
+  const purchaseDialog = await openAddPurchaseDialog(page)
   await chooseSelectOption(page, purchaseDialog, 'Item', itemName)
   await purchaseDialog.getByLabel('Invoice').fill(`INV-${suffix}`)
   await chooseSelectOption(page, purchaseDialog, 'Payment status', 'paid')

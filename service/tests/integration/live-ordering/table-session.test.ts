@@ -6,7 +6,8 @@ import {
   buildTestApp,
   cleanMutableData,
   createTableSession,
-  loginAdmin
+  loginAdmin,
+  testCafeSlug
 } from '../helpers.js'
 
 describe('live ordering table sessions', () => {
@@ -41,7 +42,7 @@ describe('live ordering table sessions', () => {
           phone: '9000000011'
         }
       },
-      url: '/tables/1/sessions'
+      url: `/c/${testCafeSlug}/tables/1/sessions`
     })
 
     expect(withoutPin.statusCode).toBe(200)
@@ -59,7 +60,7 @@ describe('live ordering table sessions', () => {
         },
         providedPin: '0000'
       },
-      url: '/tables/1/sessions'
+      url: `/c/${testCafeSlug}/tables/1/sessions`
     })
 
     expect(wrongPin.statusCode).toBe(200)
@@ -93,7 +94,7 @@ describe('live ordering table sessions', () => {
         },
         providedPin: activeSession.session_pin
       },
-      url: '/tables/1/sessions'
+      url: `/c/${testCafeSlug}/tables/1/sessions`
     })
 
     expect(verified.statusCode).toBe(200)
@@ -108,7 +109,7 @@ describe('live ordering table sessions', () => {
       payload: {
         sessionId: session.sessionId
       },
-      url: '/tables/1/sessions/restore'
+      url: `/c/${testCafeSlug}/tables/1/sessions/restore`
     })
 
     expect(restored.statusCode).toBe(200)
@@ -134,7 +135,7 @@ describe('live ordering table sessions', () => {
       payload: {
         sessionId: session.sessionId
       },
-      url: '/tables/1/sessions/restore'
+      url: `/c/${testCafeSlug}/tables/1/sessions/restore`
     })
 
     expect(closedRestore.statusCode).toBe(404)

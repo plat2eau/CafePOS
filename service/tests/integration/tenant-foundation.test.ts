@@ -63,6 +63,21 @@ const tenantLocalUniqueIndexes = [
   'tab_accounts_cafe_phone_key'
 ] as const
 
+type SubscriptionPlanExpectation = {
+  daily_order_soft_limit: number
+  is_active: boolean
+}
+
+const subscriptionPlanExpectations: Record<string, SubscriptionPlanExpectation> = {
+  cafe_growth: { daily_order_soft_limit: 2000, is_active: true },
+  cafe_pro: { daily_order_soft_limit: 5000, is_active: true },
+  cafe_starter: { daily_order_soft_limit: 500, is_active: true },
+  internal_demo: { daily_order_soft_limit: 500, is_active: true },
+  pilot_growth: { daily_order_soft_limit: 1000, is_active: false },
+  pilot_starter: { daily_order_soft_limit: 250, is_active: false },
+  trial_starter: { daily_order_soft_limit: 100, is_active: true }
+}
+
 const secondCafeId = '22222222-2222-4222-8222-222222222222'
 let testCafeId = ''
 
@@ -115,6 +130,28 @@ describe('tenant foundation data', () => {
         status: 'active'
       }
     ])
+  })
+
+  test('seeds canonical subscription plans and keeps legacy pilot rows inactive', async () => {
+    const result = await pool.query<{
+      code: string
+      daily_order_soft_limit: number
+      is_active: boolean
+    }>(
+      `
+        select code, daily_order_soft_limit, is_active
+        from public.plans
+        where code = any($1::text[])
+      `,
+      [Object.keys(subscriptionPlanExpectations)]
+    )
+    const plansByCode = Object.fromEntries(result.rows.map((row) => [row.code, row]))
+
+    expect(Object.keys(plansByCode).sort()).toEqual(Object.keys(subscriptionPlanExpectations).sort())
+
+    for (const [code, expectation] of Object.entries(subscriptionPlanExpectations)) {
+      expect(plansByCode[code]).toMatchObject(expectation)
+    }
   })
 
   test('requires cafe ownership columns on business tables', async () => {
@@ -256,11 +293,32 @@ describe('tenant foundation data', () => {
     }>(
       `
         select
-          (select count(*) from public.tables where id = '1') as table_count,
-          (select count(*) from public.menu_categories where id = 'coffee') as menu_category_count,
-          (select count(*) from public.menu_items where id = 'c1') as menu_item_count,
-          (select count(*) from public.tab_accounts where phone = '9000000001') as tab_phone_count
-      `
+          (
+            select count(*)
+            from public.tables
+            where cafe_id = any($1::uuid[])
+              and id = '1'
+          ) as table_count,
+          (
+            select count(*)
+            from public.menu_categories
+            where cafe_id = any($1::uuid[])
+              and id = 'coffee'
+          ) as menu_category_count,
+          (
+            select count(*)
+            from public.menu_items
+            where cafe_id = any($1::uuid[])
+              and id = 'c1'
+          ) as menu_item_count,
+          (
+            select count(*)
+            from public.tab_accounts
+            where cafe_id = any($1::uuid[])
+              and phone = '9000000001'
+          ) as tab_phone_count
+      `,
+      [[testCafeId, secondCafeId]]
     )
 
     expect(result.rows[0]).toEqual({

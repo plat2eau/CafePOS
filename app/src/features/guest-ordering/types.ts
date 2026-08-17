@@ -45,6 +45,7 @@ export type MenuItemDetail = {
 
 export type GuestOrderingExperienceProps = {
   tableId: string
+  cafeSlug?: string
   categories: MenuCategory[]
   items: MenuItem[]
   action: (

@@ -9,6 +9,7 @@ import { hashPassword } from '../auth/passwords.js'
 
 export type ProvisionCafeInput = {
   cafe: {
+    id: string | null
     name: string
     slug: string
     status: Exclude<CafeStatus, 'setup'>
@@ -135,6 +136,24 @@ async function upsertCafe(
   client: pg.PoolClient,
   input: ProvisionCafeInput['cafe']
 ): Promise<CafeRow> {
+  if (input.id) {
+    const result = await client.query<CafeRow>(
+      `
+        insert into public.cafes (id, slug, name, status)
+        values ($1, $2, $3, $4)
+        on conflict (id) do update
+        set slug = excluded.slug,
+            name = excluded.name,
+            status = excluded.status,
+            updated_at = now()
+        returning id, slug, status
+      `,
+      [input.id, input.slug, input.name, input.status]
+    )
+
+    return result.rows[0]
+  }
+
   const result = await client.query<CafeRow>(
     `
       insert into public.cafes (slug, name, status)

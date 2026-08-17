@@ -80,6 +80,7 @@ Provision a local cafe, then create or update an admin user for that cafe:
 $env:PROVISION_CAFE_NAME="CafePOS Local Cafe"
 $env:PROVISION_CAFE_SLUG="cafepos-local-cafe"
 $env:PROVISION_CAFE_STATUS="active"
+$env:PROVISION_CAFE_ID="00000000-0000-4000-8000-000000000000" # optional deterministic id
 $env:PROVISION_OWNER_EMAIL="owner@cafepos.local"
 $env:PROVISION_OWNER_PASSWORD="ChangeMe123!"
 npm run db:provision-cafe -w service

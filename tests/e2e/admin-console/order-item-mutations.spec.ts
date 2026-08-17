@@ -25,11 +25,11 @@ test('admin decrements an order item and removes the last item through the conso
   await expect(page.getByText(/Edit Item Guest/)).toBeVisible()
 
   await expect(page.getByText('Espresso').first()).toBeVisible()
-  await expect(page.getByText('x2').first()).toBeVisible()
+  await expect(page.getByText('Espresso x 2').first()).toBeVisible()
 
   await page.getByRole('button', { name: '-1' }).first().click()
   await expect(page.getByText('Order item quantity updated.')).toBeVisible()
-  await expect(page.getByText('x1').first()).toBeVisible()
+  await expect(page.getByText('Espresso x 1').first()).toBeVisible()
 
   await page.getByRole('button', { name: 'Remove' }).first().click()
   await expect(page.getByRole('heading', { name: 'Remove this item?' })).toBeVisible()
@@ -37,5 +37,5 @@ test('admin decrements an order item and removes the last item through the conso
 
   await expect(page.getByText('Last item removed and order cancelled.')).toBeVisible()
   await expect(page.getByText('Cancelled').first()).toBeVisible()
-  await expect(page.getByText('x1')).toHaveCount(0)
+  await expect(page.getByText('Espresso x 1').filter({ visible: true })).toHaveCount(0)
 })

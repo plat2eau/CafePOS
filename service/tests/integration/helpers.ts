@@ -14,6 +14,8 @@ export const testAdmin = {
 }
 
 export const testCafeSlug = 'cafepos-test-cafe'
+export const integrationTestCafeId =
+  process.env.TEST_CAFE_ID ?? '265fc61c-19ec-407c-ae38-d6c5418086e9'
 
 export async function getTestCafeId() {
   const pool = new pg.Pool({
@@ -27,7 +29,7 @@ export async function getTestCafeId() {
       [testCafeSlug]
     )
 
-    expect(result.rows[0]?.id).toBeTruthy()
+    expect(result.rows[0]?.id).toBe(integrationTestCafeId)
     return result.rows[0].id
   } finally {
     await pool.end()

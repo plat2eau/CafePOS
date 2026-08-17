@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { describe, expect, test } from 'vitest'
 
 import {
@@ -5,6 +8,14 @@ import {
   clearTenantHttpRateLimitBuckets
 } from '../../service/src/domains/entitlements/rate-limit.js'
 import { getCafeMutationBlockedMessage } from '../../service/src/domains/entitlements/service.js'
+
+const pilotPlanCreationFiles = [
+  'service/src/db/cli.ts',
+  'service/src/domains/support-console/repository.ts',
+  'service/tests/integration/tenant-fixtures.ts',
+  'service/tests/integration/entitlement-status-gate.test.ts',
+  'service/tests/integration/support-console.test.ts'
+]
 
 describe('cafe mutation status policy', () => {
   test('allows active, trialing, and past-due operational mutations', () => {
@@ -94,5 +105,15 @@ describe('tenant HTTP rate limit', () => {
         userId: 'another-user'
       })
     ).toBeNull()
+  })
+})
+
+describe('subscription plan code readiness', () => {
+  test('does not create new pilot plan subscriptions from defaults or fixtures', () => {
+    for (const filePath of pilotPlanCreationFiles) {
+      const source = readFileSync(resolve(process.cwd(), filePath), 'utf8')
+
+      expect(source, filePath).not.toMatch(/["']pilot_(starter|growth)["']/)
+    }
   })
 })

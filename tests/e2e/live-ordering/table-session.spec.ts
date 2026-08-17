@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test'
 import {
   cleanMutableData,
   createTableOrder,
-  getActiveSessionPin
+  getActiveSessionPin,
+  guestTablePath
 } from '../helpers'
 
 test.beforeEach(async () => {
@@ -19,7 +20,7 @@ test('guest joins an occupied table only with the active session PIN', async ({ 
   const sessionPin = await getActiveSessionPin('1')
   const wrongPin = sessionPin === '0000' ? '9999' : '0000'
 
-  await page.goto('/table/1')
+  await page.goto(guestTablePath('1'))
   await expect(page.getByText('This table is already in session.')).toBeVisible()
 
   await page.getByLabel('Guest name').fill('Joining Guest')

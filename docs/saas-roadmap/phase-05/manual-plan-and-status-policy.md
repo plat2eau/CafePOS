@@ -96,16 +96,20 @@ state changes.
 The curated plan catalog lives in [Cafe Plan Catalog](cafe-plan-catalog.md). Start with small,
 explicit plans that can be seeded and changed manually:
 
-| Plan code | Purpose | Staff users | Active tables | Active menu categories | Active menu items | Daily orders |
+The commercial "orders" quota means monthly service sessions: one table session or one out-check
+session created in the billing period. Extra submitted orders inside an existing session do not
+consume another unit.
+
+| Plan code | Purpose | Staff users | Active tables | Active menu categories | Active menu items | Monthly service sessions |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `trial_starter` | Approved 14-day pilot evaluation | 5 | 20 | 12 | 80 | 100 |
-| `cafe_starter` | Small paid cafes | 5 | 20 | 12 | 80 | 250 |
-| `cafe_growth` | Larger paid single-outlet cafes | 15 | 60 | 24 | 250 | 1000 |
-| `cafe_pro` | High-volume single-outlet cafes with extra onboarding needs | 35 | 120 | 40 | 600 | 3000 |
+| `cafe_starter` | Small paid cafes | 5 | 20 | 12 | 80 | 500 |
+| `cafe_growth` | Larger paid single-outlet cafes | 15 | 60 | 24 | 250 | 2000 |
+| `cafe_pro` | High-volume single-outlet cafes with extra onboarding needs | 35 | 120 | 40 | 600 | 5000 |
 | `internal_demo` | Demo and test cafes | 8 | 30 | 16 | 120 | 500 |
 
-Order volume is a soft commercial limit in Milestone 05E unless product risk requires a hard block.
-Staff, table, category, and menu item limits are hard mutation limits.
+Monthly service-session volume is a soft commercial limit in Milestone 05E unless product risk
+requires a hard block. Staff, table, category, and menu item limits are hard mutation limits.
 
 ## Support Console Rules
 

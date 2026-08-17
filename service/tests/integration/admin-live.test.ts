@@ -9,7 +9,8 @@ import {
   createTab,
   createTableSession,
   loginAdmin,
-  placeTableOrder
+  placeTableOrder,
+  testCafeSlug
 } from './helpers.js'
 
 describe('CafePOS backend integration', () => {
@@ -38,7 +39,7 @@ describe('CafePOS backend integration', () => {
           phone: '9000000001'
         }
       },
-      url: '/tables/1/sessions'
+      url: `/c/${testCafeSlug}/tables/1/sessions`
     })
 
     expect(valid.statusCode).toBe(200)
@@ -55,7 +56,7 @@ describe('CafePOS backend integration', () => {
           phone: 'bad-phone'
         }
       },
-      url: '/tables/2/sessions'
+      url: `/c/${testCafeSlug}/tables/2/sessions`
     })
 
     expect(invalid.statusCode).toBe(400)
@@ -88,7 +89,7 @@ describe('CafePOS backend integration', () => {
         storedIdentity: session.orderIdentity,
         tableId: '1'
       },
-      url: '/orders/table'
+      url: `/c/${testCafeSlug}/orders/table`
     })
 
     expect(order.statusCode).toBe(200)
@@ -97,7 +98,7 @@ describe('CafePOS backend integration', () => {
 
     const pageData = await app.inject({
       method: 'GET',
-      url: `/tables/1/ordering-page?currentSessionId=${session.sessionId}&isAdminPreview=false`
+      url: `/c/${testCafeSlug}/tables/1/ordering-page?currentSessionId=${session.sessionId}&isAdminPreview=false`
     })
     const body = pageData.json()
     expect(body.orders).toHaveLength(1)
@@ -123,7 +124,7 @@ describe('CafePOS backend integration', () => {
         storedIdentity: session.orderIdentity,
         tableId: '1'
       },
-      url: '/orders/table'
+      url: `/c/${testCafeSlug}/orders/table`
     })
 
     expect(invalid.statusCode).toBe(400)

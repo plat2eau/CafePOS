@@ -12,6 +12,7 @@ const initialState: PlaceOrderActionState = {
 
 export function useGuestOrdering({
   tableId,
+  cafeSlug,
   categories,
   items,
   action,
@@ -164,7 +165,11 @@ export function useGuestOrdering({
       setItemDetailSelection(null)
       const timeout = window.setTimeout(() => {
         if (!onOrderSuccess?.()) {
-          router.push(`/table/${tableId}/orders?placed=1`)
+          const ordersPath = cafeSlug
+            ? `/c/${cafeSlug}/table/${tableId}/orders?placed=1`
+            : `/table/${tableId}/orders?placed=1`
+
+          router.push(ordersPath)
         }
       }, 900)
 
@@ -180,7 +185,7 @@ export function useGuestOrdering({
     }
 
     hasHandledSuccessRef.current = false
-  }, [onOrderSuccess, router, state, tableId])
+  }, [cafeSlug, onOrderSuccess, router, state, tableId])
 
   useEffect(() => {
     if (selectedItems.length > 0 && state.status === 'success') {

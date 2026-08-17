@@ -16,6 +16,14 @@ const refreshTokenCookieName = 'cafepos-admin-refresh-token'
 const activeCafeCookieName = 'cafepos-admin-active-cafe-id'
 export const testCafeSlug = 'cafepos-test-cafe'
 
+export function guestTablePath(tableId: string) {
+  return `/c/${testCafeSlug}/table/${tableId}`
+}
+
+export function guestTableSessionStorageKey(tableId: string) {
+  return `cafepos-table-session-storage-${testCafeSlug}-${tableId}`
+}
+
 function createSessionToken() {
   return randomBytes(32).toString('base64url')
 }

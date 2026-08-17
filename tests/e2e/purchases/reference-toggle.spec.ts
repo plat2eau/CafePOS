@@ -39,6 +39,17 @@ async function createPurchaseReferences(page: Page, input: { itemName: string; v
   }, input)
 }
 
+async function openAddPurchaseDialog(page: Page) {
+  await page.getByRole('button', { name: 'Open purchase add menu' }).click()
+  await page.getByRole('menuitem', { name: 'Add purchase' }).click()
+  const purchaseDialog = page.getByRole('dialog').filter({
+    has: page.getByRole('heading', { name: 'Add purchase' })
+  })
+
+  await expect(purchaseDialog).toBeVisible()
+  return purchaseDialog
+}
+
 async function getPurchaseReferenceIdsByName(input: { itemName: string; vendorName: string }) {
   const pool = new pg.Pool({
     connectionString: databaseUrl,
@@ -74,10 +85,7 @@ test('inactive purchase vendors and items stay in history but leave new purchase
 
   await createPurchaseReferences(page, { itemName, vendorName })
   await page.reload()
-  await page.getByRole('button', { name: 'Add purchase' }).click()
-  let purchaseDialog = page.getByRole('dialog').filter({
-    has: page.getByRole('heading', { name: 'Add purchase' })
-  })
+  let purchaseDialog = await openAddPurchaseDialog(page)
   await chooseSelectOption(page, purchaseDialog, 'Item', itemName)
   const { item_id: itemId, vendor_id: vendorId } = await getPurchaseReferenceIdsByName({
     itemName,
@@ -112,10 +120,7 @@ test('inactive purchase vendors and items stay in history but leave new purchase
   await page.reload()
   await expect(page.getByRole('row', { name: new RegExp(vendorName) })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Add purchase' }).click()
-  purchaseDialog = page.getByRole('dialog').filter({
-    has: page.getByRole('heading', { name: 'Add purchase' })
-  })
+  purchaseDialog = await openAddPurchaseDialog(page)
   await purchaseDialog.getByLabel('Vendor').click()
   await expect(page.getByRole('option', { name: vendorName, exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')

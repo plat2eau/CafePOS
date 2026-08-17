@@ -8,7 +8,8 @@ import {
   createTab,
   createTableSession,
   loginAdmin,
-  placeTableOrder
+  placeTableOrder,
+  testCafeSlug
 } from '../helpers.js'
 
 describe('tabs and out-checks table transfers', () => {
@@ -40,7 +41,7 @@ describe('tabs and out-checks table transfers', () => {
         note: 'Ready to pay',
         requestType: 'payment'
       },
-      url: '/tables/2/service-requests'
+      url: `/c/${testCafeSlug}/tables/2/service-requests`
     })
 
     expect(serviceRequest.statusCode).toBe(200)

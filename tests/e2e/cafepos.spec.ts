@@ -4,6 +4,7 @@ import {
   createAdminOrder,
   createTab,
   createTableOrder,
+  guestTablePath,
   loginAdminInBrowser,
   serviceBaseUrl,
   serviceLogin
@@ -14,7 +15,7 @@ test.beforeEach(async () => {
 })
 
 test('customer table order flow places an order and shows history', async ({ page }) => {
-  await page.goto('/table/1')
+  await page.goto(guestTablePath('1'))
   await expect(page.getByRole('heading', { name: 'Start your table order' })).toBeVisible()
 
   await page.getByLabel('Guest name').fill('E2E Customer')
@@ -22,7 +23,7 @@ test('customer table order flow places an order and shows history', async ({ pag
   await page.getByRole('button', { name: 'Continue to menu' }).click()
 
   await expect(page.getByText('Espresso')).toBeVisible()
-  await page.getByRole('button', { name: 'Add one Espresso' }).click()
+  await page.getByRole('button', { name: 'Add one Espresso', exact: true }).click()
   await page.getByRole('button', { name: 'View Cart' }).click()
   await expect(page.getByRole('heading', { name: 'Review your order' })).toBeVisible()
   await expect(page.getByText('₹150.00').filter({ visible: true }).first()).toBeVisible()
@@ -45,7 +46,7 @@ test('admin sees a customer order and changes its status', async ({ page, reques
 
   await expect(page.getByText(/Status Customer/)).toBeVisible()
   await expect(page.getByText('Espresso')).toBeVisible()
-  await expect(page.getByText('x1')).toBeVisible()
+  await expect(page.getByText('Espresso x 1')).toBeVisible()
   await page.getByRole('button', { name: /to Preparing/ }).first().click()
 
   await expect(page.getByText('Order status updated.')).toBeVisible()
@@ -60,14 +61,14 @@ test('admin creates a table order from the console', async ({ page }) => {
 
   await page.getByLabel('Table', { exact: true }).click()
   await page.getByRole('option', { name: /Table 2/ }).click()
-  await page.getByRole('button', { name: 'Add one Cappuccino' }).click()
+  await page.getByRole('button', { name: 'Add one Cappuccino', exact: true }).click()
   await expect(page.getByText('₹220.00').filter({ visible: true }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Create order' }).click()
 
   await expect(page.getByText('Admin order created and guest session started.')).toBeVisible()
   await expect(page.getByText(/Table 2/i).first()).toBeVisible()
   await expect(page.getByText('Cappuccino')).toBeVisible()
-  await expect(page.getByText('x1')).toBeVisible()
+  await expect(page.getByText('Cappuccino x 1')).toBeVisible()
   await expect(page.getByText('₹220.00').filter({ visible: true }).first()).toBeVisible()
 })
 
@@ -78,13 +79,13 @@ test('admin creates and closes an out check with cash', async ({ page }) => {
   await page.getByLabel('Out check').check()
   await page.getByLabel('Name').fill('Walk-in Cash')
   await page.getByLabel('Phone number').fill('9222222222')
-  await page.getByRole('button', { name: 'Add one Espresso' }).click()
+  await page.getByRole('button', { name: 'Add one Espresso', exact: true }).click()
   await page.getByRole('button', { name: 'Create order' }).click()
 
   await expect(page.getByText('Out check created.')).toBeVisible()
   await expect(page.getByText('Walk-in Cash (9222222222)')).toBeVisible()
   await expect(page.getByText('Espresso')).toBeVisible()
-  await expect(page.getByText('x1')).toBeVisible()
+  await expect(page.getByText('Espresso x 1')).toBeVisible()
 
   await page.goto('/admin/tables')
   await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible()

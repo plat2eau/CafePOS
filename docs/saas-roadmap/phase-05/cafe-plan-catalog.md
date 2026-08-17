@@ -18,13 +18,25 @@ CafePOS should sell as a focused cafe operating system for one live outlet:
 V1 should not price around features it does not yet automate, such as native printer bridges,
 offline sync, self-service signup, multi-location management, or automated billing.
 
+## Quota Terminology
+
+The commercial "orders" quota means monthly service sessions, not individual order rows.
+
+- A table service session is one `table_sessions` row created in the billing period.
+- An out-order session is one `out_checks` row created in the billing period.
+- Additional submitted orders under an existing table session or out check do not consume another
+  monthly service-session unit.
+
+The current schema still stores this value in the legacy `daily_order_soft_limit` column until the
+main subscription execution replaces that naming.
+
 ## Public Plans
 
-| Plan code | Public name | Best for | Monthly price | Annual price | Staff users | Active tables | Active menu categories | Active menu items | Daily order soft limit |
+| Plan code | Public name | Best for | Monthly price | Annual price | Staff users | Active tables | Active menu categories | Active menu items | Monthly service session limit |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `cafe_starter` | Starter | Small cafes, tea shops, bakeries, and food trucks starting with QR/order management | Rs 799 | Rs 7,990 | 5 | 20 | 12 | 80 | 250 |
-| `cafe_growth` | Growth | Busy single-outlet cafes that need more staff, tables, and menu depth | Rs 1,499 | Rs 14,990 | 15 | 60 | 24 | 250 | 1,000 |
-| `cafe_pro` | Pro | High-volume single outlets needing hands-on onboarding and priority support | Rs 2,999 | Rs 29,990 | 35 | 120 | 40 | 600 | 3,000 |
+| `cafe_starter` | Starter | Small cafes, tea shops, bakeries, and food trucks starting with QR/order management | Rs 799 | Rs 7,990 | 5 | 20 | 12 | 80 | 500 |
+| `cafe_growth` | Growth | Busy single-outlet cafes that need more staff, tables, and menu depth | Rs 1,499 | Rs 14,990 | 15 | 60 | 24 | 250 | 2,000 |
+| `cafe_pro` | Pro | High-volume single outlets needing hands-on onboarding and priority support | Rs 2,999 | Rs 29,990 | 35 | 120 | 40 | 600 | 5,000 |
 
 Annual pricing is optional for founder-led pilots. The support operator may still keep a cafe on a
 monthly commercial arrangement while storing the same plan code in the product.
@@ -35,7 +47,7 @@ value-added services without forcing an immediate plan redesign.
 
 ## Trial and Internal Plans
 
-| Plan code | Public name | Purpose | Price | Staff users | Active tables | Active menu categories | Active menu items | Daily order soft limit |
+| Plan code | Public name | Purpose | Price | Staff users | Active tables | Active menu categories | Active menu items | Monthly service session limit |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `trial_starter` | Trial | Approved 14-day evaluation for a real cafe | Rs 0 | 5 | 20 | 12 | 80 | 100 |
 | `internal_demo` | Internal Demo | Demo, QA, staging, and sales walkthrough cafes | Rs 0 | 8 | 30 | 16 | 120 | 500 |
@@ -70,8 +82,8 @@ Start with only two generally available paid choices:
 
 1. Starter for small shops that mostly need QR ordering, order management, KOT/receipt pages, and
    basic owner setup.
-2. Growth for cafes that have a real floor, multiple staff accounts, a larger menu, and daily
-   operational volume.
+2. Growth for cafes that have a real floor, multiple staff accounts, a larger menu, and monthly
+   service-session volume.
 
 Use Pro as a founder-approved plan for larger single outlets, rollouts that need extra onboarding,
 or customers who would otherwise demand custom operational support. Do not publish Enterprise or
@@ -135,8 +147,8 @@ Phase 05 seeds should create stable plan rows for:
 - `internal_demo`
 
 The entitlement service should treat staff, table, category, and menu item limits as hard mutation
-limits. Daily orders should remain a soft commercial limit for V1 unless abuse or infrastructure
-risk requires hard enforcement.
+limits. Monthly service sessions should remain a soft commercial limit for V1 unless abuse or
+infrastructure risk requires hard enforcement.
 
 Plan rows should store product limits only. Commercial terms such as discounts, referral payouts,
 reseller commissions, setup fees, and payment gateway fees should stay outside the entitlement model

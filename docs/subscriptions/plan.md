@@ -12,7 +12,7 @@ I’d start with:
 
 | Resource          |   Starter |  Standard |              Pro |
 | ----------------- | --------: | --------: | ---------------: |
-| Orders/month      |       500 |     2,000 |           5,000+ |
+| Service sessions/month |   500 |     2,000 |           5,000+ |
 | Outlets           |         1 |         1 |         Multiple |
 | Active tables     |        10 |        30 |             100+ |
 | Staff             |         3 |        10 |              25+ |
@@ -38,7 +38,7 @@ Create something centrally like:
 Plan {
   id: "starter",
   limits: {
-    monthlyOrders: 500,
+    monthlyServiceSessions: 500,
     activeItems: 100,
     activeCategories: 20,
     activeTables: 10,
@@ -91,7 +91,7 @@ This is one of the biggest prerequisites.
 
 You need to reliably answer:
 
-> How many orders has this café created this billing month?
+> How many service sessions has this café created this billing month?
 
 For example:
 
@@ -99,11 +99,17 @@ For example:
 TenantUsage {
   tenantId
   period
-  orderCount
+  serviceSessionCount
 }
 ```
 
-Although you can initially calculate it from the orders table, eventually I'd keep aggregated usage counters for performance.
+An order-plan unit means one table session or one out-order session created in the billing period:
+
+* table service session = one `table_sessions` row
+* out-order session = one `out_checks` row
+* extra submitted orders inside an existing table session or out check do not consume another unit
+
+Although you can initially calculate it from `table_sessions` plus `out_checks`, eventually I'd keep aggregated usage counters for performance.
 
 ---
 
@@ -154,21 +160,21 @@ Then every part of OrderDesk uses the same system.
 
 Implement them one by one.
 
-### Priority 1 — Order limit
+### Priority 1 — Service session limit
 
 This should be your first one.
 
 Prerequisites:
 
 * monthly billing period calculation
-* tenant-level order counter
-* order source doesn't matter: POS/QR/etc.
+* tenant-level service-session counter
+* session source doesn't matter: POS/QR/etc.
 * soft-limit behaviour
 * usage warnings
 
 Important:
 
-**Never suddenly stop a café from taking an order during service.**
+**Never suddenly stop a café from opening a service session during service.**
 
 I'd implement:
 
@@ -295,7 +301,7 @@ For example:
 ```text
 Standard Plan
 
-Orders
+Service sessions
 1,482 / 2,000
 
 Tables
@@ -374,7 +380,7 @@ And actions:
 
 **Extend trial**
 
-**Add complimentary orders**
+**Add complimentary service sessions**
 
 **Suspend tenant**
 
@@ -405,7 +411,7 @@ TenantLimitOverride {
 
 So you can tell a customer:
 
-> I'll give you 750 orders/month for the next three months.
+> I'll give you 750 service sessions/month for the next three months.
 
 without inventing a new plan.
 
@@ -443,7 +449,7 @@ I would build it in this order:
 2. **Tenant subscription table**
 3. **Usage tracking**
 4. **Generic `checkLimit()` service**
-5. **Monthly order limits**
+5. **Monthly service-session limits**
 6. **Active menu-item limits**
 7. **Active-table limits**
 8. **Staff limits**

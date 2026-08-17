@@ -185,7 +185,7 @@ describe('phase 04 management workflows', () => {
     await app.close()
     await resetPhase04Fixture()
     await restoreTestCafeSettings()
-    await setTestAdminRole('admin')
+    await setTestAdminRole('owner')
   })
 
   beforeEach(async () => {
@@ -319,9 +319,11 @@ describe('phase 04 management workflows', () => {
       method: 'POST',
       payload: {
         categoryId,
-        description: 'Pilot menu item',
+        description: 'Phase 04 menu item',
+        dietType: null,
         fullPriceCents: 18000,
         halfPriceCents: 9500,
+        imageUrl: null,
         isAvailable: true,
         name: 'Phase 04 Latte',
         priceCents: 18000,
@@ -344,8 +346,10 @@ describe('phase 04 management workflows', () => {
       payload: {
         categoryId: phase04Ids.foreignCategory,
         description: null,
+        dietType: null,
         fullPriceCents: null,
         halfPriceCents: null,
+        imageUrl: null,
         isAvailable: true,
         name: 'Wrong Cafe Latte',
         priceCents: 10000,

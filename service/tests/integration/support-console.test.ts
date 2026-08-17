@@ -34,7 +34,7 @@ async function restoreTestCafeStatus() {
   await pool.query(
     `
       update public.cafe_subscriptions
-      set plan_code = 'pilot_starter',
+      set plan_code = 'cafe_starter',
           status = 'active',
           past_due_since = null,
           disabled_at = null,
@@ -132,7 +132,7 @@ describe('support console', () => {
         headers: supportHeaders,
         method: 'PATCH',
         payload: {
-          planCode: 'pilot_growth',
+          planCode: 'cafe_growth',
           status: 'active'
         },
         url: `/support/cafes/${testCafeId}/subscription`
@@ -140,7 +140,7 @@ describe('support console', () => {
       expect(reactivated.statusCode).toBe(200)
       expect(reactivated.json().cafe).toMatchObject({
         cafeStatus: 'active',
-        planCode: 'pilot_growth',
+        planCode: 'cafe_growth',
         subscriptionStatus: 'active'
       })
     } finally {

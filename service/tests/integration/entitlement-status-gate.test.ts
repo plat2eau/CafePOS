@@ -30,7 +30,7 @@ async function setTestCafeSubscriptionStatus(status: 'active' | 'disabled') {
       )
       values (
         $1,
-        'pilot_starter',
+        'cafe_starter',
         $2,
         case when $2 = 'disabled' then now() else null end,
         'Integration status gate test.'
@@ -177,7 +177,7 @@ describe('cafe status entitlement gate', () => {
   })
 
   afterAll(async () => {
-    await setTestAdminMembershipRole('admin')
+    await setTestAdminMembershipRole('owner')
     await setTestCafeSubscriptionStatus('active')
     await pool.end()
   })
@@ -304,8 +304,10 @@ describe('cafe status entitlement gate', () => {
         payload: {
           categoryId: 'coffee',
           description: null,
+          dietType: null,
           fullPriceCents: null,
           halfPriceCents: null,
+          imageUrl: null,
           isAvailable: true,
           name: 'Limit Item',
           priceCents: 10000,

@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
 
-import { cleanMutableData, loginAdminInBrowser } from '../helpers'
+import { cleanMutableData, guestTablePath, loginAdminInBrowser } from '../helpers'
 
 test.beforeEach(async () => {
   await cleanMutableData()
 })
 
 test('guest payment request appears in the admin active service details', async ({ page }) => {
-  await page.goto('/table/2')
+  await page.goto(guestTablePath('2'))
   await page.getByLabel('Guest name').fill('Service Guest')
   await page.getByLabel('Phone number').fill('9000000003')
   await page.getByRole('button', { name: 'Continue to menu' }).click()

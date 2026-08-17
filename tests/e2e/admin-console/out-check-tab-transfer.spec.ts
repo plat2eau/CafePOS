@@ -21,7 +21,7 @@ test('admin transfers an out check to a tab through the settlement dialog', asyn
   await page.getByLabel('Out check').check()
   await page.getByLabel('Name').fill('Out Tab Guest')
   await page.getByLabel('Phone number').fill('9888888888')
-  await page.getByRole('button', { name: 'Add one Espresso' }).click()
+  await page.getByRole('button', { name: 'Add one Espresso', exact: true }).click()
   await page.getByRole('button', { name: 'Create order' }).click()
 
   await expect(page.getByText('Out check created.')).toBeVisible()

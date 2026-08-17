@@ -149,6 +149,8 @@ async function countCafeResource(pool: pg.Pool, cafeId: string, resource: string
     activeMenuItems:
       'select count(*)::int as count from public.menu_items where cafe_id = $1 and is_available = true',
     activeTables: 'select count(*)::int as count from public.tables where cafe_id = $1 and is_active = true',
+    // TODO(subscription-main-plan): replace this legacy order-row counter with billing-period
+    // service-session usage from table_sessions plus out_checks.
     dailyOrders: `
       select count(*)::int as count
       from public.orders

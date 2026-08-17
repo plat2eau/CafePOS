@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
-import { adminHeaders, buildTestApp, cleanMutableData, loginAdmin } from '../helpers.js'
+import { adminHeaders, buildTestApp, cleanMutableData, loginAdmin, testCafeSlug } from '../helpers.js'
 
 describe('live ordering service requests', () => {
   let app: FastifyInstance
@@ -27,7 +27,7 @@ describe('live ordering service requests', () => {
         note: 'Need help',
         requestType: 'assistance'
       },
-      url: '/tables/3/service-requests'
+      url: `/c/${testCafeSlug}/tables/3/service-requests`
     })
 
     expect(response.statusCode).toBe(200)

@@ -13,7 +13,7 @@ test('admin adds a second order to an existing out check', async ({ page }) => {
   await page.getByLabel('Out check').check()
   await page.getByLabel('Name').fill('Repeat Walk-in')
   await page.getByLabel('Phone number').fill('9666666666')
-  await page.getByRole('button', { name: 'Add one Espresso' }).click()
+  await page.getByRole('button', { name: 'Add one Espresso', exact: true }).click()
   await page.getByRole('button', { name: 'Create order' }).click()
 
   await expect(page.getByText('Out check created.')).toBeVisible()
@@ -28,7 +28,7 @@ test('admin adds a second order to an existing out check', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Add order' })).toBeVisible()
   await expect(page.getByText('Existing out check')).toBeVisible()
   await expect(page.getByLabel('Name')).toHaveValue('Repeat Walk-in')
-  await page.getByRole('button', { name: 'Add one Cappuccino' }).click()
+  await page.getByRole('button', { name: 'Add one Cappuccino', exact: true }).click()
   await page.getByRole('button', { name: 'Add order to check' }).click()
 
   await expect(page.getByText('Order added to out check.')).toBeVisible()

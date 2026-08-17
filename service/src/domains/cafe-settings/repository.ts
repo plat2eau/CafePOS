@@ -201,6 +201,8 @@ export async function getCafeAccount(
               and is_available = true
           ) as active_menu_items,
           (
+            -- TODO(subscription-main-plan): replace this legacy order-row counter with
+            -- billing-period service-session usage from table_sessions plus out_checks.
             select count(*)::int
             from public.orders
             where cafe_id = cafes.id

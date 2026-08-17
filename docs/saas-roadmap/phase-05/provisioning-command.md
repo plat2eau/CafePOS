@@ -25,8 +25,9 @@ The command uses the service database connection and the starter menu/table conf
 
 | Variable | Default |
 | --- | --- |
+| `PROVISION_CAFE_ID` | generated database UUID |
 | `PROVISION_CAFE_STATUS` | `trialing` |
-| `PROVISION_PLAN_CODE` | `pilot_starter` |
+| `PROVISION_PLAN_CODE` | `trial_starter` |
 | `PROVISION_OWNER_DISPLAY_NAME` | none |
 | `PROVISION_ADDRESS` | none |
 | `PROVISION_PHONE` | none |
@@ -40,7 +41,7 @@ The command uses the service database connection and the starter menu/table conf
 
 In one database transaction, the command:
 
-- creates or updates the cafe by slug
+- creates or updates the cafe by `PROVISION_CAFE_ID` when provided, otherwise by slug
 - creates the owner account when needed, or attaches an existing owner account
 - creates an active owner membership
 - creates or updates cafe settings

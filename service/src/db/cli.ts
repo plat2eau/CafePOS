@@ -216,6 +216,7 @@ async function createAdmin(): Promise<void> {
 
 async function provisionCafeCommand(): Promise<void> {
   const envSchema = z.object({
+    PROVISION_CAFE_ID: z.string().trim().uuid().optional(),
     PROVISION_CAFE_NAME: z.string().trim().min(1).max(160),
     PROVISION_CAFE_SLUG: z
       .string()
@@ -231,7 +232,7 @@ async function provisionCafeCommand(): Promise<void> {
       .trim()
       .toLowerCase()
       .regex(/^[a-z0-9]([a-z0-9_]*[a-z0-9])?$/)
-      .default('pilot_starter'),
+      .default('trial_starter'),
     PROVISION_ADDRESS: z.string().trim().max(500).optional(),
     PROVISION_PHONE: z.string().trim().max(40).optional(),
     PROVISION_RECEIPT_FOOTER: z.string().trim().max(500).optional(),
@@ -244,6 +245,7 @@ async function provisionCafeCommand(): Promise<void> {
   const config = await loadMenuTablesConfig(serviceRoot)
   const summary = await provisionCafe(pool, config, {
     cafe: {
+      id: parsed.PROVISION_CAFE_ID ?? null,
       name: parsed.PROVISION_CAFE_NAME,
       slug: parsed.PROVISION_CAFE_SLUG,
       status: parsed.PROVISION_CAFE_STATUS
