@@ -1,4 +1,4 @@
-import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
+import type { PlaceOrderActionState } from '@/features/table-actions/actions'
 
 export type Portion = 'half' | 'full'
 export type DietKind = 'veg' | 'egg' | 'non-veg'
@@ -45,7 +45,7 @@ export type MenuItemDetail = {
 
 export type GuestOrderingExperienceProps = {
   tableId: string
-  cafeSlug?: string
+  cafeSlug: string
   categories: MenuCategory[]
   items: MenuItem[]
   action: (

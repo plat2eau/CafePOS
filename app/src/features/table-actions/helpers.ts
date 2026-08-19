@@ -36,7 +36,7 @@ export function getValidatedOrderIdentity(name: string, phone: string): TableOrd
 export async function setTableOrderIdentityCookie(
   tableId: string,
   identity: TableOrderIdentity,
-  cafeSlug?: string | null
+  cafeSlug: string
 ) {
   const cookieStore = await cookies()
   cookieStore.set(
@@ -72,9 +72,9 @@ export function normalizeOrderItems(rawValue: string) {
 export function revalidateTableWorkflow(
   tableId: string,
   includeOrders = true,
-  cafeSlug?: string | null
+  cafeSlug: string
 ) {
-  const tablePath = cafeSlug ? `/c/${cafeSlug}/table/${tableId}` : `/table/${tableId}`
+  const tablePath = `/c/${cafeSlug}/table/${tableId}`
 
   revalidatePath(tablePath)
 

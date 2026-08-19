@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react'
 import { CircleHelp, X } from 'lucide-react'
-import type { ServiceRequestActionState } from '@/app/table/[tableId]/actions'
+import type { ServiceRequestActionState } from '@/features/table-actions/actions'
 import FormActionButton from '@/components/FormActionButton'
 import { Button } from '@/components/ui/button'
 import { FlashMessage } from '@/components/ui/flash-message'

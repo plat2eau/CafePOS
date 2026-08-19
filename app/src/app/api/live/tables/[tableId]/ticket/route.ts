@@ -13,7 +13,12 @@ type RouteProps = {
 
 export async function POST(request: Request, { params }: RouteProps) {
   const { tableId } = await params
-  const cafeSlug = new URL(request.url).searchParams.get('cafeSlug')?.trim() || null
+  const cafeSlug = new URL(request.url).searchParams.get('cafeSlug')?.trim()
+
+  if (!cafeSlug) {
+    return apiError('Cafe slug is required.', 400, { code: 'bad_request' })
+  }
+
   const cookieStore = await import('next/headers').then(({ cookies }) => cookies())
   const accessToken = cookieStore.get(accessTokenCookieName)?.value
   const cafeId = cookieStore.get(activeCafeCookieName)?.value

@@ -7,7 +7,7 @@ import { getTableSessionStorageKey } from '@/lib/table-session'
 
 type GuestSessionAutoResumeProps = {
   tableId: string
-  cafeSlug?: string
+  cafeSlug: string
   activeSessionId: string | null
   canAccessOrdering: boolean
 }
@@ -24,12 +24,8 @@ export default function GuestSessionAutoResume({
 
   useEffect(() => {
     const storageKey = getTableSessionStorageKey(tableId, cafeSlug)
-    const restoreUrl = cafeSlug
-      ? `/api/c/${cafeSlug}/table/${tableId}/session/restore`
-      : `/api/table/${tableId}/session/restore`
-    const logoutUrl = cafeSlug
-      ? `/api/c/${cafeSlug}/table/${tableId}/session/logout`
-      : `/api/table/${tableId}/session/logout`
+    const restoreUrl = `/api/c/${cafeSlug}/table/${tableId}/session/restore`
+    const logoutUrl = `/api/c/${cafeSlug}/table/${tableId}/session/logout`
 
     async function logoutGuestSession() {
       window.localStorage.removeItem(storageKey)

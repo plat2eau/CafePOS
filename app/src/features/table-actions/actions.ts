@@ -18,18 +18,14 @@ import {
   parseTableOrderIdentityCookie
 } from '@/lib/table-session'
 
-type ActionState = {
-  status: 'idle' | 'success' | 'error'
-  message?: string
-}
-
+type ActionState = { status: 'idle' | 'success' | 'error'; message?: string }
 export type GuestSessionActionState = ActionState
 export type PlaceOrderActionState = ActionState
 export type ServiceRequestActionState = ActionState
 
 export async function createOrRefreshTableSession(
   tableId: string,
-  cafeSlug: string | null,
+  cafeSlug: string,
   _prevState: GuestSessionActionState,
   formData: FormData
 ): Promise<GuestSessionActionState> {
@@ -49,7 +45,7 @@ export async function createOrRefreshTableSession(
   const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId, cafeSlug))?.value
 
   const result = await backend.tableSessions.createOrRefreshSession({
-    cafeSlug: cafeSlug ?? undefined,
+    cafeSlug,
     tableId,
     currentSessionId,
     orderIdentity,
@@ -64,11 +60,7 @@ export async function createOrRefreshTableSession(
     }
   }
 
-  cookieStore.set(
-    getTableSessionCookieName(tableId, cafeSlug),
-    result.sessionId,
-    getTableSessionCookieOptions()
-  )
+  cookieStore.set(getTableSessionCookieName(tableId, cafeSlug), result.sessionId, getTableSessionCookieOptions())
   await setTableOrderIdentityCookie(tableId, orderIdentity, cafeSlug)
 
   revalidateTableWorkflow(tableId, true, cafeSlug)
@@ -86,7 +78,7 @@ export async function createOrRefreshTableSession(
 
 export async function placeOrderForTable(
   tableId: string,
-  cafeSlug: string | null,
+  cafeSlug: string,
   _prevState: PlaceOrderActionState,
   formData: FormData
 ): Promise<PlaceOrderActionState> {
@@ -108,7 +100,7 @@ export async function placeOrderForTable(
   )
 
   const result = await backend.orders.placeTableOrder({
-    cafeSlug: cafeSlug ?? undefined,
+    cafeSlug,
     tableId,
     currentSessionId,
     storedIdentity,
@@ -137,7 +129,7 @@ export async function placeOrderForTable(
 
 export async function createServiceRequestForTable(
   tableId: string,
-  cafeSlug: string | null,
+  cafeSlug: string,
   _prevState: ServiceRequestActionState,
   formData: FormData
 ): Promise<ServiceRequestActionState> {
@@ -155,7 +147,7 @@ export async function createServiceRequestForTable(
   const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId, cafeSlug))?.value
 
   const result = await backend.tableSessions.createServiceRequest({
-    cafeSlug: cafeSlug ?? undefined,
+    cafeSlug,
     tableId,
     currentSessionId,
     requestType,

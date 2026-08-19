@@ -6,7 +6,7 @@ import { QuantityStepper } from '@/components/ui/quantity-stepper'
 import { SummaryRow } from '@/components/ui/summary-row'
 import { SurfaceCard } from '@/components/ui/surface-card'
 import { Textarea } from '@/components/ui/textarea'
-import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
+import type { PlaceOrderActionState } from '@/features/table-actions/actions'
 import { toPrice } from './helpers'
 import type { Portion, SelectedOrderItem } from './types'
 

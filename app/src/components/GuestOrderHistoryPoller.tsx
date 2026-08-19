@@ -7,7 +7,7 @@ import { getTableLiveTicketPath, useLiveSocket } from '@/lib/live-client'
 
 type GuestOrderHistoryPollerProps = {
   active?: boolean
-  cafeSlug?: string
+  cafeSlug: string
   intervalMs?: number
   tableId: string
 }

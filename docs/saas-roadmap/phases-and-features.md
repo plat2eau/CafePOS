@@ -192,9 +192,9 @@ Deliverable:
 
 Features:
 
-- Razorpay billing.
-- Stripe later if needed.
-- Billing webhooks.
+- Razorpay billing as a future improvement.
+- Stripe later if needed as a future improvement.
+- Billing webhooks after payment integration is approved.
 - Subscription renewal automation.
 - Payment failure handling.
 - Trial/demo request flow.

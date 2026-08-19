@@ -1,7 +1,7 @@
 import type { CSSProperties, FormEvent } from 'react'
 import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
+import type { PlaceOrderActionState } from '@/features/table-actions/actions'
 import { searchMenuItems } from '@/lib/menu-search'
 import { buildQuantityKey, getDietKind, getSelectedItems } from './helpers'
 import type { DietFilter, GuestOrderingExperienceProps, MenuItem, MenuItemDetail, Portion } from './types'
@@ -165,9 +165,7 @@ export function useGuestOrdering({
       setItemDetailSelection(null)
       const timeout = window.setTimeout(() => {
         if (!onOrderSuccess?.()) {
-          const ordersPath = cafeSlug
-            ? `/c/${cafeSlug}/table/${tableId}/orders?placed=1`
-            : `/table/${tableId}/orders?placed=1`
+          const ordersPath = `/c/${cafeSlug}/table/${tableId}/orders?placed=1`
 
           router.push(ordersPath)
         }

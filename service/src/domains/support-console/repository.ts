@@ -1,5 +1,15 @@
 import type pg from 'pg'
 
+import {
+  getTrialEndsAt,
+  getTrialPeriodStartsAt,
+  getTrialState,
+  toIso
+} from '../subscriptions/trials.js'
+import { getCafeOnboardingChecklist } from '../onboarding/checklist.js'
+import { getSupportCustomerSuccess } from './customer-success-repository.js'
+import { getSupportCafeEntitlements } from './entitlements-repository.js'
+
 export type SupportCafeStatus = 'trialing' | 'active' | 'past_due' | 'disabled'
 
 export type SupportCafeListFilters = {
@@ -11,12 +21,15 @@ export type UpdateSupportCafeSubscriptionInput = {
   notes?: string | null
   planCode?: string
   status: SupportCafeStatus
+  trialEndsAt?: string | null
 }
 
 type SupportCafeRow = {
   admin_count: number
   cafe_status: string
   created_at: string
+  current_period_ends_at: Date | string | null
+  current_period_starts_at: Date | string | null
   disabled_at: string | null
   id: string
   last_activity_at: string | null
@@ -27,8 +40,19 @@ type SupportCafeRow = {
   plan_name: string | null
   slug: string
   staff_count: number
+  started_at: Date | string | null
   subscription_status: string | null
+  trial_ends_at: Date | string | null
   updated_at: string
+}
+
+type CurrentSubscriptionRow = {
+  current_period_ends_at: Date | string | null
+  current_period_starts_at: Date | string | null
+  plan_code: string
+  started_at: Date | string
+  status: SupportCafeStatus
+  trial_ends_at: Date | string | null
 }
 
 type SupportUserRow = {
@@ -51,6 +75,10 @@ function cafeSummaryQuery(whereClause: string) {
       cafes.updated_at,
       subscriptions.plan_code,
       subscriptions.status as subscription_status,
+      subscriptions.started_at,
+      subscriptions.trial_ends_at,
+      subscriptions.current_period_starts_at,
+      subscriptions.current_period_ends_at,
       subscriptions.past_due_since,
       subscriptions.disabled_at,
       plans.name as plan_name,
@@ -81,10 +109,14 @@ function cafeSummaryQuery(whereClause: string) {
 }
 
 function mapCafe(row: SupportCafeRow) {
+  const trialEndsAt = toIso(row.trial_ends_at)
+
   return {
     adminCount: row.admin_count,
     cafeStatus: row.cafe_status,
     createdAt: row.created_at,
+    currentPeriodEndsAt: toIso(row.current_period_ends_at),
+    currentPeriodStartsAt: toIso(row.current_period_starts_at),
     disabledAt: row.disabled_at,
     id: row.id,
     lastActivityAt: row.last_activity_at,
@@ -95,8 +127,55 @@ function mapCafe(row: SupportCafeRow) {
     planName: row.plan_name,
     slug: row.slug,
     staffCount: row.staff_count,
+    subscriptionStartedAt: toIso(row.started_at),
     subscriptionStatus: row.subscription_status,
+    trialEndsAt,
+    trialState: getTrialState({
+      planCode: row.plan_code,
+      status: row.subscription_status as SupportCafeStatus | null,
+      trialEndsAt
+    }),
     updatedAt: row.updated_at
+  }
+}
+
+function hasOwn(input: object, key: string) {
+  return Object.prototype.hasOwnProperty.call(input, key)
+}
+
+function resolveSubscriptionDates(
+  current: CurrentSubscriptionRow | null,
+  input: UpdateSupportCafeSubscriptionInput,
+  now = new Date()
+) {
+  const nextPlanCode = input.planCode ?? current?.plan_code ?? 'cafe_starter'
+  const planChanged = Boolean(current && input.planCode && input.planCode !== current.plan_code)
+  const statusChanged = current?.status !== input.status
+  let trialEndsAt = hasOwn(input, 'trialEndsAt')
+    ? input.trialEndsAt ?? null
+    : toIso(current?.trial_ends_at ?? null)
+  let startedAt = toIso(current?.started_at ?? null) ?? now.toISOString()
+  let currentPeriodStartsAt = toIso(current?.current_period_starts_at ?? null) ?? now.toISOString()
+  let currentPeriodEndsAt = toIso(current?.current_period_ends_at ?? null)
+
+  if (!current || statusChanged || planChanged) {
+    startedAt = now.toISOString()
+    currentPeriodStartsAt = now.toISOString()
+    currentPeriodEndsAt = null
+  }
+
+  if (input.status === 'trialing') {
+    trialEndsAt ??= getTrialEndsAt(undefined, now)
+    currentPeriodStartsAt = getTrialPeriodStartsAt(trialEndsAt, currentPeriodStartsAt)
+    currentPeriodEndsAt = trialEndsAt
+  }
+
+  return {
+    currentPeriodEndsAt,
+    currentPeriodStartsAt,
+    nextPlanCode,
+    startedAt,
+    trialEndsAt
   }
 }
 
@@ -153,8 +232,17 @@ export async function getSupportCafe(pool: pg.Pool, cafeId: string) {
     [cafeId]
   )
 
+  const [customerSuccess, entitlements, onboarding] = await Promise.all([
+    getSupportCustomerSuccess(pool, cafeId),
+    getSupportCafeEntitlements(pool, cafeId),
+    getCafeOnboardingChecklist(pool, cafeId)
+  ])
+
   return {
     cafe: mapCafe(row),
+    customerSuccess,
+    entitlements,
+    onboarding,
     users: users.rows.map((user) => ({
       displayName: user.display_name,
       email: user.email,
@@ -175,6 +263,22 @@ export async function updateSupportCafeSubscription(
 
   try {
     await client.query('begin')
+    const subscription = await client.query<CurrentSubscriptionRow>(
+      `
+        select
+          plan_code,
+          status,
+          started_at,
+          trial_ends_at,
+          current_period_starts_at,
+          current_period_ends_at
+        from public.cafe_subscriptions
+        where cafe_id = $1
+        limit 1
+      `,
+      [cafeId]
+    )
+    const dates = resolveSubscriptionDates(subscription.rows[0] ?? null, input)
     const cafe = await client.query<{ id: string }>(
       'update public.cafes set status = $2, updated_at = now() where id = $1 returning id',
       [cafeId, input.status]
@@ -191,27 +295,48 @@ export async function updateSupportCafeSubscription(
           cafe_id,
           plan_code,
           status,
+          started_at,
+          trial_ends_at,
+          current_period_starts_at,
+          current_period_ends_at,
           past_due_since,
           disabled_at,
           notes
         )
         values (
           $1,
-          coalesce($2, 'cafe_starter'),
+          $2,
           $3,
+          $4,
+          $5,
+          $6,
+          $7,
           case when $3 = 'past_due' then now() else null end,
           case when $3 = 'disabled' then now() else null end,
-          $4
+          $8
         )
         on conflict (cafe_id) do update
-        set plan_code = coalesce($2, public.cafe_subscriptions.plan_code),
+        set plan_code = excluded.plan_code,
             status = excluded.status,
+            started_at = excluded.started_at,
+            trial_ends_at = excluded.trial_ends_at,
+            current_period_starts_at = excluded.current_period_starts_at,
+            current_period_ends_at = excluded.current_period_ends_at,
             past_due_since = excluded.past_due_since,
             disabled_at = excluded.disabled_at,
-            notes = $4,
+            notes = excluded.notes,
             updated_at = now()
       `,
-      [cafeId, input.planCode ?? null, input.status, input.notes ?? null]
+      [
+        cafeId,
+        dates.nextPlanCode,
+        input.status,
+        dates.startedAt,
+        dates.trialEndsAt,
+        dates.currentPeriodStartsAt,
+        dates.currentPeriodEndsAt,
+        input.notes ?? null
+      ]
     )
     await client.query('commit')
 

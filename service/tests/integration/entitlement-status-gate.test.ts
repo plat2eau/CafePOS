@@ -5,6 +5,8 @@ import {
   adminHeaders,
   buildTestApp,
   cleanMutableData,
+  createAdminOrder,
+  createTab,
   getTestCafeId,
   loginAdmin,
   testCafeSlug,
@@ -53,7 +55,7 @@ async function clearTestCafeEntitlementOverrides() {
           max_active_tables = null,
           max_active_menu_categories = null,
           max_active_menu_items = null,
-          daily_order_soft_limit = null,
+          monthly_service_session_limit = null,
           updated_at = now()
       where cafe_id = $1
     `,
@@ -64,11 +66,11 @@ async function clearTestCafeEntitlementOverrides() {
 async function setTestCafeEntitlementOverride(column: string, value: number) {
   const allowedColumns = new Set([
     'active_live_session_limit',
-    'daily_order_soft_limit',
     'max_active_menu_categories',
     'max_active_menu_items',
     'max_active_tables',
     'max_staff_users',
+    'monthly_service_session_limit',
     'websocket_connection_limit'
   ])
 
@@ -325,11 +327,11 @@ describe('cafe status entitlement gate', () => {
     }
   })
 
-  test('blocks table orders at the daily order limit', async () => {
+  test('allows repeat orders inside one service session at the monthly service-session limit', async () => {
     const app = await buildTestApp()
 
     try {
-      await setTestCafeEntitlementOverride('daily_order_soft_limit', 1)
+      await setTestCafeEntitlementOverride('monthly_service_session_limit', 1)
       const sessionResponse = await app.inject({
         method: 'POST',
         payload: {
@@ -369,8 +371,47 @@ describe('cafe status entitlement gate', () => {
       })
 
       expect(firstOrder.statusCode).toBe(200)
-      expect(secondOrder.statusCode).toBe(403)
-      expect(secondOrder.json().error.message).toContain('orders today')
+      expect(secondOrder.statusCode).toBe(200)
+    } finally {
+      await app.close()
+    }
+  })
+
+  test('blocks new table sessions after the monthly service-session grace limit', async () => {
+    const app = await buildTestApp()
+
+    try {
+      await setTestCafeEntitlementOverride('monthly_service_session_limit', 1)
+
+      for (const tableId of ['1', '2']) {
+        const response = await app.inject({
+          method: 'POST',
+          payload: {
+            orderIdentity: {
+              name: `Grace Guest ${tableId}`,
+              phone: `900000010${tableId}`
+            }
+          },
+          url: `/c/${testCafeSlug}/tables/${tableId}/sessions`
+        })
+
+        expect(response.statusCode).toBe(200)
+        expect(response.json().ok).toBe(true)
+      }
+
+      const blocked = await app.inject({
+        method: 'POST',
+        payload: {
+          orderIdentity: {
+            name: 'Blocked Grace Guest',
+            phone: '9000000103'
+          }
+        },
+        url: `/c/${testCafeSlug}/tables/3/sessions`
+      })
+
+      expect(blocked.statusCode).toBe(403)
+      expect(blocked.json().error.message).toContain('service sessions this billing period')
     } finally {
       await app.close()
     }
@@ -401,6 +442,45 @@ describe('cafe status entitlement gate', () => {
 
       expect(response.statusCode).toBe(403)
       expect(response.json().error.message).toContain('staff users')
+    } finally {
+      await app.close()
+    }
+  })
+
+  test('blocks out-check transfers for disabled cafes', async () => {
+    const app = await buildTestApp()
+
+    try {
+      const accessToken = await loginAdmin(app)
+      const outCheck = await createAdminOrder(app, accessToken, {
+        customItems: [],
+        customerName: 'Disabled Transfer Guest',
+        customerPhone: '9000000104',
+        items: [
+          {
+            itemId: 'c1',
+            portion: null,
+            quantity: 1
+          }
+        ],
+        note: '',
+        orderType: 'out'
+      })
+      const tab = await createTab(app, accessToken)
+
+      await setTestCafeSubscriptionStatus('disabled')
+
+      const response = await app.inject({
+        headers: adminHeaders(accessToken),
+        method: 'POST',
+        payload: {
+          tabAccountId: tab.id
+        },
+        url: `/admin/out-checks/${outCheck.outCheckId}/transfer-to-tab`
+      })
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().error.message).toContain('disabled')
     } finally {
       await app.close()
     }

@@ -64,6 +64,19 @@ describe('tenant-scoped guest table sessions', () => {
       ok: false,
       message: 'This table does not exist in the database yet.'
     })
+
+    const tenantlessSession = await app.inject({
+      method: 'POST',
+      payload: {
+        orderIdentity: {
+          name: 'No Tenant Guest',
+          phone: '9000000312'
+        }
+      },
+      url: '/tables/phase-03-new-table/sessions'
+    })
+
+    expect(tenantlessSession.statusCode).toBe(404)
   })
 
   test('requires cafe, table, and session to match for restore and service requests', async () => {
@@ -111,5 +124,25 @@ describe('tenant-scoped guest table sessions', () => {
       ok: false,
       message: 'Your session is no longer active. Please refresh and try again.'
     })
+
+    const tenantlessRestore = await app.inject({
+      method: 'POST',
+      payload: {
+        sessionId: fixture.cafeA.sessionId
+      },
+      url: '/tables/phase-03-table/sessions/restore'
+    })
+    const tenantlessServiceRequest = await app.inject({
+      method: 'POST',
+      payload: {
+        currentSessionId: fixture.cafeA.sessionId,
+        note: 'missing cafe',
+        requestType: 'assistance'
+      },
+      url: '/tables/phase-03-table/service-requests'
+    })
+
+    expect(tenantlessRestore.statusCode).toBe(404)
+    expect(tenantlessServiceRequest.statusCode).toBe(404)
   })
 })

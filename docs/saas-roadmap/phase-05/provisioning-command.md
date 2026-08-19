@@ -34,6 +34,8 @@ The command uses the service database connection and the starter menu/table conf
 | `PROVISION_RECEIPT_HEADER` | cafe name |
 | `PROVISION_RECEIPT_FOOTER` | none |
 | `PROVISION_TIMEZONE` | `Asia/Kolkata` |
+| `PROVISION_TRIAL_DAYS` | `14` |
+| `PROVISION_TRIAL_ENDS_AT` | computed from `PROVISION_TRIAL_DAYS` when status is `trialing` |
 | `PROVISION_UPI_ID` | none |
 | `PROVISION_NOTES` | `Manual Phase 05 provisioning.` |
 
@@ -45,9 +47,18 @@ In one database transaction, the command:
 - creates the owner account when needed, or attaches an existing owner account
 - creates an active owner membership
 - creates or updates cafe settings
-- creates or updates the manual subscription
+- creates or updates the manual subscription and trial window
 - ensures an entitlement row exists
 - seeds starter menu categories, menu items, and tables
 
 Support-console permissions remain separate from cafe memberships. This command grants only the
 explicit owner membership to the target cafe.
+
+## Trial Expiration
+
+```bash
+npm run db:expire-trials -w service
+```
+
+This command moves due `trialing` subscriptions with `trial_ends_at <= now()` into `past_due` so
+support can follow up or convert the cafe to a paid plan without manual SQL.

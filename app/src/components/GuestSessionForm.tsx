@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import type { GuestSessionActionState } from '@/app/table/[tableId]/actions'
+import type { GuestSessionActionState } from '@/features/table-actions/actions'
 import FormActionButton from '@/components/FormActionButton'
 import { FlashMessage } from '@/components/ui/flash-message'
 import { FormActions } from '@/components/ui/form'

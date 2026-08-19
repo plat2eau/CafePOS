@@ -95,6 +95,26 @@ describe('tenant-scoped guest order placement', () => {
       },
       url: '/c/phase-03-cafe-a/orders/table'
     })
+    const tenantlessOrder = await app.inject({
+      method: 'POST',
+      payload: {
+        currentSessionId: fixture.cafeA.sessionId,
+        note: 'missing cafe',
+        requestedItems: [
+          {
+            itemId: fixture.sharedMenuItemId,
+            portion: null,
+            quantity: 1
+          }
+        ],
+        storedIdentity: {
+          name: 'Cafe A Guest',
+          phone: fixture.sharedCustomerPhone
+        },
+        tableId: fixture.sharedTableId
+      },
+      url: '/orders/table'
+    })
     const persisted = await withIntegrationPool((pool) =>
       pool.query<{
         cafe_id: string
@@ -140,5 +160,6 @@ describe('tenant-scoped guest order placement', () => {
       ok: false,
       message: 'One or more selected items are unavailable.'
     })
+    expect(tenantlessOrder.statusCode).toBe(404)
   })
 })

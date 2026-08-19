@@ -2,7 +2,7 @@ import type { AdminAuthContext } from '@cafepos/backend-contract'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { WebSocket } from 'ws'
 
-import { getCafeResourceLimits } from '../domains/entitlements/service.js'
+import { getCafeResourceLimits } from '../domains/entitlements/resource-usage.js'
 import { verifyAdminAccessToken } from '../domains/auth/repository.js'
 import { setRequestLogContext } from '../infra/http/request-log-context.js'
 import type { Database } from '../infra/postgres/pool.js'

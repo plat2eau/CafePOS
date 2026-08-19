@@ -139,18 +139,47 @@ export const publicReceiptSettingsSchema = z.object({
 })
 
 export const cafeAccountUsageMetricSchema = z.object({
+  blockAt: z.number().int().positive().nullable().optional(),
+  enforcement: z.enum(['hard', 'soft']).default('hard'),
   key: z.string().min(1),
   label: z.string().min(1),
   limit: z.number().int().nonnegative().nullable(),
   used: z.number().int().nonnegative()
 })
 
+export const cafeAccountFeatureSchema = z.object({
+  enabled: z.boolean(),
+  key: z.string().min(1),
+  label: z.string().min(1),
+  source: z.enum(['fallback', 'override', 'plan'])
+})
+
+export const cafeOnboardingChecklistItemSchema = z.object({
+  completed: z.boolean(),
+  key: z.string().min(1),
+  label: z.string().min(1),
+  supportingText: z.string().min(1)
+})
+
+export const cafeOnboardingChecklistSchema = z.object({
+  completedCount: z.number().int().nonnegative(),
+  items: z.array(cafeOnboardingChecklistItemSchema),
+  totalCount: z.number().int().nonnegative()
+})
+
 export const cafeAccountSchema = z.object({
   cafeId: z.string().uuid(),
   cafeStatus: cafeStatusSchema,
+  currentPeriodEndsAt: z.string().datetime().nullable(),
+  currentPeriodStartsAt: z.string().datetime().nullable(),
+  features: z.array(cafeAccountFeatureSchema).default([]),
+  onboarding: cafeOnboardingChecklistSchema,
   planCode: z.string().nullable(),
   planName: z.string().nullable(),
+  subscriptionStartedAt: z.string().datetime().nullable(),
   subscriptionStatus: z.enum(['trialing', 'active', 'past_due', 'disabled']).nullable(),
+  trialEndsAt: z.string().datetime().nullable(),
+  trialState: z.enum(['active', 'converted', 'expired', 'expiring', 'none']),
   usage: z.array(cafeAccountUsageMetricSchema)
 })
 
@@ -740,6 +769,9 @@ export type CafeColorScheme = z.infer<typeof cafeColorSchemeSchema>
 export type CafeMembershipSummary = z.infer<typeof cafeMembershipSummarySchema>
 export type CafeSettings = z.infer<typeof cafeSettingsSchema>
 export type CafeAccount = z.infer<typeof cafeAccountSchema>
+export type CafeAccountFeature = z.infer<typeof cafeAccountFeatureSchema>
+export type CafeOnboardingChecklist = z.infer<typeof cafeOnboardingChecklistSchema>
+export type CafeOnboardingChecklistItem = z.infer<typeof cafeOnboardingChecklistItemSchema>
 export type CafeAccountResponse = z.infer<typeof cafeAccountResponseSchema>
 export type CafeAccountUsageMetric = z.infer<typeof cafeAccountUsageMetricSchema>
 export type CafeSettingsResponse = z.infer<typeof cafeSettingsResponseSchema>

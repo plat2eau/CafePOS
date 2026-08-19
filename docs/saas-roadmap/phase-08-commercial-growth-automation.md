@@ -9,6 +9,10 @@ This phase helps CafePOS move from controlled local sales to a repeatable SaaS m
 
 ## Billing Automation
 
+Payment gateway work is intentionally deferred as a future improvement. Do not implement Razorpay,
+Stripe, checkout, payment links, or billing webhooks until the product is ready to move beyond
+manual support-led subscriptions.
+
 Recommended payment order:
 
 1. Razorpay for India-focused subscriptions.
@@ -156,7 +160,8 @@ Verify:
 
 Goal:
 
-- Automate subscription state updates from Razorpay.
+- Future improvement: automate subscription state updates from Razorpay after manual pilots prove
+  the billing motion.
 
 Stop when:
 
@@ -181,6 +186,12 @@ Verify:
 
 - Tests cover checklist completion from real product state.
 
+Current implementation:
+
+- Owner account responses include a checklist computed from cafe settings, tables, menu,
+  staff, receipt/payment/tax settings, and order history.
+- Support cafe detail responses expose the same checklist for lightweight onboarding visibility.
+
 ### Milestone 08F: Customer Success Notes
 
 Goal:
@@ -195,11 +206,18 @@ Verify:
 
 - Permission tests prove only support users can manage internal notes.
 
+Current implementation:
+
+- Support detail responses include lightweight customer success metadata for notes,
+  onboarding status, hardware setup status, last contacted time, renewal risk, and internal owner.
+- Support-only PATCH updates this metadata and writes an audit event.
+
 ### Milestone 08G: Multi-Location Design Note
 
 Goal:
 
 - Document the future organization/location model without building it.
+- Artifact: [Future Multi-Location Design Note](phase-08/multi-location-design-note.md).
 
 Stop when:
 
@@ -209,14 +227,19 @@ Verify:
 
 - Review schema and auth assumptions for future extension points.
 
+Current implementation:
+
+- Future organization/location model, authorization direction, URL direction, reporting direction,
+  subscription options, migration path, and explicit non-goals are documented.
+
 ## Success Criteria
 
 - A prospect can request or start a demo without developer intervention.
-- A trial cafe can convert to paid through automated billing.
-- Billing webhooks update subscription state idempotently.
+- A trial cafe can convert to paid through support-led controls until billing automation is approved.
+- Future billing webhooks update subscription state idempotently.
 - Failed payment transitions are visible to owner/support.
-- Onboarding checklist guides a new owner through first useful setup.
-- Support console shows customer status and notes.
+- Onboarding checklist guides a new owner through first useful setup and is visible to support.
+- Support console shows customer status and notes through support-only endpoints.
 - Demo/trial cafes remain tenant-isolated.
 - Multi-location support has a documented future path but is not prematurely built.
 

@@ -102,7 +102,7 @@ export async function registerOutCheckRoutes(
 
   app.post(
     '/admin/out-checks/:outCheckId/transfer-to-tab',
-    { preHandler: requireCafeContext },
+    { preHandler: [requireCafeContext, requireCafeMutation] },
     async (request, reply) => {
       const params = request.params as { outCheckId: string }
       const parsed = transferToTabRequestSchema.safeParse(request.body)

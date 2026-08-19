@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { Database } from '../../infra/postgres/pool.js'
 import type { LiveHub } from '../../live/hub.js'
 import { writeAdminAuditEvent } from '../audit-log/route-helpers.js'
-import { assertCafeCanPlaceOrder } from '../entitlements/service.js'
+import { assertCafeCanCreateServiceSessionForAdminOrder } from '../entitlements/service.js'
 import {
   createAdminOrder,
   invalidateAdminOverviewCache,
@@ -28,7 +28,11 @@ function isOrderStatus(status: unknown): status is OrderStatus {
 export function createAdminOrderHandler(options: AdminOrderHandlerOptions) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const startedAt = performance.now()
-    const limitMessage = await assertCafeCanPlaceOrder(options.database.pool, request.cafe!)
+    const limitMessage = await assertCafeCanCreateServiceSessionForAdminOrder(
+      options.database.pool,
+      request.cafe!,
+      request.body
+    )
 
     if (limitMessage) {
       return reply.status(403).send({

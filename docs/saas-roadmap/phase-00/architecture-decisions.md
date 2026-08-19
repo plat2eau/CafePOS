@@ -76,7 +76,7 @@ Tenant resolution order:
 3. Otherwise, reject the request as missing tenant context.
 4. Never resolve guest table traffic by `tableId` alone.
 
-### Legacy Table URLs
+### Retired Table URLs
 
 Current URLs shaped as:
 
@@ -84,9 +84,8 @@ Current URLs shaped as:
 /table/[tableId]
 ```
 
-should be treated as transitional. They must either redirect to an explicit
-`/c/[cafeSlug]/table/[tableId]` URL or fail with missing tenant context. They should not be the
-long-term public QR URL for real cafes.
+are retired and should not be issued, linked, or registered as guest ordering routes. Real cafe QR
+traffic should use `/c/[cafeSlug]/table/[tableId]` until cafe subdomains are available.
 
 ## Decision 2: Cafe Identity
 

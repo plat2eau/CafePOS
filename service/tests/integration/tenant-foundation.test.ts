@@ -64,19 +64,42 @@ const tenantLocalUniqueIndexes = [
 ] as const
 
 type SubscriptionPlanExpectation = {
-  daily_order_soft_limit: number
   is_active: boolean
+  monthly_service_session_limit: number
 }
 
 const subscriptionPlanExpectations: Record<string, SubscriptionPlanExpectation> = {
-  cafe_growth: { daily_order_soft_limit: 2000, is_active: true },
-  cafe_pro: { daily_order_soft_limit: 5000, is_active: true },
-  cafe_starter: { daily_order_soft_limit: 500, is_active: true },
-  internal_demo: { daily_order_soft_limit: 500, is_active: true },
-  pilot_growth: { daily_order_soft_limit: 1000, is_active: false },
-  pilot_starter: { daily_order_soft_limit: 250, is_active: false },
-  trial_starter: { daily_order_soft_limit: 100, is_active: true }
+  cafe_growth: {
+    is_active: true,
+    monthly_service_session_limit: 2000
+  },
+  cafe_pro: {
+    is_active: true,
+    monthly_service_session_limit: 5000
+  },
+  cafe_starter: {
+    is_active: true,
+    monthly_service_session_limit: 500
+  },
+  internal_demo: {
+    is_active: true,
+    monthly_service_session_limit: 500
+  },
+  trial_starter: {
+    is_active: true,
+    monthly_service_session_limit: 100
+  }
 }
+
+const planFeatureExpectations = {
+  advanced_analytics: false,
+  basic_reports: true,
+  csv_exports: true,
+  multi_outlet: false,
+  native_printer_bridge: false,
+  purchase_tracking: true,
+  tabs: true
+} as const
 
 const secondCafeId = '22222222-2222-4222-8222-222222222222'
 let testCafeId = ''
@@ -132,14 +155,14 @@ describe('tenant foundation data', () => {
     ])
   })
 
-  test('seeds canonical subscription plans and keeps legacy pilot rows inactive', async () => {
+  test('seeds canonical subscription plans without retired pilot rows', async () => {
     const result = await pool.query<{
       code: string
-      daily_order_soft_limit: number
       is_active: boolean
+      monthly_service_session_limit: number
     }>(
       `
-        select code, daily_order_soft_limit, is_active
+        select code, monthly_service_session_limit, is_active
         from public.plans
         where code = any($1::text[])
       `,
@@ -151,6 +174,80 @@ describe('tenant foundation data', () => {
 
     for (const [code, expectation] of Object.entries(subscriptionPlanExpectations)) {
       expect(plansByCode[code]).toMatchObject(expectation)
+    }
+
+    const retiredPlans = await pool.query<{ code: string }>(
+      `
+        select code
+        from public.plans
+        where code = any($1::text[])
+      `,
+      [['pilot_starter', 'pilot_growth']]
+    )
+
+    expect(retiredPlans.rows).toEqual([])
+  })
+
+  test('drops legacy daily order limit columns after monthly service-session migration', async () => {
+    const result = await pool.query<{ table_name: string }>(
+      `
+        select table_name
+        from information_schema.columns
+        where table_schema = 'public'
+          and column_name = 'daily_order_soft_limit'
+          and table_name = any($1::text[])
+        order by table_name asc
+      `,
+      [['plans', 'cafe_entitlements']]
+    )
+
+    expect(result.rows).toEqual([])
+  })
+
+  test('drops previous access-token grace columns after session cleanup', async () => {
+    const result = await pool.query<{ column_name: string }>(
+      `
+        select column_name
+        from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'admin_sessions'
+          and column_name = any($1::text[])
+        order by column_name asc
+      `,
+      [['previous_access_token_hash', 'previous_access_expires_at']]
+    )
+
+    expect(result.rows).toEqual([])
+  })
+
+  test('seeds canonical plan feature entitlements', async () => {
+    const planCodes = Object.keys(subscriptionPlanExpectations)
+    const result = await pool.query<{
+      enabled: boolean
+      feature_key: keyof typeof planFeatureExpectations
+      plan_code: string
+    }>(
+      `
+        select plan_code, feature_key, enabled
+        from public.plan_feature_entitlements
+        where plan_code = any($1::text[])
+          and feature_key = any($2::text[])
+      `,
+      [planCodes, Object.keys(planFeatureExpectations)]
+    )
+    const featuresByPlan = new Map<string, Record<string, boolean>>()
+
+    for (const row of result.rows) {
+      featuresByPlan.set(row.plan_code, {
+        ...(featuresByPlan.get(row.plan_code) ?? {}),
+        [row.feature_key]: row.enabled
+      })
+    }
+
+    expect(result.rows).toHaveLength(planCodes.length * Object.keys(planFeatureExpectations).length)
+
+    for (const planCode of planCodes) {
+      expect(featuresByPlan.get(planCode)).toMatchObject(planFeatureExpectations)
     }
   })
 

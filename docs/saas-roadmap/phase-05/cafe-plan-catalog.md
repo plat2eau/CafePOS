@@ -27,8 +27,8 @@ The commercial "orders" quota means monthly service sessions, not individual ord
 - Additional submitted orders under an existing table session or out check do not consume another
   monthly service-session unit.
 
-The current schema still stores this value in the legacy `daily_order_soft_limit` column until the
-main subscription execution replaces that naming.
+The legacy `daily_order_soft_limit` columns were removed after the monthly service-session columns
+became the source of truth.
 
 ## Public Plans
 

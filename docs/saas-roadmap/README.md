@@ -61,6 +61,9 @@ business workflow is scoped to one cafe tenant.
 | 07 | [Native Hardware Enablement](phase-07-native-hardware-enablement.md) | Add Windows and Android wrappers for printing and hardware workflows. |
 | 08 | [Commercial Growth Automation](phase-08-commercial-growth-automation.md) | Automate billing, trials, onboarding, customer success, and later multi-location support. |
 
+Maintenance reference: [Legacy Support Inventory](legacy-support-inventory.md) tracks active
+compatibility paths and retired schema support that should not quietly become permanent surface.
+
 ## Recommended Starting Slice
 
 Start with Phase 00 and Phase 01 together in a short architecture sprint:

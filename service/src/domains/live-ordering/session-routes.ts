@@ -13,7 +13,10 @@ import {
   getTableId,
   resolveGuestTenantScope
 } from './route-context.js'
-import { assertCafeCanMutate } from '../entitlements/service.js'
+import {
+  assertCafeCanMutate,
+  assertCafeCanOpenTableServiceSession
+} from '../entitlements/service.js'
 import { assertTenantHttpRateLimit } from '../entitlements/rate-limit.js'
 import {
   createOrRefreshTableSession,
@@ -35,12 +38,10 @@ export async function registerGuestSessionRoutes(
   const sessionRestore = createSessionRestoreHandler(options)
   const serviceRequest = createServiceRequestHandler(options)
 
-  for (const prefix of ['', '/c/:cafeSlug']) {
-    app.get(`${prefix}/tables/:tableId/ordering-page`, orderingPage)
-    app.post(`${prefix}/tables/:tableId/sessions`, sessionCreate)
-    app.post(`${prefix}/tables/:tableId/sessions/restore`, sessionRestore)
-    app.post(`${prefix}/tables/:tableId/service-requests`, serviceRequest)
-  }
+  app.get('/c/:cafeSlug/tables/:tableId/ordering-page', orderingPage)
+  app.post('/c/:cafeSlug/tables/:tableId/sessions', sessionCreate)
+  app.post('/c/:cafeSlug/tables/:tableId/sessions/restore', sessionRestore)
+  app.post('/c/:cafeSlug/tables/:tableId/service-requests', serviceRequest)
 }
 function createOrderingPageHandler(options: GuestSessionRoutesOptions) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
@@ -93,6 +94,21 @@ function createSessionCreateHandler(options: GuestSessionRoutesOptions) {
         error: {
           code: 'forbidden',
           message: blockedMessage,
+          requestId: request.id
+        }
+      })
+    }
+    const limitMessage = await assertCafeCanOpenTableServiceSession(
+      options.database.pool,
+      scope,
+      tableId
+    )
+
+    if (limitMessage) {
+      return reply.status(403).send({
+        error: {
+          code: 'forbidden',
+          message: limitMessage,
           requestId: request.id
         }
       })

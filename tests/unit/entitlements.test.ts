@@ -8,6 +8,11 @@ import {
   clearTenantHttpRateLimitBuckets
 } from '../../service/src/domains/entitlements/rate-limit.js'
 import { getCafeMutationBlockedMessage } from '../../service/src/domains/entitlements/service.js'
+import {
+  getTrialEndsAt,
+  getTrialPeriodStartsAt,
+  getTrialState
+} from '../../service/src/domains/subscriptions/trials.js'
 
 const pilotPlanCreationFiles = [
   'service/src/db/cli.ts',
@@ -105,6 +110,63 @@ describe('tenant HTTP rate limit', () => {
         userId: 'another-user'
       })
     ).toBeNull()
+  })
+})
+
+describe('trial lifecycle policy', () => {
+  const now = new Date('2026-08-18T00:00:00.000Z')
+
+  test('computes default trial end dates from the start date', () => {
+    expect(getTrialEndsAt(14, now)).toBe('2026-09-01T00:00:00.000Z')
+  })
+
+  test('keeps retroactive trial periods valid', () => {
+    expect(
+      getTrialPeriodStartsAt('2026-08-17T00:00:00.000Z', now)
+    ).toBe('2026-08-03T00:00:00.000Z')
+  })
+
+  test('classifies active, expiring, expired, and converted trials', () => {
+    expect(
+      getTrialState(
+        {
+          planCode: 'trial_starter',
+          status: 'trialing',
+          trialEndsAt: '2026-08-22T00:00:00.000Z'
+        },
+        now
+      )
+    ).toBe('active')
+    expect(
+      getTrialState(
+        {
+          planCode: 'trial_starter',
+          status: 'trialing',
+          trialEndsAt: '2026-08-20T00:00:00.000Z'
+        },
+        now
+      )
+    ).toBe('expiring')
+    expect(
+      getTrialState(
+        {
+          planCode: 'trial_starter',
+          status: 'past_due',
+          trialEndsAt: '2026-08-17T00:00:00.000Z'
+        },
+        now
+      )
+    ).toBe('expired')
+    expect(
+      getTrialState(
+        {
+          planCode: 'cafe_growth',
+          status: 'active',
+          trialEndsAt: '2026-08-17T00:00:00.000Z'
+        },
+        now
+      )
+    ).toBe('converted')
   })
 })
 

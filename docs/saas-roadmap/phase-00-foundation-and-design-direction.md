@@ -64,7 +64,7 @@ Recommended tenant URL direction:
   explicit cafe path is helpful.
 - Guest ordering while using the Vercel app URL: `/c/[cafeSlug]/table/[tableId]`.
 - Guest ordering after wildcard cafe domains are configured: `https://[cafeSlug].cafepos.in/table/[tableId]`.
-- Legacy `/table/[tableId]`: keep only as a local/demo compatibility route or redirect path.
+- Retired `/table/[tableId]`: do not issue or register tenantless guest table URLs.
 
 ### 3. Product Design Direction
 
@@ -154,7 +154,7 @@ Goal:
 Stop when:
 
 - Admin cafe selection and guest table URLs are documented.
-- Legacy `/table/[tableId]` behavior is documented as redirect, compatibility, or local-only.
+- Tenantless `/table/[tableId]` behavior is documented as retired.
 
 Verify:
 

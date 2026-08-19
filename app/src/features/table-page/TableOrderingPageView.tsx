@@ -23,7 +23,7 @@ type AdminAuthContext = NonNullable<Awaited<ReturnType<typeof getAdminAuthContex
 type TableOrderingPageViewProps = {
   activeOrdererName: string
   adminAuth: AdminAuthContext | null
-  cafeSlug?: string
+  cafeSlug: string
   canAccessOrdering: boolean
   isAdminPreview: boolean
   isCurrentGuestSession: boolean
@@ -227,14 +227,12 @@ function GuestTableMeta({
   tableId,
   tableLabel
 }: Pick<TableOrderingData, 'activeSession'> & {
-  cafeSlug?: string
+  cafeSlug: string
   isAdminPreview: boolean
   tableId: string
   tableLabel: string
 }) {
-  const orderHistoryPath = cafeSlug
-    ? `/c/${cafeSlug}/table/${tableId}?tab=orders`
-    : `/table/${tableId}?tab=orders`
+  const orderHistoryPath = `/c/${cafeSlug}/table/${tableId}?tab=orders`
 
   return (
     <div className="metaPillRow guestDesktopTopMetaRow">

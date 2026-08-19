@@ -77,53 +77,27 @@ async function timedQuery<T>(
   return query.finally(() => logDbTiming(traceId, label, performance.now()))
 }
 
-function isUndefinedColumnError(error: unknown) {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === '42703'
-}
-
 export async function getMenuCategories(
   pool: pg.Pool,
   scope: TenantReadScope,
   traceId?: string
 ) {
-  try {
-    const result = await timedQuery(
-      traceId,
-      'getMenuCategories select active menu_categories',
-      pool.query(
-        `
+  const result = await timedQuery(
+    traceId,
+    'getMenuCategories select active menu_categories',
+    pool.query(
+      `
           select id, name, sort_order
           from public.menu_categories
           where cafe_id = $1
             and is_active = true
           order by sort_order asc
         `,
-        [scope.cafeId]
-      )
+      [scope.cafeId]
     )
+  )
 
-    return result.rows
-  } catch (error) {
-    if (!isUndefinedColumnError(error)) {
-      throw error
-    }
-
-    const result = await timedQuery(
-      traceId,
-      'getMenuCategories select menu_categories legacy schema',
-      pool.query(
-        `
-          select id, name, sort_order
-          from public.menu_categories
-          where cafe_id = $1
-          order by sort_order asc
-        `,
-        [scope.cafeId]
-      )
-    )
-
-    return result.rows
-  }
+  return result.rows
 }
 
 export async function getAdminMenuCategories(pool: pg.Pool, scope: TenantReadScope) {

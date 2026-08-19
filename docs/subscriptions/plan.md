@@ -342,7 +342,10 @@ and manually change:
 starter → standard
 ```
 
-Once you have enough customers, integrate a billing provider.
+Payment gateway integration is a future improvement, not part of the current implementation track.
+For now, plan changes stay support-led and manually recorded.
+
+When customer volume justifies it, integrate a billing provider.
 
 For India I'd eventually support:
 
@@ -459,8 +462,9 @@ I would build it in this order:
 12. **Feature entitlement system**
 13. **Admin overrides**
 14. **Trials**
-15. **Payment/billing integration**
-16. **Automated upgrades/downgrades**
+15. **Owner onboarding checklist** — implemented as an owner account checklist backed by real cafe setup state and visible in support details
+16. **Payment/billing integration** — future improvement
+17. **Automated upgrades/downgrades** — future improvement
 
 ### The architectural rule I'd enforce
 

@@ -3,7 +3,7 @@ import {
   createOrRefreshTableSession,
   createServiceRequestForTable,
   placeOrderForTable
-} from '@/app/table/[tableId]/actions'
+} from '@/features/table-actions/actions'
 import { buildTableReceiptPayload } from '@/features/table-page/receipt'
 import { TableOrderingPageView } from '@/features/table-page/TableOrderingPageView'
 import '@/features/table-page/customer.css'

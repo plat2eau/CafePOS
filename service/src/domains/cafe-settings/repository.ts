@@ -7,6 +7,10 @@ import type {
 } from '@cafepos/backend-contract'
 
 import type { CafeRequestContext } from '../../infra/http/admin-auth.js'
+import { getCafeFeatureEntitlements } from '../entitlements/features.js'
+import { getCafeAccountUsageMetrics } from '../entitlements/resource-usage.js'
+import { getCafeOnboardingChecklist } from '../onboarding/checklist.js'
+import { getTrialState } from '../subscriptions/trials.js'
 
 type CafeSettingsRow = {
   cafe_id: string
@@ -34,24 +38,22 @@ type CafeSettingsRow = {
 }
 
 type CafeAccountRow = {
-  active_menu_categories: number
-  active_menu_items: number
-  active_tables: number
   cafe_status: CafeSettings['status']
-  daily_orders: number
-  daily_order_soft_limit: number | null
-  max_active_menu_categories: number | null
-  max_active_menu_items: number | null
-  max_active_tables: number | null
-  max_staff_users: number | null
+  current_period_ends_at: Date | string | null
+  current_period_starts_at: Date | string | null
   plan_code: string | null
   plan_name: string | null
-  staff_users: number
+  started_at: Date | string | null
   subscription_status: 'trialing' | 'active' | 'past_due' | 'disabled' | null
+  trial_ends_at: Date | string | null
 }
 
 function toIso(value: Date | string) {
   return value instanceof Date ? value.toISOString() : value
+}
+
+function toNullableIso(value: Date | string | null) {
+  return value ? toIso(value) : null
 }
 
 function toNullable(value: string | null) {
@@ -146,101 +148,60 @@ export async function getCafeAccount(
   pool: pg.Pool,
   context: CafeRequestContext
 ): Promise<CafeAccountResponse> {
-  const result = await pool.query<CafeAccountRow>(
-    `
-      select
-        cafes.status as cafe_status,
-        subscriptions.plan_code,
-        subscriptions.status as subscription_status,
-        plans.name as plan_name,
-        coalesce(entitlements.max_staff_users, plans.max_staff_users) as max_staff_users,
-        coalesce(entitlements.max_active_tables, plans.max_active_tables) as max_active_tables,
-        coalesce(
-          entitlements.max_active_menu_categories,
-          plans.max_active_menu_categories
-        ) as max_active_menu_categories,
-        coalesce(entitlements.max_active_menu_items, plans.max_active_menu_items) as max_active_menu_items,
-        coalesce(entitlements.daily_order_soft_limit, plans.daily_order_soft_limit) as daily_order_soft_limit,
-        coalesce(usage.staff_users, 0)::int as staff_users,
-        coalesce(usage.active_tables, 0)::int as active_tables,
-        coalesce(usage.active_menu_categories, 0)::int as active_menu_categories,
-        coalesce(usage.active_menu_items, 0)::int as active_menu_items,
-        coalesce(usage.daily_orders, 0)::int as daily_orders
-      from public.cafes
-      left join public.cafe_subscriptions as subscriptions
-        on subscriptions.cafe_id = cafes.id
-      left join public.plans
-        on plans.code = subscriptions.plan_code
-      left join public.cafe_entitlements as entitlements
-        on entitlements.cafe_id = cafes.id
-      left join lateral (
+  const [result, usage, features, onboarding] = await Promise.all([
+    pool.query<CafeAccountRow>(
+      `
         select
-          (
-            select count(*)::int
-            from public.cafe_memberships
-            where cafe_id = cafes.id
-              and role <> 'owner'
-              and status in ('invited', 'active')
-          ) as staff_users,
-          (
-            select count(*)::int
-            from public.tables
-            where cafe_id = cafes.id
-              and is_active = true
-          ) as active_tables,
-          (
-            select count(*)::int
-            from public.menu_categories
-            where cafe_id = cafes.id
-              and is_active = true
-          ) as active_menu_categories,
-          (
-            select count(*)::int
-            from public.menu_items
-            where cafe_id = cafes.id
-              and is_available = true
-          ) as active_menu_items,
-          (
-            -- TODO(subscription-main-plan): replace this legacy order-row counter with
-            -- billing-period service-session usage from table_sessions plus out_checks.
-            select count(*)::int
-            from public.orders
-            where cafe_id = cafes.id
-              and created_at >= date_trunc('day', now())
-              and created_at < date_trunc('day', now()) + interval '1 day'
-          ) as daily_orders
-      ) as usage on true
-      where cafes.id = $1
-      limit 1
-    `,
-    [context.cafeId]
-  )
+          cafes.status as cafe_status,
+          subscriptions.current_period_ends_at,
+          subscriptions.current_period_starts_at,
+          subscriptions.plan_code,
+          subscriptions.started_at,
+          subscriptions.status as subscription_status,
+          subscriptions.trial_ends_at,
+          plans.name as plan_name
+        from public.cafes
+        left join public.cafe_subscriptions as subscriptions
+          on subscriptions.cafe_id = cafes.id
+        left join public.plans
+          on plans.code = subscriptions.plan_code
+        where cafes.id = $1
+        limit 1
+      `,
+      [context.cafeId]
+    ),
+    getCafeAccountUsageMetrics(pool, context),
+    getCafeFeatureEntitlements(pool, context.cafeId),
+    getCafeOnboardingChecklist(pool, context.cafeId)
+  ])
   const row = result.rows[0]
 
   if (!row) {
     throw new Error(`Cafe account missing for cafe ${context.cafeId}`)
   }
 
+  const trialEndsAt = toNullableIso(row.trial_ends_at)
+
   return {
     ok: true,
     account: {
       cafeId: context.cafeId,
       cafeStatus: row.cafe_status,
+      currentPeriodEndsAt: toNullableIso(row.current_period_ends_at),
+      currentPeriodStartsAt: toNullableIso(row.current_period_starts_at),
+      features,
+      onboarding,
       planCode: row.plan_code,
       planName: row.plan_name,
+      subscriptionStartedAt: toNullableIso(row.started_at),
       subscriptionStatus: row.subscription_status,
-      usage: [
-        { key: 'staff', label: 'Staff users', used: row.staff_users, limit: row.max_staff_users },
-        { key: 'tables', label: 'Active tables', used: row.active_tables, limit: row.max_active_tables },
-        {
-          key: 'categories',
-          label: 'Active categories',
-          used: row.active_menu_categories,
-          limit: row.max_active_menu_categories
-        },
-        { key: 'items', label: 'Available items', used: row.active_menu_items, limit: row.max_active_menu_items },
-        { key: 'orders', label: 'Orders today', used: row.daily_orders, limit: row.daily_order_soft_limit }
-      ]
+      trialEndsAt,
+      trialState: getTrialState({
+        planCode: row.plan_code,
+        status: row.subscription_status,
+        trialEndsAt
+      }),
+      usage
     }
   }
 }

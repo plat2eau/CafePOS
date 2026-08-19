@@ -5,22 +5,19 @@ import type pg from 'pg'
 import type { CafeRequestContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import { assertTenantHttpRateLimit } from './rate-limit.js'
+import {
+  getCafeResourceCounts,
+  getCafeResourceLimits,
+  getServiceSessionBlockAt,
+  isResourceActive,
+  type ResourceLimitKey
+} from './resource-usage.js'
 
 type CafeLicenseRow = {
   cafe_status: CafeStatus
   plan_code: string | null
   plan_is_active: boolean | null
   subscription_status: Exclude<CafeStatus, 'setup'> | null
-}
-
-type CafeLimitRow = {
-  active_live_session_limit: number
-  daily_order_soft_limit: number
-  max_active_menu_categories: number
-  max_active_menu_items: number
-  max_active_tables: number
-  max_staff_users: number
-  websocket_connection_limit: number
 }
 
 type CafeLicenseState = {
@@ -30,6 +27,7 @@ type CafeLicenseState = {
 }
 
 type CafeMutationCapability = 'operational' | 'staff_invite'
+type HardResourceLimitKey = Exclude<ResourceLimitKey, 'monthlyServiceSessions'>
 
 const disabledMessage =
   'This cafe is disabled. Contact support to reactivate the account before making changes.'
@@ -37,11 +35,15 @@ const setupMessage =
   'This cafe is still being set up. Activate the cafe before making operational changes.'
 const pastDueStaffInviteMessage =
   'Staff invitations are paused while this cafe is past due. Contact support to update the account.'
-const missingActivePlanMessage =
+export const missingActivePlanMessage =
   'This cafe does not have an active plan. Contact support to activate a plan before opening the workspace.'
 
 function limitMessage(resource: string, limit: number): string {
   return `This cafe has reached its plan limit of ${limit} ${resource}. Contact support to adjust the plan.`
+}
+
+function serviceSessionGraceMessage(limit: number): string {
+  return `This cafe has reached its plan grace limit of ${limit} service sessions this billing period. Contact support to adjust the plan before opening more service sessions.`
 }
 
 function forbidden(reply: FastifyReply, message: string): void {
@@ -106,94 +108,6 @@ export async function getCafeLicenseState(
   }
 }
 
-export async function getCafeResourceLimits(pool: pg.Pool, cafeId: string): Promise<CafeLimitRow | null> {
-  const result = await pool.query<CafeLimitRow>(
-    `
-      select
-        coalesce(entitlements.max_staff_users, plans.max_staff_users) as max_staff_users,
-        coalesce(entitlements.max_active_tables, plans.max_active_tables) as max_active_tables,
-        coalesce(
-          entitlements.max_active_menu_categories,
-          plans.max_active_menu_categories
-        ) as max_active_menu_categories,
-        coalesce(entitlements.max_active_menu_items, plans.max_active_menu_items) as max_active_menu_items,
-        coalesce(entitlements.daily_order_soft_limit, plans.daily_order_soft_limit) as daily_order_soft_limit,
-        coalesce(
-          entitlements.active_live_session_limit,
-          plans.active_live_session_limit
-        ) as active_live_session_limit,
-        coalesce(
-          entitlements.websocket_connection_limit,
-          plans.websocket_connection_limit
-        ) as websocket_connection_limit
-      from public.cafes
-      join public.cafe_subscriptions as subscriptions
-        on subscriptions.cafe_id = cafes.id
-      join public.plans on plans.code = subscriptions.plan_code
-        and plans.is_active = true
-      left join public.cafe_entitlements as entitlements
-        on entitlements.cafe_id = cafes.id
-      where cafes.id = $1
-      limit 1
-    `,
-    [cafeId]
-  )
-
-  return result.rows[0] ?? null
-}
-
-async function countCafeResource(pool: pg.Pool, cafeId: string, resource: string): Promise<number> {
-  const queries = {
-    activeMenuCategories:
-      'select count(*)::int as count from public.menu_categories where cafe_id = $1 and is_active = true',
-    activeMenuItems:
-      'select count(*)::int as count from public.menu_items where cafe_id = $1 and is_available = true',
-    activeTables: 'select count(*)::int as count from public.tables where cafe_id = $1 and is_active = true',
-    // TODO(subscription-main-plan): replace this legacy order-row counter with billing-period
-    // service-session usage from table_sessions plus out_checks.
-    dailyOrders: `
-      select count(*)::int as count
-      from public.orders
-      where cafe_id = $1
-        and created_at >= date_trunc('day', now())
-        and created_at < date_trunc('day', now()) + interval '1 day'
-    `,
-    staffUsers: `
-      select count(*)::int as count
-      from public.cafe_memberships
-      where cafe_id = $1
-        and role <> 'owner'
-        and status in ('invited', 'active')
-    `
-  } satisfies Record<string, string>
-  const result = await pool.query<{ count: number }>(queries[resource as keyof typeof queries], [cafeId])
-
-  return result.rows[0]?.count ?? 0
-}
-
-async function isResourceActive(
-  pool: pg.Pool,
-  input: {
-    cafeId: string
-    id: string
-    resource: 'menuCategory' | 'menuItem' | 'table'
-  }
-): Promise<boolean> {
-  const queries = {
-    menuCategory:
-      'select is_active as active from public.menu_categories where cafe_id = $1 and id = $2',
-    menuItem:
-      'select is_available as active from public.menu_items where cafe_id = $1 and id = $2',
-    table: 'select is_active as active from public.tables where cafe_id = $1 and id = $2'
-  }
-  const result = await pool.query<{ active: boolean }>(queries[input.resource], [
-    input.cafeId,
-    input.id
-  ])
-
-  return result.rows[0]?.active ?? false
-}
-
 export async function assertCafeCanMutate(
   pool: pg.Pool,
   context: Pick<CafeRequestContext, 'cafeId'>,
@@ -225,37 +139,113 @@ export async function assertCafeCanMutate(
 async function assertCafeWithinLimit(
   pool: pg.Pool,
   context: Pick<CafeRequestContext, 'cafeId'>,
-  resource: 'activeMenuCategories' | 'activeMenuItems' | 'activeTables' | 'dailyOrders' | 'staffUsers'
+  resource: HardResourceLimitKey
 ): Promise<string | null> {
-  const limits = await getCafeResourceLimits(pool, context.cafeId)
+  const limits = await getCafeResourceLimits(pool, context.cafeId, {
+    requireActivePlan: true
+  })
 
   if (!limits) return 'Cafe was not found.'
 
-  const count = await countCafeResource(pool, context.cafeId, resource)
+  const counts = await getCafeResourceCounts(pool, context.cafeId)
   const config = {
     activeMenuCategories: {
       label: 'active menu categories',
-      limit: limits.max_active_menu_categories
+      limit: limits.max_active_menu_categories,
+      used: counts.activeMenuCategories
     },
     activeMenuItems: {
       label: 'active menu items',
-      limit: limits.max_active_menu_items
+      limit: limits.max_active_menu_items,
+      used: counts.activeMenuItems
     },
     activeTables: {
       label: 'active tables',
-      limit: limits.max_active_tables
-    },
-    dailyOrders: {
-      label: 'orders today',
-      limit: limits.daily_order_soft_limit
+      limit: limits.max_active_tables,
+      used: counts.activeTables
     },
     staffUsers: {
       label: 'staff users',
-      limit: limits.max_staff_users
+      limit: limits.max_staff_users,
+      used: counts.staffUsers
     }
   }[resource]
 
-  return count >= config.limit ? limitMessage(config.label, config.limit) : null
+  if (config.limit === null) return null
+
+  return config.used >= config.limit ? limitMessage(config.label, config.limit) : null
+}
+
+async function assertCafeWithinServiceSessionGraceLimit(
+  pool: pg.Pool,
+  context: Pick<CafeRequestContext, 'cafeId'>
+): Promise<string | null> {
+  const limits = await getCafeResourceLimits(pool, context.cafeId, {
+    requireActivePlan: true
+  })
+
+  if (!limits) return 'Cafe was not found.'
+  if (limits.monthly_service_session_limit === null) return null
+
+  const counts = await getCafeResourceCounts(pool, context.cafeId)
+  const blockAt = getServiceSessionBlockAt(limits.monthly_service_session_limit)
+
+  return counts.monthlyServiceSessions >= blockAt ? serviceSessionGraceMessage(blockAt) : null
+}
+
+export async function assertCafeCanOpenTableServiceSession(
+  pool: pg.Pool,
+  context: Pick<CafeRequestContext, 'cafeId'>,
+  tableId: string
+): Promise<string | null> {
+  const result = await pool.query<{
+    is_active: boolean
+    session_id: string | null
+  }>(
+    `
+      select
+        tables.is_active,
+        table_sessions.id as session_id
+      from public.tables
+      left join public.table_sessions on table_sessions.cafe_id = tables.cafe_id
+        and table_sessions.table_id = tables.id
+        and table_sessions.status = 'active'
+      where tables.cafe_id = $1
+        and tables.id = $2
+      limit 1
+    `,
+    [context.cafeId, tableId]
+  )
+  const table = result.rows[0]
+
+  if (!table || !table.is_active || table.session_id) return null
+
+  return assertCafeWithinServiceSessionGraceLimit(pool, context)
+}
+
+export async function assertCafeCanCreateOutServiceSession(
+  pool: pg.Pool,
+  context: Pick<CafeRequestContext, 'cafeId'>
+): Promise<string | null> {
+  return assertCafeWithinServiceSessionGraceLimit(pool, context)
+}
+
+export async function assertCafeCanCreateServiceSessionForAdminOrder(
+  pool: pg.Pool,
+  context: Pick<CafeRequestContext, 'cafeId'>,
+  input: unknown
+): Promise<string | null> {
+  const order = input as { orderType?: unknown; outCheckId?: unknown; tableId?: unknown }
+
+  if (order.orderType === 'table' && typeof order.tableId === 'string') {
+    return assertCafeCanOpenTableServiceSession(pool, context, order.tableId)
+  }
+
+  if (order.orderType === 'out' && !order.outCheckId) {
+    return assertCafeCanCreateOutServiceSession(pool, context)
+  }
+
+  return null
 }
 
 export async function assertCafeCanCreateTable(
@@ -311,13 +301,6 @@ export async function assertCafeCanActivateMenuItem(
   return (await isResourceActive(pool, { cafeId: context.cafeId, id: itemId, resource: 'menuItem' }))
     ? null
     : assertCafeWithinLimit(pool, context, 'activeMenuItems')
-}
-
-export async function assertCafeCanPlaceOrder(
-  pool: pg.Pool,
-  context: Pick<CafeRequestContext, 'cafeId'>
-): Promise<string | null> {
-  return assertCafeWithinLimit(pool, context, 'dailyOrders')
 }
 
 export function createRequireCafeMutation(

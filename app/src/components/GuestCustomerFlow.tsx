@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import type { PlaceOrderActionState } from '@/app/table/[tableId]/actions'
+import type { PlaceOrderActionState } from '@/features/table-actions/actions'
 import GuestOrderHistoryPoller from '@/components/GuestOrderHistoryPoller'
 import GuestOrderingExperience from '@/components/GuestOrderingExperience'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ type MenuCategory = {
 
 type GuestCustomerFlowProps = {
   tableId: string
-  cafeSlug?: string
+  cafeSlug: string
   categories: MenuCategory[]
   items: MenuItem[]
   initialPlaced?: boolean

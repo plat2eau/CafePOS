@@ -1,9 +1,18 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { z } from 'zod'
+import type { FastifyInstance } from 'fastify'
 
 import type { ServiceConfig } from '../../infra/config/env.js'
 import type { Database } from '../../infra/postgres/pool.js'
 import { writeSupportAuditEvent } from '../audit-log/route-helpers.js'
+import { expireDueTrials } from '../subscriptions/trials.js'
+import { registerCustomerSuccessRoutes } from './customer-success-routes.js'
+import { updateSupportCafeEntitlements } from './entitlements-repository.js'
+import {
+  createRequireSupportKey,
+  error,
+  statusSchema,
+  updateEntitlementsSchema,
+  updateSubscriptionSchema
+} from './route-helpers.js'
 import {
   getSupportCafe,
   listSupportCafes,
@@ -15,45 +24,11 @@ type SupportConsoleRoutesOptions = {
   database: Database
 }
 
-const statusSchema = z.enum(['trialing', 'active', 'past_due', 'disabled'])
-const updateSubscriptionSchema = z.object({
-  notes: z.string().max(2000).nullable().optional(),
-  planCode: z.string().regex(/^[a-z0-9]([a-z0-9_]*[a-z0-9])?$/).optional(),
-  status: statusSchema
-})
-
-function headerValue(request: FastifyRequest, name: string) {
-  const value = request.headers[name]
-
-  return Array.isArray(value) ? value[0] : value
-}
-
-function error(reply: FastifyReply, statusCode: number, code: string, message: string) {
-  return reply.status(statusCode).send({
-    error: {
-      code,
-      message,
-      requestId: reply.request.id
-    }
-  })
-}
-
 export async function registerSupportConsoleRoutes(
   app: FastifyInstance,
   options: SupportConsoleRoutesOptions
 ): Promise<void> {
-  const requireSupportKey = async (request: FastifyRequest, reply: FastifyReply) => {
-    const configuredKey = options.config.SUPPORT_CONSOLE_KEY
-    const providedKey = headerValue(request, 'x-cafepos-support-key')
-
-    if (!configuredKey) {
-      return error(reply, 404, 'not_found', 'Support console is not enabled.')
-    }
-
-    if (providedKey !== configuredKey) {
-      return error(reply, 401, 'unauthorized', 'Support console access is required.')
-    }
-  }
+  const requireSupportKey = createRequireSupportKey(options.config)
 
   app.get('/support/cafes', { preHandler: requireSupportKey }, async (request, reply) => {
     const query = request.query as { search?: string; status?: string }
@@ -76,33 +51,93 @@ export async function registerSupportConsoleRoutes(
     return cafe ?? error(reply, 404, 'not_found', 'Cafe was not found.')
   })
 
-  app.patch('/support/cafes/:cafeId/subscription', { preHandler: requireSupportKey }, async (request, reply) => {
-    const params = request.params as { cafeId?: string }
-    const parsed = updateSubscriptionSchema.safeParse(request.body)
+  app.patch(
+    '/support/cafes/:cafeId/subscription',
+    { preHandler: requireSupportKey },
+    async (request, reply) => {
+      const params = request.params as { cafeId?: string }
+      const parsed = updateSubscriptionSchema.safeParse(request.body)
 
-    if (!parsed.success) {
-      return error(reply, 400, 'bad_request', 'Invalid subscription update payload.')
+      if (!parsed.success) {
+        return error(reply, 400, 'bad_request', 'Invalid subscription update payload.')
+      }
+
+      const cafe = await updateSupportCafeSubscription(
+        options.database.pool,
+        String(params.cafeId ?? ''),
+        parsed.data
+      )
+
+      if (!cafe) return error(reply, 404, 'not_found', 'Cafe was not found.')
+
+      await writeSupportAuditEvent(options.database, request, {
+        action: 'support.subscription_updated',
+        cafeId: cafe.cafe.id,
+        entityId: cafe.cafe.id,
+        entityType: 'cafe_subscription',
+        metadata: {
+          planCode: parsed.data.planCode,
+          status: parsed.data.status,
+          trialEndsAt: parsed.data.trialEndsAt
+        },
+        summary: 'Support updated cafe subscription status.'
+      })
+      return cafe
+    }
+  )
+
+  app.post('/support/trials/expire-due', { preHandler: requireSupportKey }, async (request) => {
+    const result = await expireDueTrials(options.database.pool)
+
+    for (const trial of result.expired) {
+      await writeSupportAuditEvent(options.database, request, {
+        action: 'support.trial_expired',
+        cafeId: trial.cafeId,
+        entityId: trial.cafeId,
+        entityType: 'cafe_subscription',
+        metadata: {
+          planCode: trial.planCode,
+          trialEndsAt: trial.trialEndsAt
+        },
+        summary: 'Support expired a due trial subscription.'
+      })
     }
 
-    const cafe = await updateSupportCafeSubscription(
-      options.database.pool,
-      String(params.cafeId ?? ''),
-      parsed.data
-    )
-
-    if (!cafe) return error(reply, 404, 'not_found', 'Cafe was not found.')
-
-    await writeSupportAuditEvent(options.database, request, {
-      action: 'support.subscription_updated',
-      cafeId: cafe.cafe.id,
-      entityId: cafe.cafe.id,
-      entityType: 'cafe_subscription',
-      metadata: {
-        planCode: parsed.data.planCode,
-        status: parsed.data.status
-      },
-      summary: 'Support updated cafe subscription status.'
-    })
-    return cafe
+    return result
   })
+
+  app.patch(
+    '/support/cafes/:cafeId/entitlements',
+    { preHandler: requireSupportKey },
+    async (request, reply) => {
+      const params = request.params as { cafeId?: string }
+      const parsed = updateEntitlementsSchema.safeParse(request.body)
+
+      if (!parsed.success) {
+        return error(reply, 400, 'bad_request', 'Invalid entitlement override payload.')
+      }
+
+      const entitlements = await updateSupportCafeEntitlements(
+        options.database.pool,
+        String(params.cafeId ?? ''),
+        parsed.data
+      )
+
+      if (!entitlements) return error(reply, 404, 'not_found', 'Cafe was not found.')
+
+      const cafe = await getSupportCafe(options.database.pool, String(params.cafeId ?? ''))
+
+      await writeSupportAuditEvent(options.database, request, {
+        action: 'support.entitlements_updated',
+        cafeId: String(params.cafeId ?? ''),
+        entityId: String(params.cafeId ?? ''),
+        entityType: 'cafe_entitlements',
+        metadata: parsed.data,
+        summary: 'Support updated cafe entitlement overrides.'
+      })
+      return cafe
+    }
+  )
+
+  await registerCustomerSuccessRoutes(app, options)
 }

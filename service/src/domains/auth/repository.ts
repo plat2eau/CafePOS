@@ -33,14 +33,11 @@ type SessionAuthRow = {
   last_used_at: Date | null
   access_expires_at: Date
   access_token_hash?: string
-  previous_access_token_hash?: string | null
-  previous_access_expires_at?: Date | null
 }
 
 export type CreateAdminUserInput = { email: string; password: string; displayName: string | null }
 const accessTokenTtlMs = 15 * 60 * 1000
 const refreshTokenTtlMs = 3 * 24 * 60 * 60 * 1000
-const previousAccessTokenGraceMs = 2 * 60 * 1000
 const lastUsedAtUpdateIntervalMs = 60 * 1000
 const authCacheTtlMs = 30 * 1000
 
@@ -247,22 +244,11 @@ export async function verifyAdminAccessToken(
           users.avatar_url,
           users.created_at,
           sessions.last_used_at,
-          case
-            when sessions.access_token_hash = $1 then sessions.access_expires_at
-            else sessions.previous_access_expires_at
-          end as access_expires_at
+          sessions.access_expires_at
         from public.admin_sessions as sessions
         join public.admin_users as users on users.id = sessions.user_id
-        where (
-            (
-              sessions.access_token_hash = $1
-              and sessions.access_expires_at > now()
-            )
-            or (
-              sessions.previous_access_token_hash = $1
-              and sessions.previous_access_expires_at > now()
-            )
-          )
+        where sessions.access_token_hash = $1
+          and sessions.access_expires_at > now()
           and sessions.revoked_at is null
           and users.is_active = true
         limit 1
@@ -348,7 +334,6 @@ export async function refreshAdminSession(
     const accessToken = createSessionToken()
     const accessTokenHash = hashSessionToken(accessToken)
     const refreshExpiresAt = new Date(Date.now() + refreshTokenTtlMs)
-    const previousAccessExpiresAt = new Date(Date.now() + previousAccessTokenGraceMs)
 
     if (session.access_token_hash) {
       accessTokenCache.delete(session.access_token_hash)
@@ -357,8 +342,6 @@ export async function refreshAdminSession(
     await client.query(
       `update public.admin_sessions
        set
-         previous_access_token_hash = access_token_hash,
-         previous_access_expires_at = $5,
          access_token_hash = $2,
          access_expires_at = $3,
          refresh_expires_at = $4,
@@ -368,8 +351,7 @@ export async function refreshAdminSession(
         session.id,
         accessTokenHash,
         new Date(Date.now() + accessTokenTtlMs),
-        refreshExpiresAt,
-        previousAccessExpiresAt
+        refreshExpiresAt
       ]
     )
     await client.query('commit')
@@ -508,7 +490,6 @@ export async function revokeAdminSession(
       update public.admin_sessions
       set revoked_at = now()
       where access_token_hash = any($1::text[])
-        or previous_access_token_hash = any($1::text[])
         or refresh_token_hash = any($1::text[])
     `,
     [tokenHashes]

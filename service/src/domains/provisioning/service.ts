@@ -6,6 +6,7 @@ import {
   syncMenuTablesConfigWithClient
 } from '../../config-sync/menu-tables.js'
 import { hashPassword } from '../auth/passwords.js'
+import { getTrialEndsAt, getTrialPeriodStartsAt } from '../subscriptions/trials.js'
 
 export type ProvisionCafeInput = {
   cafe: {
@@ -30,6 +31,7 @@ export type ProvisionCafeInput = {
   subscription: {
     notes: string | null
     planCode: string
+    trialEndsAt: string | null
   }
 }
 
@@ -40,6 +42,7 @@ export type ProvisionCafeSummary = {
   ownerUserId: string
   planCode: string
   status: Exclude<CafeStatus, 'setup'>
+  trialEndsAt: string | null
   menuItemsUpserted: number
   menuCategoriesUpserted: number
   tablesUpserted: number
@@ -239,14 +242,26 @@ async function upsertSubscription(
     notes: string | null
     planCode: string
     status: Exclude<CafeStatus, 'setup'>
+    trialEndsAt: string | null
   }
-): Promise<void> {
+): Promise<string | null> {
+  const trialEndsAt =
+    input.status === 'trialing' ? input.trialEndsAt ?? getTrialEndsAt() : input.trialEndsAt
+  const currentPeriodStartsAt =
+    input.status === 'trialing'
+      ? getTrialPeriodStartsAt(trialEndsAt)
+      : new Date().toISOString()
+  const currentPeriodEndsAt = input.status === 'trialing' ? trialEndsAt : null
+
   await client.query(
     `
       insert into public.cafe_subscriptions (
         cafe_id,
         plan_code,
         status,
+        trial_ends_at,
+        current_period_starts_at,
+        current_period_ends_at,
         past_due_since,
         disabled_at,
         notes
@@ -255,20 +270,36 @@ async function upsertSubscription(
         $1,
         $2,
         $3,
+        $4,
+        $5,
+        $6,
         case when $3 = 'past_due' then now() else null end,
         case when $3 = 'disabled' then now() else null end,
-        $4
+        $7
       )
       on conflict (cafe_id) do update
       set plan_code = excluded.plan_code,
           status = excluded.status,
+          trial_ends_at = excluded.trial_ends_at,
+          current_period_starts_at = excluded.current_period_starts_at,
+          current_period_ends_at = excluded.current_period_ends_at,
           past_due_since = excluded.past_due_since,
           disabled_at = excluded.disabled_at,
           notes = excluded.notes,
           updated_at = now()
     `,
-    [input.cafeId, input.planCode, input.status, input.notes]
+    [
+      input.cafeId,
+      input.planCode,
+      input.status,
+      trialEndsAt,
+      currentPeriodStartsAt,
+      currentPeriodEndsAt,
+      input.notes
+    ]
   )
+
+  return trialEndsAt
 }
 
 async function ensureEntitlements(client: pg.PoolClient, cafeId: string): Promise<void> {
@@ -300,11 +331,12 @@ export async function provisionCafe(
       userId: owner.id
     })
     await upsertSettings(client, { id: cafe.id, name: input.cafe.name }, input.settings)
-    await upsertSubscription(client, {
+    const trialEndsAt = await upsertSubscription(client, {
       cafeId: cafe.id,
       notes: input.subscription.notes,
       planCode: input.subscription.planCode,
-      status: input.cafe.status
+      status: input.cafe.status,
+      trialEndsAt: input.subscription.trialEndsAt
     })
     await ensureEntitlements(client, cafe.id)
     const syncSummary = await syncMenuTablesConfigWithClient(client, config, {
@@ -320,6 +352,7 @@ export async function provisionCafe(
       ownerUserId: owner.id,
       planCode: input.subscription.planCode,
       status: cafe.status,
+      trialEndsAt,
       menuCategoriesUpserted: syncSummary.categoriesUpserted,
       menuItemsUpserted: syncSummary.itemsUpserted,
       tablesUpserted: syncSummary.tablesUpserted

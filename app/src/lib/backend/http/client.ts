@@ -83,7 +83,7 @@ import { BackendHttpError, type HttpClientOptions, type RequestOptions } from '.
 
 export { BackendHttpError } from './types'
 
-const getGuestTenantPrefix = (cafeSlug?: string) => cafeSlug ? `/c/${encodeURIComponent(cafeSlug)}` : ''
+const getGuestTenantPrefix = (cafeSlug: string) => `/c/${encodeURIComponent(cafeSlug)}`
 type CafeHeaderOptions = { cafeId?: string }
 export class BackendHttpClient {
   private readonly baseUrl: URL; private readonly timeoutMs: number
@@ -184,7 +184,7 @@ export class BackendHttpClient {
   }
 
   async getTableOrderingPageData(input: {
-    cafeSlug?: string
+    cafeSlug: string
     currentSessionId?: string
     isAdminPreview: boolean
     tableId: string
@@ -205,7 +205,7 @@ export class BackendHttpClient {
 
   async createOrRefreshTableSession(
     tableId: string,
-    input: CreateOrRefreshTableSessionRequest & { cafeSlug?: string }
+    input: CreateOrRefreshTableSessionRequest & { cafeSlug: string }
   ): Promise<CreateOrRefreshTableSessionResponse> {
     return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/tables/${encodeURIComponent(tableId)}/sessions`, {
       method: 'POST',
@@ -216,7 +216,7 @@ export class BackendHttpClient {
 
   async restoreTableSession(
     tableId: string,
-    input: RestoreTableSessionRequest & { cafeSlug?: string }
+    input: RestoreTableSessionRequest & { cafeSlug: string }
   ): Promise<RestoreTableSessionResponse> {
     return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/tables/${encodeURIComponent(tableId)}/sessions/restore`, {
       method: 'POST',
@@ -227,7 +227,7 @@ export class BackendHttpClient {
 
   async createTableServiceRequest(
     tableId: string,
-    input: CreateTableServiceRequest & { cafeSlug?: string }
+    input: CreateTableServiceRequest & { cafeSlug: string }
   ): Promise<CreateTableServiceRequestResponse> {
     return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/tables/${encodeURIComponent(tableId)}/service-requests`, {
       method: 'POST',
@@ -236,7 +236,7 @@ export class BackendHttpClient {
     })
   }
 
-  async placeTableOrder(input: PlaceTableOrderRequest & { cafeSlug?: string }): Promise<PlaceTableOrderResponse> {
+  async placeTableOrder(input: PlaceTableOrderRequest & { cafeSlug: string }): Promise<PlaceTableOrderResponse> {
     return this.request(`${getGuestTenantPrefix(input.cafeSlug)}/orders/table`, {
       method: 'POST',
       body: input,

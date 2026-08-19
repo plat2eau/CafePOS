@@ -17,6 +17,7 @@ import {
 } from '../config-sync/menu-tables.js'
 import { createAdminUser } from '../domains/auth/repository.js'
 import { provisionCafe } from '../domains/provisioning/service.js'
+import { expireDueTrials, getTrialEndsAt } from '../domains/subscriptions/trials.js'
 import {
   ensureCafeMembershipForAdmin,
   findCafeTenantBySlug
@@ -31,6 +32,7 @@ type Command =
   | 'tables'
   | 'create-admin'
   | 'provision-cafe'
+  | 'expire-trials'
   | 'reset'
   | 'config:validate'
 
@@ -238,11 +240,18 @@ async function provisionCafeCommand(): Promise<void> {
     PROVISION_RECEIPT_FOOTER: z.string().trim().max(500).optional(),
     PROVISION_RECEIPT_HEADER: z.string().trim().max(160).optional(),
     PROVISION_TIMEZONE: z.string().trim().min(1).default('Asia/Kolkata'),
+    PROVISION_TRIAL_DAYS: z.coerce.number().int().positive().max(365).default(14),
+    PROVISION_TRIAL_ENDS_AT: z.string().datetime().optional(),
     PROVISION_UPI_ID: z.string().trim().max(120).optional(),
     PROVISION_NOTES: z.string().trim().max(1000).optional()
   })
   const parsed = envSchema.parse(process.env)
   const config = await loadMenuTablesConfig(serviceRoot)
+  const trialEndsAt =
+    parsed.PROVISION_TRIAL_ENDS_AT ??
+    (parsed.PROVISION_CAFE_STATUS === 'trialing'
+      ? getTrialEndsAt(parsed.PROVISION_TRIAL_DAYS)
+      : null)
   const summary = await provisionCafe(pool, config, {
     cafe: {
       id: parsed.PROVISION_CAFE_ID ?? null,
@@ -265,7 +274,8 @@ async function provisionCafeCommand(): Promise<void> {
     },
     subscription: {
       notes: parsed.PROVISION_NOTES?.trim() || 'Manual Phase 05 provisioning.',
-      planCode: parsed.PROVISION_PLAN_CODE
+      planCode: parsed.PROVISION_PLAN_CODE,
+      trialEndsAt
     }
   })
 
@@ -273,9 +283,19 @@ async function provisionCafeCommand(): Promise<void> {
   console.log(`owner ${summary.ownerEmail} (${summary.ownerUserId})`)
   console.log(`status ${summary.status}`)
   console.log(`plan ${summary.planCode}`)
+  if (summary.trialEndsAt) console.log(`trial ends ${summary.trialEndsAt}`)
   console.log(`upsert tables ${summary.tablesUpserted}`)
   console.log(`upsert menu categories ${summary.menuCategoriesUpserted}`)
   console.log(`upsert menu items ${summary.menuItemsUpserted}`)
+}
+
+async function expireTrialsCommand(): Promise<void> {
+  const result = await expireDueTrials(pool)
+
+  console.log(`expired ${result.expired.length} trial(s)`)
+  for (const trial of result.expired) {
+    console.log(`${trial.cafeSlug} (${trial.cafeId}) ${trial.planCode} ended ${trial.trialEndsAt}`)
+  }
 }
 
 async function reset(): Promise<void> {
@@ -309,12 +329,13 @@ async function main(): Promise<void> {
       'tables',
       'create-admin',
       'provision-cafe',
+      'expire-trials',
       'reset',
       'config:validate'
     ].includes(command)
   ) {
     throw new Error(
-      'Usage: tsx src/db/cli.ts <migrate|seed|status|tables|create-admin|provision-cafe|reset|config:validate>'
+      'Usage: tsx src/db/cli.ts <migrate|seed|status|tables|create-admin|provision-cafe|expire-trials|reset|config:validate>'
     )
   }
 
@@ -330,6 +351,8 @@ async function main(): Promise<void> {
     await createAdmin()
   } else if (command === 'provision-cafe') {
     await provisionCafeCommand()
+  } else if (command === 'expire-trials') {
+    await expireTrialsCommand()
   } else if (command === 'config:validate') {
     await validateConfig()
   } else {

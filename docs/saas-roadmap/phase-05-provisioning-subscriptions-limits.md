@@ -53,7 +53,7 @@ Suggested plan limits:
 - staff users per cafe
 - active tables per cafe
 - active menu items/categories per cafe
-- daily/monthly order volume soft limits
+- monthly service-session soft limits
 - active live sessions/tickets
 - WebSocket connections
 - export/storage limits if file uploads are added later
@@ -203,7 +203,7 @@ Verify:
 
 Goal:
 
-- Apply limits for staff, active tables, active menu items/categories, and order volume.
+- Apply limits for staff, active tables, active menu items/categories, and service sessions.
 - Artifacts:
   - `service/src/domains/entitlements/service.ts`
   - `service/migrations/0014_default_cafe_subscription.sql`
@@ -265,7 +265,7 @@ Verify:
 - A new cafe can be provisioned without manual SQL.
 - A cafe can be manually activated, marked past due, disabled, and reactivated.
 - License state is enforced by backend workflows.
-- Plan limits are enforced for at least staff, tables, menu items, and order volume.
+- Plan limits are enforced for at least staff, tables, menu items, and service sessions.
 - Resource limits are tenant-aware.
 - Support console can safely list and manage cafe status.
 - Friendly UI states exist for disabled or limit-reached cases.

@@ -265,7 +265,7 @@ export type CreateAdminOrderResult =
 
 export type CreateOrRefreshTableSessionInput = {
   tableId: string
-  cafeSlug?: string
+  cafeSlug: string
   currentSessionId?: string
   orderIdentity: TableOrderIdentity
   providedPin?: string
@@ -286,7 +286,7 @@ export type CreateOrRefreshTableSessionResult =
 
 export type PlaceTableOrderInput = {
   tableId: string
-  cafeSlug?: string
+  cafeSlug: string
   currentSessionId?: string
   storedIdentity: TableOrderIdentity | null
   requestedItems: RequestedTableOrderItem[]
@@ -306,7 +306,7 @@ export type PlaceTableOrderResult =
 
 export type CreateTableServiceRequestInput = {
   tableId: string
-  cafeSlug?: string
+  cafeSlug: string
   currentSessionId?: string
   requestType: 'payment' | 'assistance'
   note: string
@@ -323,7 +323,7 @@ export type CreateTableServiceRequestResult =
 
 export type RestoreTableSessionInput = {
   tableId: string
-  cafeSlug?: string
+  cafeSlug: string
   sessionId: string
 }
 
@@ -394,7 +394,7 @@ export type TableOrderingPageData = {
 
 export type GetTableOrderingPageDataInput = {
   tableId: string
-  cafeSlug?: string
+  cafeSlug: string
   currentSessionId?: string
   isAdminPreview: boolean
 }

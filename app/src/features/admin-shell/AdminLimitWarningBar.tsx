@@ -9,6 +9,8 @@ type AdminLimitWarningBarProps = {
 }
 
 const warningThreshold = 0.7
+const hardLimitMessage =
+  'You will not be able to create more until usage is reduced or the plan is adjusted: '
 
 function getWarningMetrics(usage: CafeAccount['usage'] | null) {
   return (usage ?? []).filter((metric) => {
@@ -20,24 +22,46 @@ function getWarningMetrics(usage: CafeAccount['usage'] | null) {
   })
 }
 
+function getGraceMetrics(usage: CafeAccount['usage'] | null) {
+  return (usage ?? []).filter((metric) => {
+    if (metric.enforcement !== 'soft' || metric.limit === null) {
+      return false
+    }
+
+    return metric.used >= metric.limit && (metric.blockAt == null || metric.used < metric.blockAt)
+  })
+}
+
 function getExceededMetrics(usage: CafeAccount['usage'] | null) {
-  return (usage ?? []).filter((metric) => metric.limit !== null && metric.used >= metric.limit)
+  return (usage ?? []).filter((metric) => {
+    if (metric.limit === null) return false
+
+    if (metric.enforcement === 'soft') {
+      return metric.blockAt != null && metric.used >= metric.blockAt
+    }
+
+    return metric.used >= metric.limit
+  })
 }
 
 function formatMetric(metric: CafeAccount['usage'][number]) {
-  return `${metric.label} ${metric.used}/${metric.limit}`
+  const graceLabel =
+    metric.enforcement === 'soft' && metric.blockAt ? `, grace until ${metric.blockAt}` : ''
+
+  return `${metric.label} ${metric.used}/${metric.limit}${graceLabel}`
 }
 
 export function AdminLimitWarningBar({ usage }: AdminLimitWarningBarProps) {
   const warningMetrics = useMemo(() => getWarningMetrics(usage), [usage])
+  const graceMetrics = useMemo(() => getGraceMetrics(usage), [usage])
   const exceededMetrics = useMemo(() => getExceededMetrics(usage), [usage])
   const [isDismissed, setIsDismissed] = useState(false)
 
   useEffect(() => {
     setIsDismissed(false)
-  }, [warningMetrics])
+  }, [usage])
 
-  if (warningMetrics.length === 0 && exceededMetrics.length === 0) {
+  if (warningMetrics.length === 0 && graceMetrics.length === 0 && exceededMetrics.length === 0) {
     return null
   }
 
@@ -70,6 +94,21 @@ export function AdminLimitWarningBar({ usage }: AdminLimitWarningBarProps) {
           </button>
         </div>
       ) : null}
+      {graceMetrics.length > 0 ? (
+        <div className="adminLimitWarningBar" role="status" aria-live="polite">
+          <TriangleAlert
+            aria-hidden="true"
+            className="adminLimitWarningBarIcon size-5"
+            strokeWidth={2.25}
+          />
+          <div className="adminLimitWarningBarContent">
+            <strong>You&apos;re using plan grace.</strong>
+            <span>
+              Service can continue during the grace window: {graceMetrics.map(formatMetric).join(', ')}
+            </span>
+          </div>
+        </div>
+      ) : null}
       {exceededMetrics.length > 0 ? (
         <div className="adminLimitWarningBar isExceeded" role="alert">
           <TriangleAlert
@@ -78,10 +117,15 @@ export function AdminLimitWarningBar({ usage }: AdminLimitWarningBarProps) {
             strokeWidth={2.25}
           />
           <div className="adminLimitWarningBarContent">
-            <strong>You&apos;ve reached your plan limit.</strong>
+            <strong>
+              {exceededMetrics.every((metric) => metric.enforcement === 'soft')
+                ? 'Service-session grace is used up.'
+                : "You've reached your plan limit."}
+            </strong>
             <span>
-              You won&apos;t be able to create more until usage is reduced or the plan is adjusted:
-              {' '}
+              {exceededMetrics.every((metric) => metric.enforcement === 'soft')
+                ? 'Contact support before opening more service sessions: '
+                : hardLimitMessage}
               {exceededMetrics.map(formatMetric).join(', ')}
             </span>
           </div>

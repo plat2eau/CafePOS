@@ -268,13 +268,13 @@ V1 checklist items:
 - printer setup
 - first test order
 
-V1 implementation can be simple:
+Current implementation:
 
-- a documented support checklist, or
-- a lightweight in-app owner checklist if time allows.
+- Owner account responses include a lightweight checklist computed from real product state.
+- Support cafe detail responses expose the same checklist for onboarding visibility.
 
-Do not block V1 on a polished onboarding product unless pilot testing shows owners are getting
-stuck during setup.
+Do not block V1 on further onboarding polish unless pilot testing shows owners are getting stuck
+during setup.
 
 ## Explicitly Out Of V1
 
@@ -297,11 +297,10 @@ stuck during setup.
 
 ### V1.1: Onboarding And Support Polish
 
-- In-app onboarding checklist.
+- Onboarding checklist polish from pilot feedback.
 - Better support-console UI if support is still backend-only.
-- Customer notes.
-- Onboarding status.
-- Hardware setup status.
+- Customer success UI polish around existing support metadata.
+- Pilot-driven onboarding and hardware status refinements.
 
 ### V1.2: Lead Capture
 
@@ -319,6 +318,7 @@ stuck during setup.
 
 ### V1.4: Razorpay Billing
 
+- Future improvement only; do not implement a payment gateway in the current V1 track.
 - Payment links or checkout.
 - Payment success/failure webhooks.
 - Idempotent webhook handling.
