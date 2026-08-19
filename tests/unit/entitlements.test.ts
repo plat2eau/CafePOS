@@ -7,6 +7,7 @@ import {
   assertTenantHttpRateLimit,
   clearTenantHttpRateLimitBuckets
 } from '../../service/src/domains/entitlements/rate-limit.js'
+import { getServiceSessionBlockAt } from '../../service/src/domains/entitlements/resource-usage.js'
 import { getCafeMutationBlockedMessage } from '../../service/src/domains/entitlements/service.js'
 import {
   getTrialEndsAt,
@@ -14,7 +15,7 @@ import {
   getTrialState
 } from '../../service/src/domains/subscriptions/trials.js'
 
-const pilotPlanCreationFiles = [
+const retiredPlanCreationFiles = [
   'service/src/db/cli.ts',
   'service/src/domains/support-console/repository.ts',
   'service/tests/integration/tenant-fixtures.ts',
@@ -113,6 +114,14 @@ describe('tenant HTTP rate limit', () => {
   })
 })
 
+describe('service session grace policy', () => {
+  test('blocks at the recommended plan grace thresholds', () => {
+    expect(getServiceSessionBlockAt(500)).toBe(600)
+    expect(getServiceSessionBlockAt(2000)).toBe(2400)
+    expect(getServiceSessionBlockAt(5000)).toBe(6000)
+  })
+})
+
 describe('trial lifecycle policy', () => {
   const now = new Date('2026-08-18T00:00:00.000Z')
 
@@ -160,7 +169,7 @@ describe('trial lifecycle policy', () => {
     expect(
       getTrialState(
         {
-          planCode: 'cafe_growth',
+          planCode: 'standard',
           status: 'active',
           trialEndsAt: '2026-08-17T00:00:00.000Z'
         },
@@ -171,11 +180,11 @@ describe('trial lifecycle policy', () => {
 })
 
 describe('subscription plan code readiness', () => {
-  test('does not create new pilot plan subscriptions from defaults or fixtures', () => {
-    for (const filePath of pilotPlanCreationFiles) {
+  test('does not create retired plan subscriptions from defaults or fixtures', () => {
+    for (const filePath of retiredPlanCreationFiles) {
       const source = readFileSync(resolve(process.cwd(), filePath), 'utf8')
 
-      expect(source, filePath).not.toMatch(/["']pilot_(starter|growth)["']/)
+      expect(source, filePath).not.toMatch(/["'](?:pilot_(starter|growth)|cafe_(starter|growth|pro))["']/)
     }
   })
 })

@@ -1,11 +1,8 @@
 import type { CafeMembershipRole } from '@cafepos/backend-contract'
 
 export type CafeFeatureKey =
-  | 'advancedAnalytics'
   | 'basicReports'
   | 'csvExports'
-  | 'multiOutlet'
-  | 'nativePrinterBridge'
   | 'purchaseTracking'
   | 'tabs'
 
@@ -20,11 +17,6 @@ export type CafeFeatureDefinition = {
 
 export const cafeFeatureDefinitions = [
   {
-    dbKey: 'advanced_analytics',
-    key: 'advancedAnalytics',
-    label: 'Advanced analytics'
-  },
-  {
     dbKey: 'basic_reports',
     key: 'basicReports',
     label: 'Basic reports'
@@ -34,16 +26,6 @@ export const cafeFeatureDefinitions = [
     dbKey: 'csv_exports',
     key: 'csvExports',
     label: 'CSV exports'
-  },
-  {
-    dbKey: 'multi_outlet',
-    key: 'multiOutlet',
-    label: 'Multi-outlet'
-  },
-  {
-    dbKey: 'native_printer_bridge',
-    key: 'nativePrinterBridge',
-    label: 'Native printer bridge'
   },
   {
     dbKey: 'purchase_tracking',

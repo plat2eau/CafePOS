@@ -103,9 +103,9 @@ consume another unit.
 | Plan code | Purpose | Staff users | Active tables | Active menu categories | Active menu items | Monthly service sessions |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `trial_starter` | Approved 14-day pilot evaluation | 5 | 20 | 12 | 80 | 100 |
-| `cafe_starter` | Small paid cafes | 5 | 20 | 12 | 80 | 500 |
-| `cafe_growth` | Larger paid single-outlet cafes | 15 | 60 | 24 | 250 | 2000 |
-| `cafe_pro` | High-volume single-outlet cafes with extra onboarding needs | 35 | 120 | 40 | 600 | 5000 |
+| `starter` | Small paid cafes | 3 | 10 | 20 | 100 | 500 |
+| `standard` | Busy and growing paid cafes | 10 | 30 | 50 | 300 | 2000 |
+| `pro` | High-volume paid cafes with extra onboarding needs | 25 | 100 | 150 | 1000 | 5000 |
 | `internal_demo` | Demo and test cafes | 8 | 30 | 16 | 120 | 500 |
 
 Monthly service-session volume is a soft commercial limit in Milestone 05E unless product risk
@@ -125,6 +125,10 @@ Minimum Phase 05 support operators can:
 - move a cafe between `trialing`, `active`, `past_due`, and `disabled`
 - reactivate a disabled cafe
 
+Subscription rows are immutable history entries. Support-console plan or status changes must insert a
+new `cafe_subscriptions` row; the previous row is treated as ended at the newer row's `started_at`.
+The current subscription is the newest row for the cafe.
+
 Support users must not automatically receive cafe operational access. If a support user needs to
 operate inside a cafe, they need an explicit cafe membership or a separately audited impersonation
 workflow in a later phase.
@@ -134,7 +138,7 @@ workflow in a later phase.
 Milestone 05B can begin when the migration and seed design can represent:
 
 - stable plan records with manual limits
-- one subscription/license status per cafe
+- one current subscription/license status per cafe, derived from immutable subscription history
 - cafe-specific entitlement overrides where needed
 - development and demo cafe defaults
 - an audit-friendly path for support-console status changes in a later phase

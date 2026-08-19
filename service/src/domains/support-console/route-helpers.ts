@@ -18,14 +18,12 @@ const overrideFeatureSchema = z.boolean().nullable().optional()
 export const updateEntitlementsSchema = z.object({
   features: z
     .object({
-      advancedAnalytics: overrideFeatureSchema,
       basicReports: overrideFeatureSchema,
       csvExports: overrideFeatureSchema,
-      multiOutlet: overrideFeatureSchema,
-      nativePrinterBridge: overrideFeatureSchema,
       purchaseTracking: overrideFeatureSchema,
       tabs: overrideFeatureSchema
     })
+    .strict()
     .optional(),
   limits: z
     .object({

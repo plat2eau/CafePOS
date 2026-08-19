@@ -5,6 +5,8 @@ import type {
 } from '@cafepos/backend-contract'
 import type pg from 'pg'
 
+import { currentCafeSubscriptionJoinSql } from '../subscriptions/current-subscription.js'
+
 type CafeMembershipRow = {
   membership_id: string
   cafe_id: string
@@ -86,8 +88,7 @@ export async function loadActiveCafeMemberships(
       from public.cafe_memberships as memberships
       join public.cafes as cafes on cafes.id = memberships.cafe_id
       left join public.cafe_settings on cafe_settings.cafe_id = cafes.id
-      left join public.cafe_subscriptions as subscriptions
-        on subscriptions.cafe_id = cafes.id
+      ${currentCafeSubscriptionJoinSql}
       left join public.plans on plans.code = subscriptions.plan_code
       where memberships.user_id = $1
         and memberships.status = 'active'

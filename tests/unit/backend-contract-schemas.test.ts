@@ -132,7 +132,7 @@ describe('backend contract schemas', () => {
           ],
           totalCount: 1
         },
-        planCode: 'cafe_starter',
+        planCode: 'starter',
         planName: 'Starter',
         subscriptionStartedAt: '2026-08-01T00:00:00.000Z',
         subscriptionStatus: 'active',

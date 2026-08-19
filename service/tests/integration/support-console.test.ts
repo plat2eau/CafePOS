@@ -22,6 +22,7 @@ const supportHeaders = {
   'x-cafepos-support-key': 'integration-support-key'
 }
 const dayMs = 24 * 60 * 60 * 1000
+const currentFeatureKeys = ['basicReports', 'csvExports', 'purchaseTracking', 'tabs']
 let testCafeId: string
 
 function keyedBy<T extends { key: string }>(items: T[]): Record<string, T> {
@@ -30,6 +31,32 @@ function keyedBy<T extends { key: string }>(items: T[]): Record<string, T> {
 
 function daysFromNow(days: number) {
   return new Date(Date.now() + days * dayMs).toISOString()
+}
+
+async function ensureActiveTableCountAtLeast(targetCount: number, tableIdPrefix: string) {
+  const current = await pool.query<{ count: number }>(
+    `
+      select count(*)::int as count
+      from public.tables
+      where cafe_id = $1
+        and is_active = true
+    `,
+    [testCafeId]
+  )
+  const rowsNeeded = Math.max(0, targetCount - (current.rows[0]?.count ?? 0))
+
+  for (let index = 0; index < rowsNeeded; index += 1) {
+    await pool.query(
+      `
+        insert into public.tables (cafe_id, id, label, is_active)
+        values ($1, $2, $3, true)
+        on conflict (cafe_id, id) do update
+        set label = excluded.label,
+            is_active = true
+      `,
+      [testCafeId, `${tableIdPrefix}${index}`, `Downgrade Table ${index + 1}`]
+    )
+  }
 }
 
 async function restoreTestCafeStatus() {
@@ -44,17 +71,18 @@ async function restoreTestCafeStatus() {
   )
   await pool.query(
     `
-      update public.cafe_subscriptions
-      set plan_code = 'cafe_starter',
-          status = 'active',
-          trial_ends_at = null,
-          current_period_starts_at = date_trunc('month', now()),
-          current_period_ends_at = null,
-          past_due_since = null,
-          disabled_at = null,
-          notes = null,
-          updated_at = now()
-      where cafe_id = $1
+      insert into public.cafe_subscriptions (
+        cafe_id,
+        plan_code,
+        status,
+        trial_ends_at,
+        current_period_starts_at,
+        current_period_ends_at,
+        past_due_since,
+        disabled_at,
+        notes
+      )
+      values ($1, 'standard', 'active', null, date_trunc('month', now()), null, null, null, null)
     `,
     [testCafeId]
   )
@@ -213,7 +241,7 @@ describe('support console', () => {
         headers: supportHeaders,
         method: 'PATCH',
         payload: {
-          planCode: 'cafe_growth',
+          planCode: 'pro',
           status: 'active'
         },
         url: `/support/cafes/${testCafeId}/subscription`
@@ -221,10 +249,150 @@ describe('support console', () => {
       expect(reactivated.statusCode).toBe(200)
       expect(reactivated.json().cafe).toMatchObject({
         cafeStatus: 'active',
-        planCode: 'cafe_growth',
+        planCode: 'pro',
         subscriptionStatus: 'active'
       })
+
+      const history = await pool.query<{ plan_code: string; status: string }>(
+        `
+          select plan_code, status
+          from public.cafe_subscriptions
+          where cafe_id = $1
+          order by started_at desc, created_at desc, id desc
+          limit 3
+        `,
+        [testCafeId]
+      )
+
+      expect(history.rows).toEqual([
+        { plan_code: 'pro', status: 'active' },
+        { plan_code: 'standard', status: 'disabled' },
+        { plan_code: 'standard', status: 'active' }
+      ])
     } finally {
+      await app.close()
+    }
+  })
+
+  test('enforces the newest smaller plan after a downgrade from a higher plan', async () => {
+    const app = await buildTestApp()
+    const tablePrefix = 'downgrade-starter-table-'
+    const blockedTableId = 'downgrade-blocked-table'
+
+    try {
+      const promoted = await app.inject({
+        headers: supportHeaders,
+        method: 'PATCH',
+        payload: {
+          planCode: 'pro',
+          status: 'active'
+        },
+        url: `/support/cafes/${testCafeId}/subscription`
+      })
+
+      expect(promoted.statusCode).toBe(200)
+      expect(promoted.json().cafe).toMatchObject({
+        planCode: 'pro',
+        subscriptionStatus: 'active'
+      })
+
+      await ensureActiveTableCountAtLeast(11, tablePrefix)
+
+      const downgraded = await app.inject({
+        headers: supportHeaders,
+        method: 'PATCH',
+        payload: {
+          planCode: 'starter',
+          status: 'active'
+        },
+        url: `/support/cafes/${testCafeId}/subscription`
+      })
+
+      expect(downgraded.statusCode).toBe(200)
+      expect(downgraded.json().cafe).toMatchObject({
+        cafeStatus: 'active',
+        planCode: 'starter',
+        subscriptionStatus: 'active'
+      })
+
+      const accessToken = await loginAdmin(app)
+      const account = await app.inject({
+        headers: adminHeaders(accessToken),
+        method: 'GET',
+        url: '/admin/cafe-account'
+      })
+
+      expect(account.statusCode).toBe(200)
+      expect(account.json().account).toMatchObject({
+        planCode: 'starter',
+        planName: 'Starter',
+        subscriptionStatus: 'active'
+      })
+      const usageByKey = keyedBy(account.json().account.usage)
+      const featuresByKey = keyedBy(account.json().account.features)
+
+      expect(usageByKey.tables).toMatchObject({
+        enforcement: 'hard',
+        limit: 10
+      })
+      expect(usageByKey.tables.used).toBeGreaterThanOrEqual(11)
+      expect(usageByKey.serviceSessions).toMatchObject({
+        blockAt: 600,
+        enforcement: 'soft',
+        limit: 500
+      })
+      expect(featuresByKey.csvExports).toMatchObject({
+        enabled: false,
+        source: 'plan'
+      })
+
+      const blockedTable = await app.inject({
+        headers: adminHeaders(accessToken),
+        method: 'POST',
+        payload: {
+          id: blockedTableId,
+          label: 'Blocked Downgrade Table'
+        },
+        url: '/admin/tables'
+      })
+
+      expect(blockedTable.statusCode).toBe(403)
+      expect(blockedTable.json().error.message).toContain('active tables')
+
+      const blockedExport = await app.inject({
+        headers: adminHeaders(accessToken),
+        method: 'GET',
+        url: '/admin/exports/orders.csv'
+      })
+
+      expect(blockedExport.statusCode).toBe(403)
+      expect(blockedExport.json().error.message).toContain('CSV exports')
+
+      const history = await pool.query<{ plan_code: string; status: string }>(
+        `
+          select plan_code, status
+          from public.cafe_subscriptions
+          where cafe_id = $1
+          order by started_at desc, created_at desc, id desc
+          limit 3
+        `,
+        [testCafeId]
+      )
+
+      expect(history.rows).toEqual([
+        { plan_code: 'starter', status: 'active' },
+        { plan_code: 'pro', status: 'active' },
+        { plan_code: 'standard', status: 'active' }
+      ])
+    } finally {
+      await pool.query(
+        `
+          delete from public.tables
+          where cafe_id = $1
+            and (id like $2 or id = $3)
+        `,
+        [testCafeId, `${tablePrefix}%`, blockedTableId]
+      )
       await app.close()
     }
   })
@@ -312,7 +480,7 @@ describe('support console', () => {
         method: 'PATCH',
         payload: {
           notes: 'Converted after trial.',
-          planCode: 'cafe_growth',
+          planCode: 'standard',
           status: 'active'
         },
         url: `/support/cafes/${testCafeId}/subscription`
@@ -321,7 +489,7 @@ describe('support console', () => {
       expect(converted.statusCode).toBe(200)
       expect(converted.json().cafe).toMatchObject({
         cafeStatus: 'active',
-        planCode: 'cafe_growth',
+        planCode: 'standard',
         subscriptionStatus: 'active',
         trialEndsAt: expiredTrialEndsAt,
         trialState: 'converted'
@@ -466,6 +634,20 @@ describe('support console', () => {
     const app = await buildTestApp()
 
     try {
+      const retiredFeature = await app.inject({
+        headers: supportHeaders,
+        method: 'PATCH',
+        payload: {
+          features: {
+            multiOutlet: true
+          }
+        },
+        url: `/support/cafes/${testCafeId}/entitlements`
+      })
+
+      expect(retiredFeature.statusCode).toBe(400)
+      expect(retiredFeature.json().error.message).toContain('Invalid entitlement override payload')
+
       const updated = await app.inject({
         headers: supportHeaders,
         method: 'PATCH',
@@ -488,6 +670,7 @@ describe('support console', () => {
         notes: 'Temporary pilot upgrade.'
       })
       const updatedFeatures = keyedBy(updated.json().entitlements.features)
+      expect(Object.keys(updatedFeatures).sort()).toEqual(currentFeatureKeys)
       expect(updatedFeatures.csvExports).toMatchObject({
         enabled: false,
         source: 'override'
@@ -504,6 +687,7 @@ describe('support console', () => {
       const usageByKey = keyedBy(account.json().account.usage)
       const featuresByKey = keyedBy(account.json().account.features)
 
+      expect(Object.keys(featuresByKey).sort()).toEqual(currentFeatureKeys)
       expect(usageByKey.tables).toMatchObject({
         enforcement: 'hard',
         limit: 2
@@ -549,6 +733,7 @@ describe('support console', () => {
         notes: null
       })
       const clearedFeatures = keyedBy(cleared.json().entitlements.features)
+      expect(Object.keys(clearedFeatures).sort()).toEqual(currentFeatureKeys)
       expect(clearedFeatures.csvExports).toMatchObject({
         enabled: true,
         source: 'plan'

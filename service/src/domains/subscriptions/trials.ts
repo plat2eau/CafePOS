@@ -72,19 +72,43 @@ export function getTrialState(input: TrialStateInput, now = new Date()): TrialSt
 export async function expireDueTrials(pool: pg.Pool, now = new Date()) {
   const result = await pool.query<ExpiredTrialRow>(
     `
-      with expired as (
-        update public.cafe_subscriptions
-        set status = 'past_due',
-            past_due_since = coalesce(trial_ends_at, $1::timestamptz),
-            current_period_ends_at = coalesce(
-              current_period_ends_at,
-              trial_ends_at,
-              $1::timestamptz
-            ),
-            updated_at = now()
+      with current_subscriptions as (
+        select distinct on (cafe_id)
+          cafe_id,
+          plan_code,
+          trial_ends_at,
+          current_period_starts_at,
+          current_period_ends_at,
+          notes
+        from public.cafe_subscriptions
         where status = 'trialing'
           and trial_ends_at is not null
           and trial_ends_at <= $1::timestamptz
+        order by cafe_id, started_at desc, created_at desc, id desc
+      ),
+      expired as (
+        insert into public.cafe_subscriptions (
+          cafe_id,
+          plan_code,
+          status,
+          started_at,
+          trial_ends_at,
+          current_period_starts_at,
+          current_period_ends_at,
+          past_due_since,
+          notes
+        )
+        select
+          cafe_id,
+          plan_code,
+          'past_due',
+          $1::timestamptz,
+          trial_ends_at,
+          current_period_starts_at,
+          coalesce(current_period_ends_at, trial_ends_at, $1::timestamptz),
+          coalesce(trial_ends_at, $1::timestamptz),
+          concat_ws(E'\\n', notes, 'Trial moved to past_due by expiry job.')
+        from current_subscriptions
         returning cafe_id, plan_code, trial_ends_at
       )
       update public.cafes

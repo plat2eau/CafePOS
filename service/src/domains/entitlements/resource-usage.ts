@@ -2,6 +2,7 @@ import type { CafeAccountUsageMetric } from '@cafepos/backend-contract'
 import type pg from 'pg'
 
 import type { CafeRequestContext } from '../../infra/http/admin-auth.js'
+import { currentCafeSubscriptionJoinSql } from '../subscriptions/current-subscription.js'
 
 export type ResourceLimitKey =
   | 'activeMenuCategories'
@@ -62,8 +63,7 @@ export async function getCafeResourceLimits(
           plans.websocket_connection_limit
         ) as websocket_connection_limit
       from public.cafes
-      left join public.cafe_subscriptions as subscriptions
-        on subscriptions.cafe_id = cafes.id
+      ${currentCafeSubscriptionJoinSql}
       left join public.plans on plans.code = subscriptions.plan_code
       left join public.cafe_entitlements as entitlements
         on entitlements.cafe_id = cafes.id
@@ -114,8 +114,7 @@ export async function getCafeResourceCounts(
             ) + interval '1 month'
           ) as ends_at
         from public.cafes
-        left join public.cafe_subscriptions as subscriptions
-          on subscriptions.cafe_id = cafes.id
+        ${currentCafeSubscriptionJoinSql}
         where cafes.id = $1
         limit 1
       )

@@ -10,6 +10,7 @@ import type { CafeRequestContext } from '../../infra/http/admin-auth.js'
 import { getCafeFeatureEntitlements } from '../entitlements/features.js'
 import { getCafeAccountUsageMetrics } from '../entitlements/resource-usage.js'
 import { getCafeOnboardingChecklist } from '../onboarding/checklist.js'
+import { currentCafeSubscriptionJoinSql } from '../subscriptions/current-subscription.js'
 import { getTrialState } from '../subscriptions/trials.js'
 
 type CafeSettingsRow = {
@@ -161,8 +162,7 @@ export async function getCafeAccount(
           subscriptions.trial_ends_at,
           plans.name as plan_name
         from public.cafes
-        left join public.cafe_subscriptions as subscriptions
-          on subscriptions.cafe_id = cafes.id
+        ${currentCafeSubscriptionJoinSql}
         left join public.plans
           on plans.code = subscriptions.plan_code
         where cafes.id = $1

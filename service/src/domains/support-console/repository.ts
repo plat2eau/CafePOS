@@ -7,6 +7,7 @@ import {
   toIso
 } from '../subscriptions/trials.js'
 import { getCafeOnboardingChecklist } from '../onboarding/checklist.js'
+import { currentCafeSubscriptionJoinSql } from '../subscriptions/current-subscription.js'
 import { getSupportCustomerSuccess } from './customer-success-repository.js'
 import { getSupportCafeEntitlements } from './entitlements-repository.js'
 
@@ -49,6 +50,7 @@ type SupportCafeRow = {
 type CurrentSubscriptionRow = {
   current_period_ends_at: Date | string | null
   current_period_starts_at: Date | string | null
+  id: string
   plan_code: string
   started_at: Date | string
   status: SupportCafeStatus
@@ -87,8 +89,7 @@ function cafeSummaryQuery(whereClause: string) {
       coalesce(members.staff_count, 0)::int as staff_count,
       activity.last_activity_at
     from public.cafes
-    left join public.cafe_subscriptions as subscriptions
-      on subscriptions.cafe_id = cafes.id
+    ${currentCafeSubscriptionJoinSql}
     left join public.plans
       on plans.code = subscriptions.plan_code
     left join lateral (
@@ -148,18 +149,17 @@ function resolveSubscriptionDates(
   input: UpdateSupportCafeSubscriptionInput,
   now = new Date()
 ) {
-  const nextPlanCode = input.planCode ?? current?.plan_code ?? 'cafe_starter'
+  const nextPlanCode = input.planCode ?? current?.plan_code ?? 'starter'
   const planChanged = Boolean(current && input.planCode && input.planCode !== current.plan_code)
   const statusChanged = current?.status !== input.status
   let trialEndsAt = hasOwn(input, 'trialEndsAt')
     ? input.trialEndsAt ?? null
     : toIso(current?.trial_ends_at ?? null)
-  let startedAt = toIso(current?.started_at ?? null) ?? now.toISOString()
+  const startedAt = now.toISOString()
   let currentPeriodStartsAt = toIso(current?.current_period_starts_at ?? null) ?? now.toISOString()
   let currentPeriodEndsAt = toIso(current?.current_period_ends_at ?? null)
 
   if (!current || statusChanged || planChanged) {
-    startedAt = now.toISOString()
     currentPeriodStartsAt = now.toISOString()
     currentPeriodEndsAt = null
   }
@@ -266,6 +266,7 @@ export async function updateSupportCafeSubscription(
     const subscription = await client.query<CurrentSubscriptionRow>(
       `
         select
+          id,
           plan_code,
           status,
           started_at,
@@ -274,6 +275,7 @@ export async function updateSupportCafeSubscription(
           current_period_ends_at
         from public.cafe_subscriptions
         where cafe_id = $1
+        order by started_at desc, created_at desc, id desc
         limit 1
       `,
       [cafeId]
@@ -315,17 +317,6 @@ export async function updateSupportCafeSubscription(
           case when $3 = 'disabled' then now() else null end,
           $8
         )
-        on conflict (cafe_id) do update
-        set plan_code = excluded.plan_code,
-            status = excluded.status,
-            started_at = excluded.started_at,
-            trial_ends_at = excluded.trial_ends_at,
-            current_period_starts_at = excluded.current_period_starts_at,
-            current_period_ends_at = excluded.current_period_ends_at,
-            past_due_since = excluded.past_due_since,
-            disabled_at = excluded.disabled_at,
-            notes = excluded.notes,
-            updated_at = now()
       `,
       [
         cafeId,

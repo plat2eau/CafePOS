@@ -10,17 +10,21 @@ Before coding, define exactly what each plan controls.
 
 I’d start with:
 
-| Resource          |   Starter |  Standard |              Pro |
-| ----------------- | --------: | --------: | ---------------: |
-| Service sessions/month |   500 |     2,000 |           5,000+ |
-| Outlets           |         1 |         1 |         Multiple |
-| Active tables     |        10 |        30 |             100+ |
-| Staff             |         3 |        10 |              25+ |
-| Active menu items |       100 |       300 | High / unlimited |
-| Active categories |        20 |        50 | High / unlimited |
-| Purchase records  | Unlimited | Unlimited |        Unlimited |
-| Historical orders | Unlimited | Unlimited |        Unlimited |
-| QR orders         |  Included |  Included |         Included |
+| Resource | Starter | Standard | Pro |
+| --- | ---: | ---: | ---: |
+| Original price/month | Rs 849 | Rs 1,349 | Rs 2,149 |
+| Launch price/month | Rs 559 | Rs 899 | Rs 1,449 |
+| Yearly price | Rs 5,599 | Rs 8,899 | Rs 14,499 |
+| Service sessions/month | 500 | 2,000 | 5,000 |
+| Grace limit | 600 | 2,400 | 6,000 |
+| Active tables | 10 | 30 | 100 |
+| Staff | 3 | 10 | 25 |
+| Active menu items | 100 | 300 | 1,000 |
+| Active categories | 20 | 50 | 150 |
+| QR ordering | Included | Included | Included |
+| POS and billing | Included | Included | Included |
+| Basic reports | Included | Included | Included |
+| CSV exports | Not included | Included | Included |
 
 For **purchases**, I'd probably limit functionality/features rather than number of records.
 
@@ -42,14 +46,13 @@ Plan {
     activeItems: 100,
     activeCategories: 20,
     activeTables: 10,
-    staff: 3,
-    outlets: 1
+    staff: 3
   },
   features: {
-    purchaseTracking: false,
-    advancedAnalytics: false,
-    staffPermissions: false,
-    multiOutlet: false
+    basicReports: true,
+    csvExports: false,
+    purchaseTracking: true,
+    tabs: true
   }
 }
 ```
@@ -60,12 +63,16 @@ Don't duplicate these numbers in frontend/backend/database code.
 
 ---
 
-### 2. Tenant subscription state
+### 2. Tenant subscription history
+
+Every cafe needs append-only subscription rows. The current subscription is the newest row for the
+cafe; older rows form history and are treated as ended when the next row starts.
 
 Every café needs something like:
 
 ```ts
 TenantSubscription {
+  id
   tenantId
   planId
   status
@@ -257,24 +264,18 @@ After resource limits work, add feature gates.
 Example:
 
 ```ts
-hasFeature(tenantId, "ADVANCED_ANALYTICS")
+hasFeature(tenantId, "CSV_EXPORTS")
 ```
 
-Standard might enable:
+V1 should only expose feature gates for workflows that exist in the app:
 
-* Purchase management
-* Tabs
-* detailed sales reports
-* staff roles
+- Basic reports
+- CSV exports
+- Purchase tracking
+- Tabs
 
-Pro later:
-
-* multi-outlet
-* advanced inventory
-* API
-* integrations
-* advanced analytics
-* priority support
+Future capabilities such as multi-outlet management, native printer bridges, advanced analytics,
+API access, and integrations should stay in roadmap docs until their product workflows are built.
 
 This gives you **two pricing dimensions**:
 

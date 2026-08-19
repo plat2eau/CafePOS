@@ -32,16 +32,11 @@ async function setTestCafeSubscriptionStatus(status: 'active' | 'disabled') {
       )
       values (
         $1,
-        'cafe_starter',
+        'starter',
         $2,
         case when $2 = 'disabled' then now() else null end,
         'Integration status gate test.'
       )
-      on conflict (cafe_id) do update
-      set status = excluded.status,
-          disabled_at = excluded.disabled_at,
-          notes = excluded.notes,
-          updated_at = now()
     `,
     [testCafeId, status]
   )
@@ -102,6 +97,54 @@ async function countTestCafeResource(table: string, predicate: string) {
   )
 
   return result.rows[0]?.count ?? 0
+}
+
+async function insertTestCafeSubscriptionSnapshot(input: {
+  planCode: string
+  startedAt: string
+  status: 'active' | 'disabled'
+}) {
+  await pool.query(
+    `
+      insert into public.cafe_subscriptions (
+        cafe_id,
+        plan_code,
+        status,
+        started_at,
+        current_period_starts_at,
+        disabled_at,
+        notes
+      )
+      values (
+        $1,
+        $2,
+        $3,
+        $4,
+        $4,
+        case when $3 = 'disabled' then $4::timestamptz else null end,
+        'Integration subscription history test.'
+      )
+    `,
+    [testCafeId, input.planCode, input.status, input.startedAt]
+  )
+}
+
+async function ensureActiveTablesAtLeast(targetCount: number, tableIdPrefix: string) {
+  const activeTables = await countTestCafeResource('tables', 'is_active = true')
+  const rowsNeeded = Math.max(0, targetCount - activeTables)
+
+  for (let index = 0; index < rowsNeeded; index += 1) {
+    await pool.query(
+      `
+        insert into public.tables (cafe_id, id, label, is_active)
+        values ($1, $2, $3, true)
+        on conflict (cafe_id, id) do update
+        set label = excluded.label,
+            is_active = true
+      `,
+      [testCafeId, `${tableIdPrefix}${index}`, `Downgrade Limit Table ${index + 1}`]
+    )
+  }
 }
 
 async function makeTestAdminOwner() {
@@ -277,6 +320,52 @@ describe('cafe status entitlement gate', () => {
       expect(response.statusCode).toBe(403)
       expect(response.json().error.message).toContain('active tables')
     } finally {
+      await app.close()
+    }
+  })
+
+  test('enforces lower table limits from the newest subscription after a downgrade', async () => {
+    const app = await buildTestApp()
+    const tablePrefix = 'downgrade-limit-table-'
+    const blockedTableId = 'downgrade-limit-blocked'
+
+    try {
+      await pool.query('delete from public.cafe_subscriptions where cafe_id = $1', [testCafeId])
+      await insertTestCafeSubscriptionSnapshot({
+        planCode: 'pro',
+        startedAt: '2026-08-01T00:00:00.000Z',
+        status: 'active'
+      })
+      await insertTestCafeSubscriptionSnapshot({
+        planCode: 'starter',
+        startedAt: '2026-08-02T00:00:00.000Z',
+        status: 'active'
+      })
+      await ensureActiveTablesAtLeast(10, tablePrefix)
+
+      const accessToken = await loginAdmin(app)
+      const response = await app.inject({
+        headers: adminHeaders(accessToken),
+        method: 'POST',
+        payload: {
+          id: blockedTableId,
+          label: 'Blocked Downgrade Limit Table'
+        },
+        url: '/admin/tables'
+      })
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().error.message).toContain('plan limit of 10 active tables')
+    } finally {
+      await pool.query(
+        `
+          delete from public.tables
+          where cafe_id = $1
+            and (id like $2 or id = $3)
+        `,
+        [testCafeId, `${tablePrefix}%`, blockedTableId]
+      )
+      await setTestCafeSubscriptionStatus('active')
       await app.close()
     }
   })

@@ -4,6 +4,7 @@ import type pg from 'pg'
 
 import type { CafeRequestContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { currentCafeSubscriptionJoinSql } from '../subscriptions/current-subscription.js'
 import {
   cafeFeatureDefinitions,
   getCafeFeatureDefinition,
@@ -59,8 +60,7 @@ export async function getCafeFeatureEntitlements(
         end as source
       from public.cafes
       cross join definitions
-      left join public.cafe_subscriptions as subscriptions
-        on subscriptions.cafe_id = cafes.id
+      ${currentCafeSubscriptionJoinSql}
       left join public.plans
         on plans.code = subscriptions.plan_code
       left join public.plan_feature_entitlements as plan_features

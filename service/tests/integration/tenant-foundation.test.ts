@@ -65,41 +65,92 @@ const tenantLocalUniqueIndexes = [
 
 type SubscriptionPlanExpectation = {
   is_active: boolean
+  max_active_menu_categories: number
+  max_active_menu_items: number
+  max_active_tables: number
+  max_staff_users: number
   monthly_service_session_limit: number
 }
 
-const subscriptionPlanExpectations: Record<string, SubscriptionPlanExpectation> = {
-  cafe_growth: {
-    is_active: true,
-    monthly_service_session_limit: 2000
-  },
-  cafe_pro: {
-    is_active: true,
-    monthly_service_session_limit: 5000
-  },
-  cafe_starter: {
-    is_active: true,
-    monthly_service_session_limit: 500
-  },
+const subscriptionPlanExpectations = {
   internal_demo: {
     is_active: true,
+    max_active_menu_categories: 16,
+    max_active_menu_items: 120,
+    max_active_tables: 30,
+    max_staff_users: 8,
+    monthly_service_session_limit: 500
+  },
+  pro: {
+    is_active: true,
+    max_active_menu_categories: 150,
+    max_active_menu_items: 1000,
+    max_active_tables: 100,
+    max_staff_users: 25,
+    monthly_service_session_limit: 5000
+  },
+  standard: {
+    is_active: true,
+    max_active_menu_categories: 50,
+    max_active_menu_items: 300,
+    max_active_tables: 30,
+    max_staff_users: 10,
+    monthly_service_session_limit: 2000
+  },
+  starter: {
+    is_active: true,
+    max_active_menu_categories: 20,
+    max_active_menu_items: 100,
+    max_active_tables: 10,
+    max_staff_users: 3,
     monthly_service_session_limit: 500
   },
   trial_starter: {
     is_active: true,
+    max_active_menu_categories: 12,
+    max_active_menu_items: 80,
+    max_active_tables: 20,
+    max_staff_users: 5,
     monthly_service_session_limit: 100
   }
-}
+} as const satisfies Record<string, SubscriptionPlanExpectation>
+type SubscriptionPlanCode = keyof typeof subscriptionPlanExpectations
 
 const planFeatureExpectations = {
-  advanced_analytics: false,
-  basic_reports: true,
-  csv_exports: true,
-  multi_outlet: false,
-  native_printer_bridge: false,
-  purchase_tracking: true,
-  tabs: true
+  internal_demo: {
+    basic_reports: true,
+    csv_exports: true,
+    purchase_tracking: true,
+    tabs: true
+  },
+  pro: {
+    basic_reports: true,
+    csv_exports: true,
+    purchase_tracking: true,
+    tabs: true
+  },
+  standard: {
+    basic_reports: true,
+    csv_exports: true,
+    purchase_tracking: true,
+    tabs: true
+  },
+  starter: {
+    basic_reports: true,
+    csv_exports: false,
+    purchase_tracking: true,
+    tabs: true
+  },
+  trial_starter: {
+    basic_reports: true,
+    csv_exports: false,
+    purchase_tracking: true,
+    tabs: true
+  }
 } as const
+const planFeatureKeys = ['basic_reports', 'csv_exports', 'purchase_tracking', 'tabs'] as const
+const retiredFeatureKeys = ['advanced_analytics', 'multi_outlet', 'native_printer_bridge'] as const
+const retiredPublicPlanCodes = ['cafe_starter', 'cafe_growth', 'cafe_pro'] as const
 
 const secondCafeId = '22222222-2222-4222-8222-222222222222'
 let testCafeId = ''
@@ -155,14 +206,25 @@ describe('tenant foundation data', () => {
     ])
   })
 
-  test('seeds canonical subscription plans without retired pilot rows', async () => {
+  test('seeds canonical subscription plans without retired public or pilot rows', async () => {
     const result = await pool.query<{
       code: string
       is_active: boolean
+      max_active_menu_categories: number
+      max_active_menu_items: number
+      max_active_tables: number
+      max_staff_users: number
       monthly_service_session_limit: number
     }>(
       `
-        select code, monthly_service_session_limit, is_active
+        select
+          code,
+          is_active,
+          max_staff_users,
+          max_active_tables,
+          max_active_menu_categories,
+          max_active_menu_items,
+          monthly_service_session_limit
         from public.plans
         where code = any($1::text[])
       `,
@@ -182,7 +244,7 @@ describe('tenant foundation data', () => {
         from public.plans
         where code = any($1::text[])
       `,
-      [['pilot_starter', 'pilot_growth']]
+      [[...retiredPublicPlanCodes, 'pilot_starter', 'pilot_growth']]
     )
 
     expect(retiredPlans.rows).toEqual([])
@@ -220,12 +282,50 @@ describe('tenant foundation data', () => {
     expect(result.rows).toEqual([])
   })
 
+  test('stores cafe subscriptions as immutable history rows', async () => {
+    const primaryKeyColumns = await pool.query<{ column_name: string }>(
+      `
+        select attributes.attname as column_name
+        from pg_constraint constraints
+        join unnest(constraints.conkey) with ordinality as keys(attnum, ordinality)
+          on true
+        join pg_attribute attributes
+          on attributes.attrelid = constraints.conrelid
+         and attributes.attnum = keys.attnum
+        where constraints.conrelid = 'public.cafe_subscriptions'::regclass
+          and constraints.contype = 'p'
+        order by keys.ordinality
+      `
+    )
+    const historyIndex = await pool.query<{ indexname: string }>(
+      `
+        select indexname
+        from pg_indexes
+        where schemaname = 'public'
+          and indexname = 'cafe_subscriptions_cafe_current_idx'
+      `
+    )
+
+    expect(primaryKeyColumns.rows.map((row) => row.column_name)).toEqual(['id'])
+    expect(historyIndex.rows).toEqual([{ indexname: 'cafe_subscriptions_cafe_current_idx' }])
+    await expect(
+      pool.query(
+        `
+          update public.cafe_subscriptions
+          set notes = notes
+          where cafe_id = $1
+        `,
+        [testCafeId]
+      )
+    ).rejects.toThrow(/immutable/)
+  })
+
   test('seeds canonical plan feature entitlements', async () => {
-    const planCodes = Object.keys(subscriptionPlanExpectations)
+    const planCodes = Object.keys(subscriptionPlanExpectations) as SubscriptionPlanCode[]
     const result = await pool.query<{
       enabled: boolean
-      feature_key: keyof typeof planFeatureExpectations
-      plan_code: string
+      feature_key: (typeof planFeatureKeys)[number]
+      plan_code: SubscriptionPlanCode
     }>(
       `
         select plan_code, feature_key, enabled
@@ -233,7 +333,7 @@ describe('tenant foundation data', () => {
         where plan_code = any($1::text[])
           and feature_key = any($2::text[])
       `,
-      [planCodes, Object.keys(planFeatureExpectations)]
+      [planCodes, planFeatureKeys]
     )
     const featuresByPlan = new Map<string, Record<string, boolean>>()
 
@@ -244,11 +344,33 @@ describe('tenant foundation data', () => {
       })
     }
 
-    expect(result.rows).toHaveLength(planCodes.length * Object.keys(planFeatureExpectations).length)
+    expect(result.rows).toHaveLength(planCodes.length * planFeatureKeys.length)
 
     for (const planCode of planCodes) {
-      expect(featuresByPlan.get(planCode)).toMatchObject(planFeatureExpectations)
+      expect(featuresByPlan.get(planCode)).toMatchObject(planFeatureExpectations[planCode])
     }
+  })
+
+  test('does not keep retired future-only feature gates', async () => {
+    const planRows = await pool.query<{ feature_key: string }>(
+      `
+        select distinct feature_key
+        from public.plan_feature_entitlements
+        where feature_key = any($1::text[])
+      `,
+      [retiredFeatureKeys]
+    )
+    const overrideRows = await pool.query<{ feature_key: string }>(
+      `
+        select distinct feature_key
+        from public.cafe_feature_entitlement_overrides
+        where feature_key = any($1::text[])
+      `,
+      [retiredFeatureKeys]
+    )
+
+    expect(planRows.rows).toEqual([])
+    expect(overrideRows.rows).toEqual([])
   })
 
   test('requires cafe ownership columns on business tables', async () => {

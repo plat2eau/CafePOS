@@ -26,20 +26,23 @@ The commercial "orders" quota means monthly service sessions, not individual ord
 - An out-order session is one `out_checks` row created in the billing period.
 - Additional submitted orders under an existing table session or out check do not consume another
   monthly service-session unit.
+- The grace threshold is computed as 120% of the monthly service-session limit and is where the
+  backend starts blocking new service sessions.
 
 The legacy `daily_order_soft_limit` columns were removed after the monthly service-session columns
 became the source of truth.
 
 ## Public Plans
 
-| Plan code | Public name | Best for | Monthly price | Annual price | Staff users | Active tables | Active menu categories | Active menu items | Monthly service session limit |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `cafe_starter` | Starter | Small cafes, tea shops, bakeries, and food trucks starting with QR/order management | Rs 799 | Rs 7,990 | 5 | 20 | 12 | 80 | 500 |
-| `cafe_growth` | Growth | Busy single-outlet cafes that need more staff, tables, and menu depth | Rs 1,499 | Rs 14,990 | 15 | 60 | 24 | 250 | 2,000 |
-| `cafe_pro` | Pro | High-volume single outlets needing hands-on onboarding and priority support | Rs 2,999 | Rs 29,990 | 35 | 120 | 40 | 600 | 5,000 |
+| Plan code | Public name | Best for | Original monthly price | Launch monthly price | Annual price | Staff users | Active tables | Active menu categories | Active menu items | Monthly service session limit | Grace/block threshold |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `starter` | Starter | Small cafes getting started with QR ordering, POS, billing, and basic reports | Rs 849 | Rs 559 | Rs 5,599 | 3 | 10 | 20 | 100 | 500 | 600 |
+| `standard` | Standard | Busy and growing cafes that need more capacity and CSV exports | Rs 1,349 | Rs 899 | Rs 8,899 | 10 | 30 | 50 | 300 | 2,000 | 2,400 |
+| `pro` | Pro | High-volume cafes and restaurants that need higher operational capacity | Rs 2,149 | Rs 1,449 | Rs 14,499 | 25 | 100 | 150 | 1,000 | 5,000 | 6,000 |
 
-Annual pricing is optional for founder-led pilots. The support operator may still keep a cafe on a
-monthly commercial arrangement while storing the same plan code in the product.
+The launch monthly prices are discounted founder-led prices. For the first few cafes and
+restaurants, the discounted price may be locked for 2 years and tracked manually in support notes
+until billing automation exists.
 
 These prices are base software subscription prices. They should leave commercial room for sales
 commissions, referral fees, assisted onboarding, hardware setup, payment gateway costs, and future
@@ -57,7 +60,7 @@ Trial extension is a manual support decision in Phase 05. Automated trial expiry
 
 ## Feature Packaging
 
-| Capability | Starter | Growth | Pro |
+| Capability | Starter | Standard | Pro |
 | --- | --- | --- | --- |
 | Browser POS/admin order desk | Included | Included | Included |
 | Guest QR ordering | Included | Included | Included |
@@ -67,27 +70,28 @@ Trial extension is a manual support decision in Phase 05. Automated trial expiry
 | Staff roles | Included up to limit | Included up to limit | Included up to limit |
 | Purchase tracking | Included | Included | Included |
 | Basic daily reports | Included | Included | Included |
-| CSV exports | Owner/admin only | Included | Included |
+| CSV exports | Not included | Included | Included |
 | Support response | Business-hours chat/email | Priority business-hours | Priority onboarding and rollout help |
 | Custom onboarding/import help | Not included | Limited manual help | Included by agreement |
-| Native printer bridge | Not included in V1 | Not included in V1 | Not included in V1 |
-| Multi-location | Not included in V1 | Not included in V1 | Not included in V1 |
 
 Keep feature gates simple in V1. The primary automated limits should be resource limits, not a
 maze of feature locks that makes support harder.
+Do not expose future-only capabilities such as native printer bridges, advanced analytics, or
+multi-location management as plan feature-access rows until their product workflows exist.
 
 ## Recommended Sales Motion
 
-Start with only two generally available paid choices:
+Start with two primary paid choices:
 
 1. Starter for small shops that mostly need QR ordering, order management, KOT/receipt pages, and
    basic owner setup.
-2. Growth for cafes that have a real floor, multiple staff accounts, a larger menu, and monthly
+2. Standard for cafes that have a real floor, multiple staff accounts, a larger menu, and monthly
    service-session volume.
 
-Use Pro as a founder-approved plan for larger single outlets, rollouts that need extra onboarding,
-or customers who would otherwise demand custom operational support. Do not publish Enterprise or
-multi-location pricing until Phase 08 has a documented multi-location path and real demand.
+Use Pro as a founder-approved plan for high-volume single outlets, rollouts that need extra
+onboarding, or customers who would otherwise demand custom operational support. Do not publish
+Enterprise or multi-location pricing until Phase 08 has a documented multi-location path and real
+demand.
 
 ## Commercial Margin and Commission Room
 
@@ -104,11 +108,11 @@ room for:
 
 Recommended guardrails:
 
-| Plan | List monthly price | Normal floor after discount | Commission room |
+| Plan | Original monthly price | Launch monthly price | Commission room |
 | --- | ---: | ---: | --- |
-| Starter | Rs 799 | Rs 599 | 10% of collected subscription |
-| Growth | Rs 1,499 | Rs 1,099 | 15% of collected subscription |
-| Pro | Rs 2,999 | Rs 2,199 | 20% of collected subscription, or a fixed deal amount |
+| Starter | Rs 849 | Rs 559 | 10% of collected subscription |
+| Standard | Rs 1,349 | Rs 899 | 15% of collected subscription |
+| Pro | Rs 2,149 | Rs 1,449 | 20% of collected subscription, or a fixed deal amount |
 
 For early pilots, prefer fixed monthly prices over per-order commissions. Cafes are sensitive to
 aggregator-style cuts, and CafePOS should remain easy to explain: subscription first, no surprise
@@ -129,6 +133,8 @@ commercial agreement or support notes until Phase 08 introduces a billing/custom
 
 - Upgrades can be applied immediately by support.
 - Downgrades should be scheduled for the next billing period or manual renewal date.
+- Subscription rows are immutable. A plan, trial, or status change inserts a new
+  `cafe_subscriptions` row; the previous row is treated as ended at the newer row's `started_at`.
 - A downgrade that would put the cafe over a hard resource limit should not delete data. It should
   block new creates until the cafe removes inactive staff, tables, categories, or menu items.
 - Existing orders, sessions, purchases, and historical reports must remain readable after any plan
@@ -141,9 +147,9 @@ commercial agreement or support notes until Phase 08 introduces a billing/custom
 Phase 05 seeds should create stable plan rows for:
 
 - `trial_starter`
-- `cafe_starter`
-- `cafe_growth`
-- `cafe_pro`
+- `starter`
+- `standard`
+- `pro`
 - `internal_demo`
 
 The entitlement service should treat staff, table, category, and menu item limits as hard mutation

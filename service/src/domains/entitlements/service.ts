@@ -4,6 +4,7 @@ import type pg from 'pg'
 
 import type { CafeRequestContext } from '../../infra/http/admin-auth.js'
 import type { Database } from '../../infra/postgres/pool.js'
+import { currentCafeSubscriptionJoinSql } from '../subscriptions/current-subscription.js'
 import { assertTenantHttpRateLimit } from './rate-limit.js'
 import {
   getCafeResourceCounts,
@@ -87,8 +88,7 @@ export async function getCafeLicenseState(
         plans.is_active as plan_is_active,
         subscriptions.status as subscription_status
       from public.cafes
-      left join public.cafe_subscriptions as subscriptions
-        on subscriptions.cafe_id = cafes.id
+      ${currentCafeSubscriptionJoinSql}
       left join public.plans on plans.code = subscriptions.plan_code
       where cafes.id = $1
       limit 1
