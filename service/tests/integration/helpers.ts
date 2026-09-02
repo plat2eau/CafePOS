@@ -143,13 +143,13 @@ export async function placeTableOrder(
   const session =
     input.sessionId && input.tableId
       ? {
-          orderIdentity: {
-            name: input.name ?? `Guest ${input.tableId}`,
-            phone: input.phone ?? `90000000${input.tableId.padStart(2, '0')}`
-          },
-          sessionId: input.sessionId,
-          tableId: input.tableId
-        }
+        orderIdentity: {
+          name: input.name ?? `Guest ${input.tableId}`,
+          phone: input.phone ?? `90000000${input.tableId.padStart(2, '0')}`
+        },
+        sessionId: input.sessionId,
+        tableId: input.tableId
+      }
       : await createTableSession(app, input)
 
   const response = await app.inject({

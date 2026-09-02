@@ -1,0 +1,4278 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CafePOS Fastify Service API",
+    "version": "0.1.0",
+    "description": "Generated from service/src route handlers, preHandlers, repository mappers, and shared Zod schemas on 2026-08-20. Operations marked with x-inferred rely on TypeScript/SQL inference because Fastify schemas are not registered at runtime."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4000",
+      "description": "Development service origin"
+    }
+  ],
+  "tags": [
+    { "name": "Health" },
+    { "name": "Auth" },
+    { "name": "Public Menu" },
+    { "name": "Guest Ordering" },
+    { "name": "Live" },
+    { "name": "Admin Live" },
+    { "name": "Cafe Settings" },
+    { "name": "Menu Management" },
+    { "name": "Staff" },
+    { "name": "Tabs and Out Checks" },
+    { "name": "Purchases" },
+    { "name": "Reporting" },
+    { "name": "Audit" },
+    { "name": "Media" },
+    { "name": "Support" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "operationId": "getHealth",
+        "summary": "Service health",
+        "responses": {
+          "200": {
+            "description": "Service is alive.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": ["Health"],
+        "operationId": "getReadiness",
+        "summary": "Database readiness",
+        "responses": {
+          "200": {
+            "description": "Database is reachable.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadinessResponse" }
+              }
+            }
+          },
+          "503": {
+            "description": "Database readiness check failed.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadinessResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/admin/me": {
+      "get": {
+        "tags": ["Auth"],
+        "operationId": "getAdminMe",
+        "summary": "Return current admin auth context",
+        "security": [{ "AdminBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Current admin context.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminMeResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/auth/admin/profile": {
+      "patch": {
+        "tags": ["Auth"],
+        "operationId": "updateAdminProfile",
+        "summary": "Update the current admin profile",
+        "security": [{ "AdminBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AdminProfileUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated admin auth context.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminProfileUpdateResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/auth/admin/login": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "loginAdmin",
+        "summary": "Create an admin session",
+        "description": "Rate limited to 10 requests per minute by Fastify route config.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AdminLoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated session.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminLoginResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/auth/admin/verify-session": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "verifyAdminSession",
+        "summary": "Verify an admin token pair",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AdminTokenPair" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session is valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminVerifySessionResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/auth/admin/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "refreshAdminSession",
+        "summary": "Refresh the current admin session",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AdminRefreshSessionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New access token for the same refresh token.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminLoginResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/auth/admin/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "logoutAdmin",
+        "summary": "Revoke submitted admin session token hashes",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AdminLogoutRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Submitted tokens revoked if present.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OkResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/auth/admin/cafe-context": {
+      "get": {
+        "tags": ["Auth"],
+        "operationId": "getAdminCafeContext",
+        "summary": "Resolve selected cafe context for the current admin",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Authenticated admin and selected cafe context.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthenticatedCafeContextResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/auth/admin/cafe-context/owner": {
+      "get": {
+        "tags": ["Auth"],
+        "operationId": "requireOwnerProbe",
+        "summary": "Probe owner role access",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/auth/admin/cafe-context/owner-admin": {
+      "get": {
+        "tags": ["Auth"],
+        "operationId": "requireOwnerAdminProbe",
+        "summary": "Probe owner/admin role access",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/menu/categories": {
+      "get": {
+        "tags": ["Public Menu"],
+        "operationId": "listPublicMenuCategories",
+        "summary": "List active public menu categories",
+        "parameters": [{ "$ref": "#/components/parameters/CafeSlugQuery" }],
+        "responses": {
+          "200": {
+            "description": "Active categories for the cafe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PublicMenuCategory" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        },
+        "x-cafepos-tenantIsolation": "Resolves query cafeSlug to cafes.id and filters menu_categories.cafe_id."
+      }
+    },
+    "/menu/items": {
+      "get": {
+        "tags": ["Public Menu"],
+        "operationId": "listPublicMenuItems",
+        "summary": "List available public menu items",
+        "parameters": [{ "$ref": "#/components/parameters/CafeSlugQuery" }],
+        "responses": {
+          "200": {
+            "description": "Available menu items for the cafe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PublicMenuItem" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        },
+        "x-cafepos-tenantIsolation": "Resolves query cafeSlug to cafes.id and filters menu_items.cafe_id."
+      }
+    },
+    "/menu/tables": {
+      "get": {
+        "tags": ["Public Menu"],
+        "operationId": "listPublicTables",
+        "summary": "List active public tables",
+        "parameters": [{ "$ref": "#/components/parameters/CafeSlugQuery" }],
+        "responses": {
+          "200": {
+            "description": "Active tables for the cafe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PublicTable" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        },
+        "x-cafepos-tenantIsolation": "Resolves query cafeSlug to cafes.id and filters tables.cafe_id."
+      }
+    },
+    "/c/{cafeSlug}/tables/{tableId}/ordering-page": {
+      "get": {
+        "tags": ["Guest Ordering"],
+        "operationId": "getTableOrderingPage",
+        "summary": "Load guest table ordering page data",
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeSlugPath" },
+          { "$ref": "#/components/parameters/TableIdPath" },
+          {
+            "name": "currentSessionId",
+            "in": "query",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "isAdminPreview",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["true", "false"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordering page data.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TableOrderingPageData" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        },
+        "x-cafepos-tenantIsolation": "Resolves cafeSlug to cafe_id, then filters tables, sessions, menu, orders, and settings by cafe_id."
+      }
+    },
+    "/c/{cafeSlug}/tables/{tableId}/sessions": {
+      "post": {
+        "tags": ["Guest Ordering"],
+        "operationId": "createOrRefreshTableSession",
+        "summary": "Create, refresh, or verify a table session",
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeSlugPath" },
+          { "$ref": "#/components/parameters/TableIdPath" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateOrRefreshTableSessionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session workflow result.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateOrRefreshTableSessionResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/c/{cafeSlug}/tables/{tableId}/sessions/restore": {
+      "post": {
+        "tags": ["Guest Ordering"],
+        "operationId": "restoreTableSession",
+        "summary": "Restore an active table session",
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeSlugPath" },
+          { "$ref": "#/components/parameters/TableIdPath" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RestoreTableSessionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Restored active session.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestoreTableSessionOkResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": {
+            "description": "Cafe or active session not found.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestoreTableSessionErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/c/{cafeSlug}/tables/{tableId}/service-requests": {
+      "post": {
+        "tags": ["Guest Ordering"],
+        "operationId": "createTableServiceRequest",
+        "summary": "Create a table service request",
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeSlugPath" },
+          { "$ref": "#/components/parameters/TableIdPath" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateTableServiceRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Service request workflow result.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SimpleWorkflowResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/c/{cafeSlug}/orders/table": {
+      "post": {
+        "tags": ["Guest Ordering"],
+        "operationId": "placeTableOrder",
+        "summary": "Place a guest table order",
+        "parameters": [{ "$ref": "#/components/parameters/CafeSlugPath" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PlaceTableOrderRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order workflow result.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlaceTableOrderResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/live/admin-ticket": {
+      "post": {
+        "tags": ["Live"],
+        "operationId": "createAdminLiveTicket",
+        "summary": "Create a one-use admin live WebSocket ticket",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Live ticket valid for 30 seconds.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LiveTicketResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/live/tables/{tableId}/ticket": {
+      "post": {
+        "tags": ["Live"],
+        "operationId": "createTableLiveTicket",
+        "summary": "Create a one-use table live WebSocket ticket",
+        "description": "Admin access uses bearer auth plus selected cafe. Guest access uses an active sessionId in the body.",
+        "security": [{ "AdminBearer": [] }, {}],
+        "parameters": [
+          { "$ref": "#/components/parameters/TableIdPath" },
+          { "$ref": "#/components/parameters/CafeIdHeader" }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TableLiveTicketRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Live ticket valid for 30 seconds.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LiveTicketResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        },
+        "x-inferred": "Guest tenant context is inferred from table_sessions.cafe_id for the active session."
+      }
+    },
+    "/live/admin": {
+      "get": {
+        "tags": ["Live"],
+        "operationId": "connectAdminLiveWebSocket",
+        "summary": "Connect admin live WebSocket",
+        "parameters": [{ "$ref": "#/components/parameters/LiveTicketQuery" }],
+        "responses": {
+          "101": { "description": "WebSocket upgrade. Server sends LiveEvent JSON frames." }
+        },
+        "x-websocket": true,
+        "x-websocket-events": { "$ref": "#/components/schemas/LiveEvent" }
+      }
+    },
+    "/live/tables/{tableId}": {
+      "get": {
+        "tags": ["Live"],
+        "operationId": "connectTableLiveWebSocket",
+        "summary": "Connect table live WebSocket",
+        "parameters": [
+          { "$ref": "#/components/parameters/TableIdPath" },
+          { "$ref": "#/components/parameters/LiveTicketQuery" }
+        ],
+        "responses": {
+          "101": { "description": "WebSocket upgrade. Server sends LiveEvent JSON frames." }
+        },
+        "x-websocket": true,
+        "x-websocket-events": { "$ref": "#/components/schemas/LiveEvent" }
+      }
+    },
+    "/admin/overview": {
+      "get": {
+        "tags": ["Admin Live"],
+        "operationId": "getAdminOverview",
+        "summary": "Get active admin operations overview",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Active sessions, orders, out checks, and service requests.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminOverviewResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        },
+        "x-cafepos-tenantIsolation": "Reads filter by request.cafe.cafeId; one-second cache is keyed by cafeId.",
+        "x-inferred": "Response schema inferred from SQL row mappers."
+      }
+    },
+    "/admin/orders": {
+      "post": {
+        "tags": ["Admin Live"],
+        "operationId": "createAdminOrder",
+        "summary": "Create an admin-entered table or out order",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AdminCreateOrderRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Admin order created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminCreateOrderResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        },
+        "x-inferred": "Request body is not Zod-validated in the route; schema inferred from createAdminOrder repository usage."
+      }
+    },
+    "/admin/tables/{tableId}/orders/{orderId}": {
+      "patch": {
+        "tags": ["Admin Live"],
+        "operationId": "updateTableOrderStatus",
+        "summary": "Update an order status for a specific table",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/TableIdPath" },
+          { "$ref": "#/components/parameters/OrderIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/OrderStatus" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MutationOkWithTableId" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/orders/{orderId}/status": {
+      "patch": {
+        "tags": ["Admin Live"],
+        "operationId": "updateOrderStatus",
+        "summary": "Update an order status",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/OrderIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/OrderStatus" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MutationOkWithTableId" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/orders/{orderId}/items/{itemId}": {
+      "patch": {
+        "tags": ["Admin Live"],
+        "operationId": "updateOrderItem",
+        "summary": "Decrement or remove an order item",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/OrderIdPath" },
+          { "$ref": "#/components/parameters/OrderItemIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/OrderItemAction" },
+        "responses": {
+          "200": {
+            "description": "Item mutation result.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OrderItemMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/tables/{tableId}/session": {
+      "delete": {
+        "tags": ["Admin Live"],
+        "operationId": "clearTableSession",
+        "summary": "Close an active table session",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/TableIdPath" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ClearTableSessionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/cafe-settings": {
+      "get": {
+        "tags": ["Cafe Settings"],
+        "operationId": "getCafeSettings",
+        "summary": "Get selected cafe settings",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Cafe settings.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CafeSettingsResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "patch": {
+        "tags": ["Cafe Settings"],
+        "operationId": "updateCafeSettings",
+        "summary": "Update selected cafe settings",
+        "description": "Owners can update all settings. Admin role calls preserve existing receipt, tax, service charge, registration, and UPI fields.",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateCafeSettingsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated cafe settings.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CafeSettingsResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/cafe-account": {
+      "get": {
+        "tags": ["Cafe Settings"],
+        "operationId": "getCafeAccount",
+        "summary": "Get selected cafe account and entitlement state",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Cafe account state.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CafeAccountResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/menu/categories": {
+      "get": {
+        "tags": ["Menu Management"],
+        "operationId": "listAdminMenuCategories",
+        "summary": "List selected cafe menu categories",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Menu categories.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminMenuCategoriesResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Menu Management"],
+        "operationId": "createMenuCategory",
+        "summary": "Create a menu category",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": { "$ref": "#/components/requestBodies/MenuCategory" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MenuCategoryMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/menu/categories/order": {
+      "patch": {
+        "tags": ["Menu Management"],
+        "operationId": "reorderMenuCategories",
+        "summary": "Reorder menu categories",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuCategoryOrderRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/menu/categories/{categoryId}": {
+      "patch": {
+        "tags": ["Menu Management"],
+        "operationId": "updateMenuCategory",
+        "summary": "Update a menu category",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/CategoryIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/MenuCategory" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MenuCategoryMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/menu/categories/{categoryId}/status": {
+      "patch": {
+        "tags": ["Menu Management"],
+        "operationId": "updateMenuCategoryStatus",
+        "summary": "Activate or deactivate a menu category",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/CategoryIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/MenuCategoryStatus" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MenuCategoryMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/menu/items": {
+      "get": {
+        "tags": ["Menu Management"],
+        "operationId": "listAdminMenuItems",
+        "summary": "List selected cafe menu items",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Menu items.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminMenuItemsResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Menu Management"],
+        "operationId": "createMenuItem",
+        "summary": "Create a menu item",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": { "$ref": "#/components/requestBodies/MenuItem" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MenuItemMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/menu/items/order": {
+      "patch": {
+        "tags": ["Menu Management"],
+        "operationId": "reorderMenuItems",
+        "summary": "Reorder menu items or move one item to a new category",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MenuItemOrderRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/menu/items/{itemId}": {
+      "patch": {
+        "tags": ["Menu Management"],
+        "operationId": "updateMenuItem",
+        "summary": "Update a menu item",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/MenuItemIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/MenuItem" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MenuItemMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/menu/items/{itemId}/availability": {
+      "patch": {
+        "tags": ["Menu Management"],
+        "operationId": "updateMenuItemAvailability",
+        "summary": "Set menu item availability",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/MenuItemIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/MenuItemAvailability" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/MenuItemMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/tables": {
+      "get": {
+        "tags": ["Menu Management"],
+        "operationId": "listAdminTables",
+        "summary": "List selected cafe tables",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Tables.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminTablesResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Menu Management"],
+        "operationId": "createTable",
+        "summary": "Create a table",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": { "$ref": "#/components/requestBodies/Table" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/TableMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/tables/{tableId}": {
+      "patch": {
+        "tags": ["Menu Management"],
+        "operationId": "updateTable",
+        "summary": "Update a table label",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/TableIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/Table" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/TableMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/tables/{tableId}/status": {
+      "patch": {
+        "tags": ["Menu Management"],
+        "operationId": "updateTableStatus",
+        "summary": "Activate or deactivate a table",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/TableIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/TableStatus" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/TableMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/staff": {
+      "get": {
+        "tags": ["Staff"],
+        "operationId": "listStaff",
+        "summary": "List selected cafe staff memberships",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Staff memberships.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminStaffMembersResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Staff"],
+        "operationId": "inviteStaff",
+        "summary": "Grant cafe access to an existing admin user",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StaffInviteRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/StaffMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/staff/users": {
+      "post": {
+        "tags": ["Staff"],
+        "operationId": "createStaffUser",
+        "summary": "Create an admin user and grant cafe access",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StaffCreateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/StaffMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/staff/{membershipId}/role": {
+      "patch": {
+        "tags": ["Staff"],
+        "operationId": "updateStaffRole",
+        "summary": "Update staff role",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/MembershipIdPath" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StaffRoleRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/StaffMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/staff/{membershipId}/status": {
+      "patch": {
+        "tags": ["Staff"],
+        "operationId": "updateStaffStatus",
+        "summary": "Update staff membership status",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/MembershipIdPath" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StaffStatusRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/StaffMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/tabs": {
+      "get": {
+        "tags": ["Tabs and Out Checks"],
+        "operationId": "listTabs",
+        "summary": "List active tab accounts",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Tab summaries.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminTabsData" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Tabs and Out Checks"],
+        "operationId": "createTab",
+        "summary": "Create a tab account",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateTabRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created tab.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateTabResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/tabs/{tabId}": {
+      "get": {
+        "tags": ["Tabs and Out Checks"],
+        "operationId": "getTabDetail",
+        "summary": "Get tab account detail",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/TabIdPath" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tab detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminTabDetailData" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/tabs/{tabId}/payments": {
+      "post": {
+        "tags": ["Tabs and Out Checks"],
+        "operationId": "addTabPayment",
+        "summary": "Record a tab payment",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/TabIdPath" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AddTabPaymentRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded payment.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AddTabPaymentResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/tables/{tableId}/session/{sessionId}/transfer-to-tab": {
+      "post": {
+        "tags": ["Tabs and Out Checks"],
+        "operationId": "transferTableSessionToTab",
+        "summary": "Transfer a table session balance to a tab",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/TableIdPath" },
+          { "$ref": "#/components/parameters/SessionIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/TransferToTab" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/out-checks/{outCheckId}/receipt": {
+      "get": {
+        "tags": ["Tabs and Out Checks"],
+        "operationId": "getOutCheckReceipt",
+        "summary": "Get out-check receipt orders",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/OutCheckIdPath" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Out-check receipt.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OutCheckReceiptResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
+    "/admin/out-checks/{outCheckId}/close": {
+      "post": {
+        "tags": ["Tabs and Out Checks"],
+        "operationId": "closeOutCheck",
+        "summary": "Close an out check",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/OutCheckIdPath" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/out-checks/{outCheckId}/transfer-to-tab": {
+      "post": {
+        "tags": ["Tabs and Out Checks"],
+        "operationId": "transferOutCheckToTab",
+        "summary": "Transfer an out-check balance to a tab",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/OutCheckIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/TransferToTab" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/vendors": {
+      "get": {
+        "tags": ["Purchases"],
+        "operationId": "listVendors",
+        "summary": "List selected cafe vendors",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Vendor list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Vendor" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Purchases"],
+        "operationId": "createVendor",
+        "summary": "Create a vendor",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VendorRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created vendor.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VendorMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/vendors/{vendorId}": {
+      "patch": {
+        "tags": ["Purchases"],
+        "operationId": "updateVendorStatus",
+        "summary": "Set vendor active status",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/VendorIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/Status" },
+        "responses": {
+          "200": {
+            "description": "Updated vendor.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VendorMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/purchase-items": {
+      "get": {
+        "tags": ["Purchases"],
+        "operationId": "listPurchaseItems",
+        "summary": "List selected cafe purchase items",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "responses": {
+          "200": {
+            "description": "Purchase item list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PurchaseItem" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Purchases"],
+        "operationId": "createPurchaseItem",
+        "summary": "Create a purchase item",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PurchaseItemRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created purchase item.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PurchaseItemMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/purchase-items/{itemId}": {
+      "patch": {
+        "tags": ["Purchases"],
+        "operationId": "updatePurchaseItemStatus",
+        "summary": "Set purchase item active status",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/PurchaseItemIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/Status" },
+        "responses": {
+          "200": {
+            "description": "Updated purchase item.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PurchaseItemMutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/purchases": {
+      "get": {
+        "tags": ["Purchases"],
+        "operationId": "listPurchases",
+        "summary": "List recent purchases",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1 },
+            "description": "Invalid or missing values default to 50."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Purchase" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Purchases"],
+        "operationId": "createPurchase",
+        "summary": "Create a purchase",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdHeader" }],
+        "requestBody": { "$ref": "#/components/requestBodies/PurchasePayloadWrapper" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/PurchaseMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/purchases-data": {
+      "get": {
+        "tags": ["Purchases"],
+        "operationId": "getPurchasesData",
+        "summary": "Get purchases screen data",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1 },
+            "description": "Invalid or missing values default to 1."
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "description": "Invalid or missing values default to 25; values above 100 are clamped."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vendors, purchase items, and paginated purchases.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PurchasesDataResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/purchases/{purchaseId}": {
+      "patch": {
+        "tags": ["Purchases"],
+        "operationId": "updatePurchase",
+        "summary": "Update a purchase",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/PurchaseIdPath" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/PurchasePayloadWrapper" },
+        "responses": {
+          "200": { "$ref": "#/components/responses/PurchaseMutation" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "tags": ["Purchases"],
+        "operationId": "deletePurchase",
+        "summary": "Delete a purchase",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/PurchaseIdPath" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/PurchaseMutation" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/admin/dashboard": {
+      "get": {
+        "tags": ["Reporting"],
+        "operationId": "getAdminDashboard",
+        "summary": "Get dashboard metrics and orders",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/FromTimestampQuery" },
+          { "$ref": "#/components/parameters/ToTimestampQuery" },
+          { "$ref": "#/components/parameters/TimezoneQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard data.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminDashboardResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        },
+        "x-inferred": "Invalid date/timezone query values fall back instead of returning 400."
+      }
+    },
+    "/admin/reports/daily-sales": {
+      "get": {
+        "tags": ["Reporting"],
+        "operationId": "getDailySalesReport",
+        "summary": "Get daily sales totals",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/DateQuery" },
+          { "$ref": "#/components/parameters/TimezoneQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daily sales report.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DailySalesReportResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/reports/item-sales": {
+      "get": {
+        "tags": ["Reporting"],
+        "operationId": "getItemSalesReport",
+        "summary": "Get item sales report",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/DateQuery" },
+          { "$ref": "#/components/parameters/TimezoneQuery" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item sales report.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ItemSalesReportResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/exports/orders.csv": {
+      "get": {
+        "tags": ["Reporting"],
+        "operationId": "exportOrdersCsv",
+        "summary": "Export orders as CSV",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/FromTimestampQuery" },
+          { "$ref": "#/components/parameters/ToTimestampQuery" },
+          { "$ref": "#/components/parameters/TimezoneQuery" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Csv" },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
+    "/admin/exports/purchases.csv": {
+      "get": {
+        "tags": ["Reporting"],
+        "operationId": "exportPurchasesCsv",
+        "summary": "Export purchases as CSV",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/FromTimestampQuery" },
+          { "$ref": "#/components/parameters/ToTimestampQuery" },
+          { "$ref": "#/components/parameters/TimezoneQuery" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Csv" },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
+    "/admin/exports/tabs.csv": {
+      "get": {
+        "tags": ["Reporting"],
+        "operationId": "exportTabsCsv",
+        "summary": "Export tabs as CSV",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          { "$ref": "#/components/parameters/FromTimestampQuery" },
+          { "$ref": "#/components/parameters/ToTimestampQuery" },
+          { "$ref": "#/components/parameters/TimezoneQuery" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Csv" },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
+    "/admin/schema-readiness": {
+      "get": {
+        "tags": ["Reporting"],
+        "operationId": "getSchemaReadiness",
+        "summary": "Run global schema readiness checks",
+        "security": [{ "AdminBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Readiness check results; individual failures are embedded.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SchemaReadinessResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        },
+        "x-cafepos-tenantIsolation": "Global diagnostic route; not cafe-scoped."
+      }
+    },
+    "/admin/audit-logs": {
+      "get": {
+        "tags": ["Audit"],
+        "operationId": "listAuditLogs",
+        "summary": "List selected cafe audit log events",
+        "security": [{ "AdminBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/CafeIdHeader" },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Base64url JSON cursor from nextCursor."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200 },
+            "description": "Invalid values default to 100; values are clamped 1..200."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit events.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuditLogListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MissingCafeContext" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/media/images": {
+      "post": {
+        "tags": ["Media"],
+        "operationId": "uploadAdminMediaImage",
+        "summary": "Upload an image to media storage",
+        "security": [{ "AdminBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": { "$ref": "#/components/schemas/MediaImageUploadRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Uploaded image.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MediaImageUploadResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MediaBadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/MediaForbidden" },
+          "500": { "$ref": "#/components/responses/MediaStorageNotConfigured" },
+          "502": { "$ref": "#/components/responses/MediaUploadFailed" }
+        },
+        "x-inferred": "Multipart file field name is not enforced by code; request.file() accepts the first file part."
+      }
+    },
+    "/support/cafes": {
+      "get": {
+        "tags": ["Support"],
+        "operationId": "listSupportCafes",
+        "summary": "List cafes for support console",
+        "security": [{ "SupportKey": [] }],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/SupportCafeStatus" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Support cafe list.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SupportCafeListResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/support/cafes/{cafeId}": {
+      "get": {
+        "tags": ["Support"],
+        "operationId": "getSupportCafe",
+        "summary": "Get support cafe detail",
+        "security": [{ "SupportKey": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdPath" }],
+        "responses": {
+          "200": {
+            "description": "Support cafe detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SupportCafeDetail" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/support/cafes/{cafeId}/subscription": {
+      "patch": {
+        "tags": ["Support"],
+        "operationId": "updateSupportCafeSubscription",
+        "summary": "Update support-managed cafe subscription",
+        "security": [{ "SupportKey": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdPath" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateSupportSubscriptionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated support cafe detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SupportCafeDetail" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/support/trials/expire-due": {
+      "post": {
+        "tags": ["Support"],
+        "operationId": "expireDueTrials",
+        "summary": "Expire due trial subscriptions",
+        "security": [{ "SupportKey": [] }],
+        "responses": {
+          "200": {
+            "description": "Expired trial summary.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ExpireDueTrialsResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/support/cafes/{cafeId}/entitlements": {
+      "patch": {
+        "tags": ["Support"],
+        "operationId": "updateSupportCafeEntitlements",
+        "summary": "Update support entitlement overrides",
+        "security": [{ "SupportKey": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdPath" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateSupportEntitlementsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated support cafe detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SupportCafeDetail" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/support/cafes/{cafeId}/customer-success": {
+      "patch": {
+        "tags": ["Support"],
+        "operationId": "updateSupportCustomerSuccess",
+        "summary": "Update support customer success state",
+        "security": [{ "SupportKey": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/CafeIdPath" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateCustomerSuccessRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated support cafe detail.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SupportCafeDetail" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AdminBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque admin access token"
+      },
+      "SupportKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-cafepos-support-key"
+      }
+    },
+    "parameters": {
+      "CafeIdHeader": {
+        "name": "x-cafepos-cafe-id",
+        "in": "header",
+        "required": false,
+        "schema": { "type": "string", "format": "uuid" },
+        "description": "Selected cafe id. Required for cafe-scoped admin routes unless the token has exactly one active cafe and auth.activeCafe is populated."
+      },
+      "CafeSlugQuery": {
+        "name": "cafeSlug",
+        "in": "query",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "CafeSlugPath": {
+        "name": "cafeSlug",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "CafeIdPath": {
+        "name": "cafeId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "TableIdPath": {
+        "name": "tableId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "SessionIdPath": {
+        "name": "sessionId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "OrderIdPath": {
+        "name": "orderId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "OrderItemIdPath": {
+        "name": "itemId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "CategoryIdPath": {
+        "name": "categoryId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "MenuItemIdPath": {
+        "name": "itemId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1 }
+      },
+      "MembershipIdPath": {
+        "name": "membershipId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "TabIdPath": {
+        "name": "tabId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "OutCheckIdPath": {
+        "name": "outCheckId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "VendorIdPath": {
+        "name": "vendorId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "PurchaseItemIdPath": {
+        "name": "itemId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "PurchaseIdPath": {
+        "name": "purchaseId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "LiveTicketQuery": {
+        "name": "ticket",
+        "in": "query",
+        "required": true,
+        "schema": { "type": "string", "minLength": 24 }
+      },
+      "FromTimestampQuery": {
+        "name": "from",
+        "in": "query",
+        "schema": { "oneOf": [{ "type": "integer" }, { "type": "string" }] },
+        "description": "Unix seconds or milliseconds. Invalid values cause dashboard/export helpers to fall back."
+      },
+      "ToTimestampQuery": {
+        "name": "to",
+        "in": "query",
+        "schema": { "oneOf": [{ "type": "integer" }, { "type": "string" }] },
+        "description": "Unix seconds or milliseconds. Invalid values cause dashboard/export helpers to fall back."
+      },
+      "TimezoneQuery": {
+        "name": "timezone",
+        "in": "query",
+        "schema": { "type": "string" },
+        "description": "IANA timezone. Invalid values fall back to Asia/Kolkata."
+      },
+      "DateQuery": {
+        "name": "date",
+        "in": "query",
+        "schema": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "description": "Business date. Invalid or missing values fall back to the current business date."
+      }
+    },
+    "requestBodies": {
+      "OrderStatus": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/OrderStatusRequest" }
+          }
+        }
+      },
+      "OrderItemAction": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/OrderItemActionRequest" }
+          }
+        }
+      },
+      "MenuCategory": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MenuCategoryRequest" }
+          }
+        }
+      },
+      "MenuCategoryStatus": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MenuCategoryStatusRequest" }
+          }
+        }
+      },
+      "MenuItem": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MenuItemRequest" }
+          }
+        }
+      },
+      "MenuItemAvailability": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MenuItemAvailabilityRequest" }
+          }
+        }
+      },
+      "Table": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/TableRequest" }
+          }
+        }
+      },
+      "TableStatus": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/TableStatusRequest" }
+          }
+        }
+      },
+      "TransferToTab": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/TransferToTabRequest" }
+          }
+        }
+      },
+      "Status": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/StatusRequest" }
+          }
+        }
+      },
+      "PurchasePayloadWrapper": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/PurchasePayloadWrapper" }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Ok": {
+        "description": "Successful mutation.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/OkResponse" }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Invalid request or domain validation failure.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ServiceErrorResponse" }
+          }
+        }
+      },
+      "MissingCafeContext": {
+        "description": "Active cafe selection is required.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ServiceErrorResponse" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing, invalid, or expired credential.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ServiceErrorResponse" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Membership, role, plan, license, feature, or status gate failed.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ServiceErrorResponse" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found or support console disabled.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ServiceErrorResponse" }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Uniqueness or state conflict.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ServiceErrorResponse" }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Tenant, route, ticket, or connection limit exceeded.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ServiceErrorResponse" }
+          }
+        }
+      },
+      "InternalServerError": {
+        "description": "Unhandled server error.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ServiceErrorResponse" }
+          }
+        }
+      },
+      "Csv": {
+        "description": "CSV export.",
+        "content": {
+          "text/csv; charset=utf-8": {
+            "schema": { "type": "string" }
+          },
+          "text/csv": {
+            "schema": { "type": "string" }
+          }
+        }
+      },
+      "MutationOkWithTableId": {
+        "description": "Mutation succeeded.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MutationOkWithTableId" }
+          }
+        }
+      },
+      "MenuCategoryMutation": {
+        "description": "Menu category mutation succeeded.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MenuCategoryMutationResponse" }
+          }
+        }
+      },
+      "MenuItemMutation": {
+        "description": "Menu item mutation succeeded.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MenuItemMutationResponse" }
+          }
+        }
+      },
+      "TableMutation": {
+        "description": "Table mutation succeeded.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/TableMutationResponse" }
+          }
+        }
+      },
+      "StaffMutation": {
+        "description": "Staff membership mutation succeeded.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/StaffMembershipMutationResponse" }
+          }
+        }
+      },
+      "PurchaseMutation": {
+        "description": "Purchase mutation succeeded.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/PurchaseMutationResponse" }
+          }
+        }
+      },
+      "MediaBadRequest": {
+        "description": "Media upload validation failed.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MediaErrorResponse" }
+          }
+        }
+      },
+      "MediaForbidden": {
+        "description": "Media upload role gate failed.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MediaErrorResponse" }
+          }
+        }
+      },
+      "MediaStorageNotConfigured": {
+        "description": "Supabase media upload configuration is missing.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MediaErrorResponse" }
+          }
+        }
+      },
+      "MediaUploadFailed": {
+        "description": "Storage provider upload failed.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MediaErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "OkResponse": {
+        "type": "object",
+        "required": ["ok"],
+        "properties": { "ok": { "const": true } },
+        "additionalProperties": true
+      },
+      "ServiceErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Usually a shared code such as bad_request, unauthorized, forbidden, not_found, conflict, request_error, internal_server_error, or service_unavailable. Mutation routes may return domain-specific strings."
+              },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": ["ok", "service", "uptimeSeconds", "timestamp"],
+        "properties": {
+          "ok": { "const": true },
+          "service": { "const": "cafepos-service" },
+          "uptimeSeconds": { "type": "integer", "minimum": 0 },
+          "timestamp": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ReadinessResponse": {
+        "type": "object",
+        "required": ["ok", "database", "service", "timestamp"],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "database": { "type": "string", "enum": ["reachable", "unreachable"] },
+          "service": { "const": "cafepos-service" },
+          "timestamp": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CafeStatus": {
+        "type": "string",
+        "enum": ["setup", "trialing", "active", "past_due", "disabled"]
+      },
+      "CafeMembershipRole": {
+        "type": "string",
+        "enum": ["owner", "admin", "staff"]
+      },
+      "CafeMembershipStatus": {
+        "type": "string",
+        "enum": ["invited", "active", "deactivated"]
+      },
+      "CafeColorScheme": {
+        "type": "string",
+        "enum": [
+          "cafepos-house",
+          "jade-counter",
+          "saffron-ledger",
+          "rose-cardamom",
+          "coastal-blue",
+          "fig-olive",
+          "pistachio-cream",
+          "charcoal-copper",
+          "ink-porcelain"
+        ]
+      },
+      "CafeSummary": {
+        "type": "object",
+        "required": ["id", "slug", "name", "status"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "slug": { "type": "string" },
+          "name": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/CafeStatus" },
+          "logoUrl": { "type": ["string", "null"] },
+          "logoLightUrl": { "type": ["string", "null"] },
+          "logoDarkUrl": { "type": ["string", "null"] },
+          "lightColorScheme": { "$ref": "#/components/schemas/CafeColorScheme" },
+          "darkColorScheme": { "$ref": "#/components/schemas/CafeColorScheme" },
+          "planCode": { "type": ["string", "null"] },
+          "planIsActive": { "type": ["boolean", "null"] },
+          "planName": { "type": ["string", "null"] }
+        },
+        "additionalProperties": true
+      },
+      "CafeMembershipSummary": {
+        "type": "object",
+        "required": ["membershipId", "cafe", "role", "status"],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "cafe": { "$ref": "#/components/schemas/CafeSummary" },
+          "role": { "$ref": "#/components/schemas/CafeMembershipRole" },
+          "status": { "$ref": "#/components/schemas/CafeMembershipStatus" }
+        }
+      },
+      "SelectedCafeSummary": {
+        "allOf": [
+          { "$ref": "#/components/schemas/CafeSummary" },
+          {
+            "type": "object",
+            "required": ["membershipId", "role", "membershipStatus"],
+            "properties": {
+              "membershipId": { "type": "string", "format": "uuid" },
+              "role": { "$ref": "#/components/schemas/CafeMembershipRole" },
+              "membershipStatus": { "$ref": "#/components/schemas/CafeMembershipStatus" }
+            }
+          }
+        ]
+      },
+      "AdminAuthContext": {
+        "type": "object",
+        "required": ["userId", "email", "profile"],
+        "properties": {
+          "userId": { "type": "string", "format": "uuid" },
+          "email": { "type": "string", "format": "email" },
+          "profile": {
+            "type": "object",
+            "required": ["user_id", "display_name", "avatar_url", "created_at"],
+            "properties": {
+              "user_id": { "type": "string", "format": "uuid" },
+              "display_name": { "type": ["string", "null"] },
+              "avatar_url": { "type": ["string", "null"] },
+              "created_at": { "type": "string" }
+            }
+          },
+          "memberships": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CafeMembershipSummary" }
+          },
+          "activeCafe": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/SelectedCafeSummary" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "CafeRequestContext": {
+        "type": "object",
+        "required": ["requestId", "userId", "cafeId", "role", "membershipId", "membershipStatus"],
+        "properties": {
+          "requestId": { "type": "string" },
+          "userId": { "type": "string", "format": "uuid" },
+          "cafeId": { "type": "string", "format": "uuid" },
+          "role": { "$ref": "#/components/schemas/CafeMembershipRole" },
+          "membershipId": { "type": "string", "format": "uuid" },
+          "membershipStatus": { "$ref": "#/components/schemas/CafeMembershipStatus" }
+        }
+      },
+      "AdminTokenPair": {
+        "type": "object",
+        "required": ["accessToken", "refreshToken"],
+        "properties": {
+          "accessToken": { "type": "string", "minLength": 32 },
+          "refreshToken": { "type": "string", "minLength": 32 }
+        }
+      },
+      "AdminLoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 320 },
+          "password": { "type": "string", "minLength": 8, "maxLength": 256 }
+        }
+      },
+      "AdminLoginResponse": {
+        "type": "object",
+        "required": ["ok", "auth", "session"],
+        "properties": {
+          "ok": { "const": true },
+          "auth": { "$ref": "#/components/schemas/AdminAuthContext" },
+          "session": { "$ref": "#/components/schemas/AdminTokenPair" }
+        }
+      },
+      "AdminVerifySessionResponse": {
+        "type": "object",
+        "required": ["ok", "auth"],
+        "properties": {
+          "ok": { "const": true },
+          "auth": { "$ref": "#/components/schemas/AdminAuthContext" }
+        }
+      },
+      "AdminMeResponse": {
+        "type": "object",
+        "required": ["ok", "auth"],
+        "properties": {
+          "ok": { "const": true },
+          "auth": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/AdminAuthContext" },
+              { "type": "null" }
+            ]
+          }
+        }
+      },
+      "AdminRefreshSessionRequest": {
+        "type": "object",
+        "required": ["refreshToken"],
+        "properties": {
+          "refreshToken": { "type": "string", "minLength": 32 }
+        }
+      },
+      "AdminLogoutRequest": {
+        "type": "object",
+        "properties": {
+          "accessToken": { "type": "string", "minLength": 32 },
+          "refreshToken": { "type": "string", "minLength": 32 }
+        }
+      },
+      "AdminProfileUpdateRequest": {
+        "type": "object",
+        "required": ["displayName", "email", "avatarUrl", "currentPassword", "newPassword"],
+        "properties": {
+          "displayName": { "type": ["string", "null"], "maxLength": 120 },
+          "email": { "type": "string", "format": "email", "maxLength": 320 },
+          "avatarUrl": { "type": ["string", "null"], "maxLength": 500 },
+          "currentPassword": { "type": ["string", "null"], "maxLength": 256 },
+          "newPassword": { "type": ["string", "null"], "minLength": 8, "maxLength": 256 }
+        },
+        "description": "When newPassword is provided, currentPassword is required."
+      },
+      "AdminProfileUpdateResponse": {
+        "$ref": "#/components/schemas/AdminVerifySessionResponse"
+      },
+      "AuthenticatedCafeContextResponse": {
+        "type": "object",
+        "required": ["ok", "auth", "cafe"],
+        "properties": {
+          "ok": { "const": true },
+          "auth": { "$ref": "#/components/schemas/AdminAuthContext" },
+          "cafe": { "$ref": "#/components/schemas/CafeRequestContext" }
+        }
+      },
+      "ImageUrl": {
+        "type": ["string", "null"],
+        "maxLength": 500,
+        "description": "Empty string or app-relative, http, or https URL in Zod input; response values are string/null."
+      },
+      "PublicReceiptSettings": {
+        "type": "object",
+        "required": ["name", "address", "phone", "receiptHeader", "receiptFooter", "upiId", "taxPercentage", "serviceChargePercentage", "taxRegistrationLabel", "taxRegistrationNumber"],
+        "properties": {
+          "name": { "type": "string" },
+          "address": { "type": ["string", "null"] },
+          "phone": { "type": ["string", "null"] },
+          "logoUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "logoLightUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "logoDarkUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "lightColorScheme": { "$ref": "#/components/schemas/CafeColorScheme" },
+          "darkColorScheme": { "$ref": "#/components/schemas/CafeColorScheme" },
+          "receiptHeader": { "type": ["string", "null"] },
+          "receiptFooter": { "type": ["string", "null"] },
+          "upiId": { "type": ["string", "null"] },
+          "taxPercentage": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "serviceChargePercentage": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "taxRegistrationLabel": { "type": ["string", "null"] },
+          "taxRegistrationNumber": { "type": ["string", "null"] }
+        }
+      },
+      "MenuItemDietType": {
+        "type": "string",
+        "enum": ["veg", "egg", "non-veg"]
+      },
+      "PublicMenuCategory": {
+        "type": "object",
+        "required": ["id", "name", "sort_order"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "sort_order": { "type": "integer" }
+        }
+      },
+      "PublicMenuItem": {
+        "type": "object",
+        "required": ["id", "category_id", "name", "price_cents", "is_available", "sort_order"],
+        "properties": {
+          "id": { "type": "string" },
+          "category_id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "diet_type": {
+            "oneOf": [{ "$ref": "#/components/schemas/MenuItemDietType" }, { "type": "null" }]
+          },
+          "image_url": { "$ref": "#/components/schemas/ImageUrl" },
+          "price_cents": { "type": "integer" },
+          "half_price_cents": { "type": ["integer", "null"] },
+          "full_price_cents": { "type": ["integer", "null"] },
+          "is_available": { "type": "boolean" },
+          "sort_order": { "type": "integer" },
+          "created_at": { "type": "string" },
+          "updated_at": { "type": "string" }
+        },
+        "additionalProperties": true
+      },
+      "PublicTable": {
+        "type": "object",
+        "required": ["id", "label", "is_active"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "TableOrderIdentity": {
+        "type": "object",
+        "required": ["name", "phone"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "phone": { "type": "string", "pattern": "^\\d{10}$" }
+        }
+      },
+      "RequestedTableOrderItem": {
+        "type": "object",
+        "required": ["itemId", "quantity", "portion"],
+        "properties": {
+          "itemId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 99 },
+          "portion": { "type": ["string", "null"], "enum": ["half", "full", null] }
+        }
+      },
+      "CreateOrRefreshTableSessionRequest": {
+        "type": "object",
+        "required": ["orderIdentity"],
+        "properties": {
+          "currentSessionId": { "type": "string", "format": "uuid" },
+          "orderIdentity": { "$ref": "#/components/schemas/TableOrderIdentity" },
+          "providedPin": { "type": "string", "pattern": "^\\d{4}$" }
+        }
+      },
+      "CreateOrRefreshTableSessionResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["ok", "sessionId", "outcome"],
+            "properties": {
+              "ok": { "const": true },
+              "sessionId": { "type": "string", "format": "uuid" },
+              "outcome": { "type": "string", "enum": ["created", "refreshed_current", "verified_existing"] }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["ok", "message"],
+            "properties": {
+              "ok": { "const": false },
+              "message": { "type": "string" }
+            }
+          }
+        ]
+      },
+      "RestoreTableSessionRequest": {
+        "type": "object",
+        "required": ["sessionId"],
+        "properties": {
+          "sessionId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "RestoreTableSessionOkResponse": {
+        "type": "object",
+        "required": ["ok", "session"],
+        "properties": {
+          "ok": { "const": true },
+          "session": {
+            "type": "object",
+            "required": ["id", "guest_name", "guest_phone"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "guest_name": { "type": "string" },
+              "guest_phone": { "type": ["string", "null"] }
+            }
+          }
+        }
+      },
+      "RestoreTableSessionErrorResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ServiceErrorResponse" },
+          {
+            "type": "object",
+            "required": ["ok"],
+            "properties": { "ok": { "const": false } }
+          }
+        ]
+      },
+      "CreateTableServiceRequest": {
+        "type": "object",
+        "required": ["requestType", "note"],
+        "properties": {
+          "currentSessionId": { "type": "string", "format": "uuid" },
+          "requestType": { "type": "string", "enum": ["payment", "assistance"] },
+          "note": { "type": "string", "maxLength": 500 }
+        }
+      },
+      "SimpleWorkflowResponse": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/OkResponse" },
+          {
+            "type": "object",
+            "required": ["ok", "message"],
+            "properties": {
+              "ok": { "const": false },
+              "message": { "type": "string" }
+            }
+          }
+        ]
+      },
+      "PlaceTableOrderRequest": {
+        "type": "object",
+        "required": ["storedIdentity", "requestedItems", "note", "tableId"],
+        "properties": {
+          "currentSessionId": { "type": "string", "format": "uuid" },
+          "storedIdentity": {
+            "oneOf": [{ "$ref": "#/components/schemas/TableOrderIdentity" }, { "type": "null" }]
+          },
+          "requestedItems": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": { "$ref": "#/components/schemas/RequestedTableOrderItem" }
+          },
+          "note": { "type": "string", "maxLength": 500 },
+          "tableId": { "type": "string", "minLength": 1, "maxLength": 80 }
+        }
+      },
+      "PlaceTableOrderResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["ok", "orderId", "orderIdentity"],
+            "properties": {
+              "ok": { "const": true },
+              "orderId": { "type": "string", "format": "uuid" },
+              "orderIdentity": { "$ref": "#/components/schemas/TableOrderIdentity" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["ok", "message"],
+            "properties": {
+              "ok": { "const": false },
+              "message": { "type": "string" }
+            }
+          }
+        ]
+      },
+      "TableOrderingPageData": {
+        "type": "object",
+        "required": ["table", "activeSession", "categories", "items", "receiptSettings", "orders", "ordersErrorMessage", "accessibleSessionId", "hasError"],
+        "properties": {
+          "table": {
+            "oneOf": [{ "$ref": "#/components/schemas/PublicTable" }, { "type": "null" }]
+          },
+          "activeSession": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["id", "guest_name", "guest_phone", "last_active_at", "session_pin", "status"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "guest_name": { "type": "string" },
+                  "guest_phone": { "type": ["string", "null"] },
+                  "last_active_at": { "type": "string" },
+                  "session_pin": { "type": "string" },
+                  "status": { "type": "string", "enum": ["active", "closed"] }
+                }
+              },
+              { "type": "null" }
+            ]
+          },
+          "categories": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PublicMenuCategory" }
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PublicMenuItem" }
+          },
+          "receiptSettings": {
+            "oneOf": [{ "$ref": "#/components/schemas/PublicReceiptSettings" }, { "type": "null" }]
+          },
+          "orders": {
+            "type": ["array", "null"],
+            "items": { "$ref": "#/components/schemas/TableOrderingPageOrder" }
+          },
+          "ordersErrorMessage": { "type": ["string", "null"] },
+          "accessibleSessionId": { "type": ["string", "null"], "format": "uuid" },
+          "hasError": { "type": "boolean" }
+        }
+      },
+      "TableOrderingPageOrder": {
+        "type": "object",
+        "required": ["id", "created_at", "status", "note", "total_cents", "ordered_by_name", "ordered_by_phone", "order_items"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "created_at": { "type": "string" },
+          "status": { "type": "string" },
+          "note": { "type": ["string", "null"] },
+          "total_cents": { "type": "integer" },
+          "ordered_by_name": { "type": "string" },
+          "ordered_by_phone": { "type": "string" },
+          "order_items": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "object",
+              "required": ["item_name", "quantity", "line_total_cents"],
+              "properties": {
+                "item_name": { "type": "string" },
+                "quantity": { "type": "integer" },
+                "line_total_cents": { "type": "integer" }
+              }
+            }
+          }
+        }
+      },
+      "LiveTicketResponse": {
+        "type": "object",
+        "required": ["ok", "ticket", "expiresAt"],
+        "properties": {
+          "ok": { "const": true },
+          "ticket": { "type": "string", "minLength": 24 },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TableLiveTicketRequest": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "LiveEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["type", "changedAt", "reason"],
+            "properties": {
+              "type": { "const": "admin.overview.changed" },
+              "changedAt": { "type": "string", "format": "date-time" },
+              "cafeId": { "type": "string", "format": "uuid" },
+              "reason": { "type": "string" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "changedAt"],
+            "properties": {
+              "type": { "const": "admin.auth.invalid" },
+              "changedAt": { "type": "string", "format": "date-time" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "changedAt", "tableId", "sessionId"],
+            "properties": {
+              "type": { "enum": ["table.orders.changed", "table.session.changed"] },
+              "changedAt": { "type": "string", "format": "date-time" },
+              "cafeId": { "type": "string", "format": "uuid" },
+              "tableId": { "type": "string" },
+              "sessionId": { "type": ["string", "null"], "format": "uuid" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "changedAt"],
+            "properties": {
+              "type": { "enum": ["ping", "pong"] },
+              "changedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        ]
+      },
+      "AdminOrderItem": {
+        "type": "object",
+        "required": ["id", "menu_item_id", "item_name", "portion", "quantity", "unit_price_cents", "line_total_cents"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "menu_item_id": { "type": ["string", "null"] },
+          "item_name": { "type": "string" },
+          "portion": { "type": ["string", "null"], "enum": ["half", "full", null] },
+          "quantity": { "type": "integer" },
+          "unit_price_cents": { "type": "integer" },
+          "line_total_cents": { "type": "integer" }
+        }
+      },
+      "AdminOrder": {
+        "type": "object",
+        "required": ["id", "table_id", "out_check_id", "created_at", "status", "note", "total_cents", "session_id", "guest_name", "ordered_by_name", "ordered_by_phone", "items"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "table_id": { "type": ["string", "null"] },
+          "out_check_id": { "type": ["string", "null"], "format": "uuid" },
+          "created_at": { "type": "string" },
+          "status": { "type": "string", "enum": ["placed", "preparing", "served", "cancelled"] },
+          "note": { "type": ["string", "null"] },
+          "total_cents": { "type": "integer" },
+          "session_id": { "type": ["string", "null"], "format": "uuid" },
+          "guest_name": { "type": ["string", "null"] },
+          "ordered_by_name": { "type": "string" },
+          "ordered_by_phone": { "type": "string" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/AdminOrderItem" } }
+        },
+        "additionalProperties": true
+      },
+      "AdminOverviewResponse": {
+        "type": "object",
+        "required": ["generatedAt", "sessions", "outChecks", "orders", "serviceRequests"],
+        "properties": {
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "sessions": { "type": "array", "items": { "$ref": "#/components/schemas/AdminTableSession" } },
+          "outChecks": { "type": "array", "items": { "$ref": "#/components/schemas/AdminOutCheckSummary" } },
+          "orders": { "type": "array", "items": { "$ref": "#/components/schemas/AdminOrder" } },
+          "serviceRequests": { "type": "array", "items": { "$ref": "#/components/schemas/AdminServiceRequest" } }
+        }
+      },
+      "AdminTableSession": {
+        "type": "object",
+        "required": ["id", "table_id", "guest_name", "guest_phone", "started_at", "last_active_at", "session_pin"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "table_id": { "type": "string" },
+          "guest_name": { "type": "string" },
+          "guest_phone": { "type": ["string", "null"] },
+          "started_at": { "type": "string" },
+          "last_active_at": { "type": "string" },
+          "session_pin": { "type": "string" }
+        }
+      },
+      "AdminOutCheckSummary": {
+        "type": "object",
+        "required": ["id", "customer_name", "customer_phone", "created_at", "orders"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "customer_name": { "type": "string" },
+          "customer_phone": { "type": ["string", "null"] },
+          "created_at": { "type": "string" },
+          "orders": { "type": "array", "items": { "$ref": "#/components/schemas/AdminOrder" } }
+        }
+      },
+      "AdminServiceRequest": {
+        "type": "object",
+        "required": ["id", "table_id", "session_id", "request_type", "note", "status", "created_at", "guest_name"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "table_id": { "type": "string" },
+          "session_id": { "type": "string", "format": "uuid" },
+          "request_type": { "type": "string", "enum": ["payment", "assistance"] },
+          "note": { "type": ["string", "null"] },
+          "status": { "type": "string" },
+          "created_at": { "type": "string" },
+          "guest_name": { "type": ["string", "null"] }
+        }
+      },
+      "AdminCreateOrderRequest": {
+        "type": "object",
+        "description": "Inferred from repository usage. Route does not Zod-validate this body.",
+        "properties": {
+          "orderType": { "type": "string", "enum": ["table", "out"] },
+          "tableId": { "type": "string" },
+          "outCheckId": { "type": "string", "format": "uuid" },
+          "customerName": { "type": "string" },
+          "customerPhone": { "type": "string" },
+          "note": { "type": ["string", "null"] },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RequestedTableOrderItem" }
+          },
+          "customItems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "unitPriceCents", "quantity"],
+              "properties": {
+                "name": { "type": "string" },
+                "unitPriceCents": { "type": "integer", "minimum": 0 },
+                "quantity": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "AdminCreateOrderResponse": {
+        "type": "object",
+        "required": ["ok", "outCheckId", "createdSession", "createdOutCheck", "revalidateTableId"],
+        "properties": {
+          "ok": { "const": true },
+          "outCheckId": { "type": ["string", "null"], "format": "uuid" },
+          "createdSession": { "type": "boolean" },
+          "createdOutCheck": { "type": "boolean" },
+          "revalidateTableId": { "type": ["string", "null"] }
+        },
+        "additionalProperties": true
+      },
+      "OrderStatusRequest": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["placed", "preparing", "served", "cancelled"] }
+        }
+      },
+      "OrderItemActionRequest": {
+        "type": "object",
+        "required": ["action"],
+        "properties": {
+          "action": { "type": "string", "enum": ["decrement", "remove"] }
+        }
+      },
+      "MutationOkWithTableId": {
+        "type": "object",
+        "required": ["ok"],
+        "properties": {
+          "ok": { "const": true },
+          "tableId": { "type": ["string", "null"] }
+        },
+        "additionalProperties": true
+      },
+      "OrderItemMutationResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MutationOkWithTableId" },
+          {
+            "type": "object",
+            "properties": {
+              "message": { "type": "string" }
+            }
+          }
+        ]
+      },
+      "ClearTableSessionRequest": {
+        "type": "object",
+        "required": ["sessionId"],
+        "properties": {
+          "sessionId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "CafeSettings": {
+        "type": "object",
+        "required": ["cafeId", "slug", "name", "status", "displayName", "address", "phone", "logoUrl", "logoLightUrl", "logoDarkUrl", "lightColorScheme", "darkColorScheme", "receiptHeader", "receiptFooter", "upiId", "taxPercentage", "serviceChargePercentage", "taxRegistrationLabel", "taxRegistrationNumber", "currencyCode", "timezone", "updatedAt"],
+        "properties": {
+          "cafeId": { "type": "string", "format": "uuid" },
+          "slug": { "type": "string" },
+          "name": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/CafeStatus" },
+          "displayName": { "type": ["string", "null"] },
+          "address": { "type": ["string", "null"] },
+          "phone": { "type": ["string", "null"] },
+          "logoUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "logoLightUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "logoDarkUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "lightColorScheme": { "$ref": "#/components/schemas/CafeColorScheme" },
+          "darkColorScheme": { "$ref": "#/components/schemas/CafeColorScheme" },
+          "receiptHeader": { "type": ["string", "null"] },
+          "receiptFooter": { "type": ["string", "null"] },
+          "upiId": { "type": ["string", "null"] },
+          "taxPercentage": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "serviceChargePercentage": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "taxRegistrationLabel": { "type": ["string", "null"] },
+          "taxRegistrationNumber": { "type": ["string", "null"] },
+          "currencyCode": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "timezone": { "type": "string" },
+          "updatedAt": { "type": "string" }
+        }
+      },
+      "CafeSettingsResponse": {
+        "type": "object",
+        "required": ["ok", "settings"],
+        "properties": {
+          "ok": { "const": true },
+          "settings": { "$ref": "#/components/schemas/CafeSettings" }
+        }
+      },
+      "UpdateCafeSettingsRequest": {
+        "type": "object",
+        "required": ["name", "displayName", "address", "phone", "logoUrl", "logoLightUrl", "logoDarkUrl", "lightColorScheme", "darkColorScheme", "receiptHeader", "receiptFooter", "upiId", "taxPercentage", "serviceChargePercentage", "taxRegistrationLabel", "taxRegistrationNumber", "currencyCode", "timezone"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "displayName": { "type": ["string", "null"], "maxLength": 120 },
+          "address": { "type": ["string", "null"], "maxLength": 500 },
+          "phone": { "type": ["string", "null"], "maxLength": 40 },
+          "logoUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "logoLightUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "logoDarkUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "lightColorScheme": { "$ref": "#/components/schemas/CafeColorScheme" },
+          "darkColorScheme": { "$ref": "#/components/schemas/CafeColorScheme" },
+          "receiptHeader": { "type": ["string", "null"], "maxLength": 240 },
+          "receiptFooter": { "type": ["string", "null"], "maxLength": 500 },
+          "upiId": { "type": ["string", "null"], "maxLength": 120 },
+          "taxPercentage": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "serviceChargePercentage": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "taxRegistrationLabel": { "type": ["string", "null"], "maxLength": 80 },
+          "taxRegistrationNumber": { "type": ["string", "null"], "maxLength": 80 },
+          "currencyCode": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "timezone": { "type": "string", "minLength": 1, "maxLength": 80 }
+        }
+      },
+      "CafeAccountResponse": {
+        "type": "object",
+        "required": ["ok", "account"],
+        "properties": {
+          "ok": { "const": true },
+          "account": { "$ref": "#/components/schemas/CafeAccount" }
+        }
+      },
+      "CafeAccount": {
+        "type": "object",
+        "required": ["cafeId", "cafeStatus", "trialState", "usage", "features", "onboarding"],
+        "properties": {
+          "cafeId": { "type": "string", "format": "uuid" },
+          "cafeStatus": { "$ref": "#/components/schemas/CafeStatus" },
+          "currentPeriodEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "currentPeriodStartsAt": { "type": ["string", "null"], "format": "date-time" },
+          "features": { "type": "array", "items": { "$ref": "#/components/schemas/CafeAccountFeature" } },
+          "onboarding": { "$ref": "#/components/schemas/CafeOnboardingChecklist" },
+          "planCode": { "type": ["string", "null"] },
+          "planName": { "type": ["string", "null"] },
+          "subscriptionStartedAt": { "type": ["string", "null"], "format": "date-time" },
+          "subscriptionStatus": { "type": ["string", "null"], "enum": ["trialing", "active", "past_due", "disabled", null] },
+          "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "trialState": { "type": "string", "enum": ["active", "converted", "expired", "expiring", "none"] },
+          "usage": { "type": "array", "items": { "$ref": "#/components/schemas/CafeAccountUsageMetric" } }
+        }
+      },
+      "CafeAccountFeature": {
+        "type": "object",
+        "required": ["enabled", "key", "label", "source"],
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "source": { "type": "string", "enum": ["fallback", "override", "plan"] }
+        }
+      },
+      "CafeAccountUsageMetric": {
+        "type": "object",
+        "required": ["key", "label", "limit", "used", "enforcement"],
+        "properties": {
+          "blockAt": { "type": ["integer", "null"] },
+          "enforcement": { "type": "string", "enum": ["hard", "soft"] },
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "limit": { "type": ["integer", "null"], "minimum": 0 },
+          "used": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "CafeOnboardingChecklist": {
+        "type": "object",
+        "required": ["completedCount", "items", "totalCount"],
+        "properties": {
+          "completedCount": { "type": "integer", "minimum": 0 },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["completed", "key", "label", "supportingText"],
+              "properties": {
+                "completed": { "type": "boolean" },
+                "key": { "type": "string" },
+                "label": { "type": "string" },
+                "supportingText": { "type": "string" }
+              }
+            }
+          },
+          "totalCount": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "AdminMenuCategory": {
+        "type": "object",
+        "required": ["id", "name", "sortOrder", "isActive", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "sortOrder": { "type": "integer" },
+          "isActive": { "type": "boolean" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" }
+        }
+      },
+      "AdminMenuCategoriesResponse": {
+        "type": "object",
+        "required": ["ok", "categories"],
+        "properties": {
+          "ok": { "const": true },
+          "categories": { "type": "array", "items": { "$ref": "#/components/schemas/AdminMenuCategory" } }
+        }
+      },
+      "MenuCategoryMutationResponse": {
+        "type": "object",
+        "required": ["ok", "category"],
+        "properties": {
+          "ok": { "const": true },
+          "category": { "$ref": "#/components/schemas/AdminMenuCategory" }
+        }
+      },
+      "MenuCategoryRequest": {
+        "type": "object",
+        "required": ["name", "sortOrder"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "sortOrder": { "type": "integer", "minimum": 0, "maximum": 100000 }
+        }
+      },
+      "MenuCategoryStatusRequest": {
+        "type": "object",
+        "required": ["isActive"],
+        "properties": { "isActive": { "type": "boolean" } }
+      },
+      "MenuCategoryOrderRequest": {
+        "type": "object",
+        "required": ["categoryIds"],
+        "properties": {
+          "categoryIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+          }
+        }
+      },
+      "AdminMenuItem": {
+        "type": "object",
+        "required": ["id", "categoryId", "categoryName", "name", "description", "dietType", "imageUrl", "priceCents", "halfPriceCents", "fullPriceCents", "sortOrder", "isAvailable", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "categoryId": { "type": "string" },
+          "categoryName": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "dietType": { "oneOf": [{ "$ref": "#/components/schemas/MenuItemDietType" }, { "type": "null" }] },
+          "imageUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "priceCents": { "type": "integer", "minimum": 0 },
+          "halfPriceCents": { "type": ["integer", "null"], "minimum": 0 },
+          "fullPriceCents": { "type": ["integer", "null"], "minimum": 0 },
+          "sortOrder": { "type": "integer" },
+          "isAvailable": { "type": "boolean" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" }
+        }
+      },
+      "AdminMenuItemsResponse": {
+        "type": "object",
+        "required": ["ok", "items"],
+        "properties": {
+          "ok": { "const": true },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/AdminMenuItem" } }
+        }
+      },
+      "MenuItemMutationResponse": {
+        "type": "object",
+        "required": ["ok", "item"],
+        "properties": {
+          "ok": { "const": true },
+          "item": { "$ref": "#/components/schemas/AdminMenuItem" }
+        }
+      },
+      "MenuItemRequest": {
+        "type": "object",
+        "required": ["categoryId", "name", "description", "dietType", "imageUrl", "priceCents", "halfPriceCents", "fullPriceCents", "sortOrder", "isAvailable"],
+        "properties": {
+          "categoryId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "description": { "type": ["string", "null"], "maxLength": 500 },
+          "dietType": { "oneOf": [{ "$ref": "#/components/schemas/MenuItemDietType" }, { "type": "null" }] },
+          "imageUrl": { "$ref": "#/components/schemas/ImageUrl" },
+          "priceCents": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+          "halfPriceCents": { "type": ["integer", "null"], "minimum": 0, "maximum": 10000000 },
+          "fullPriceCents": { "type": ["integer", "null"], "minimum": 0, "maximum": 10000000 },
+          "sortOrder": { "type": "integer", "minimum": 0, "maximum": 100000 },
+          "isAvailable": { "type": "boolean" }
+        }
+      },
+      "MenuItemAvailabilityRequest": {
+        "type": "object",
+        "required": ["isAvailable"],
+        "properties": { "isAvailable": { "type": "boolean" } }
+      },
+      "MenuItemOrderRequest": {
+        "type": "object",
+        "required": ["itemIds"],
+        "properties": {
+          "itemIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+          },
+          "newCategory": {
+            "type": "object",
+            "required": ["itemId", "categoryId"],
+            "properties": {
+              "itemId": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "categoryId": { "type": "string", "minLength": 1, "maxLength": 120 }
+            }
+          }
+        }
+      },
+      "AdminTable": {
+        "type": "object",
+        "required": ["id", "label", "isActive", "qrPath", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "isActive": { "type": "boolean" },
+          "qrPath": { "type": "string" },
+          "createdAt": { "type": "string" }
+        }
+      },
+      "AdminTablesResponse": {
+        "type": "object",
+        "required": ["ok", "tables"],
+        "properties": {
+          "ok": { "const": true },
+          "tables": { "type": "array", "items": { "$ref": "#/components/schemas/AdminTable" } }
+        }
+      },
+      "TableMutationResponse": {
+        "type": "object",
+        "required": ["ok", "table"],
+        "properties": {
+          "ok": { "const": true },
+          "table": { "$ref": "#/components/schemas/AdminTable" }
+        }
+      },
+      "TableRequest": {
+        "type": "object",
+        "required": ["label"],
+        "properties": { "label": { "type": "string", "minLength": 1, "maxLength": 120 } }
+      },
+      "TableStatusRequest": {
+        "type": "object",
+        "required": ["isActive"],
+        "properties": { "isActive": { "type": "boolean" } }
+      },
+      "AdminStaffMember": {
+        "type": "object",
+        "required": ["membershipId", "userId", "email", "displayName", "role", "status", "createdAt", "updatedAt"],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "userId": { "type": "string", "format": "uuid" },
+          "email": { "type": "string", "format": "email" },
+          "displayName": { "type": ["string", "null"] },
+          "role": { "$ref": "#/components/schemas/CafeMembershipRole" },
+          "status": { "$ref": "#/components/schemas/CafeMembershipStatus" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" }
+        }
+      },
+      "AdminStaffMembersResponse": {
+        "type": "object",
+        "required": ["ok", "staff"],
+        "properties": {
+          "ok": { "const": true },
+          "staff": { "type": "array", "items": { "$ref": "#/components/schemas/AdminStaffMember" } }
+        }
+      },
+      "StaffMembershipMutationResponse": {
+        "type": "object",
+        "required": ["ok", "staffMember"],
+        "properties": {
+          "ok": { "const": true },
+          "staffMember": { "$ref": "#/components/schemas/AdminStaffMember" }
+        }
+      },
+      "StaffInviteRequest": {
+        "type": "object",
+        "required": ["email", "role"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 320 },
+          "role": { "$ref": "#/components/schemas/CafeMembershipRole" }
+        }
+      },
+      "StaffCreateRequest": {
+        "allOf": [
+          { "$ref": "#/components/schemas/StaffInviteRequest" },
+          {
+            "type": "object",
+            "required": ["displayName", "password"],
+            "properties": {
+              "displayName": { "type": ["string", "null"], "maxLength": 120 },
+              "password": { "type": "string", "minLength": 8, "maxLength": 256 }
+            }
+          }
+        ]
+      },
+      "StaffRoleRequest": {
+        "type": "object",
+        "required": ["role"],
+        "properties": { "role": { "$ref": "#/components/schemas/CafeMembershipRole" } }
+      },
+      "StaffStatusRequest": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string", "enum": ["active", "deactivated"] } }
+      },
+      "AdminTabAccount": {
+        "type": "object",
+        "required": ["id", "name", "phone", "is_active", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "phone": { "type": "string" },
+          "is_active": { "type": "boolean" },
+          "created_at": { "type": "string" },
+          "updated_at": { "type": "string" }
+        }
+      },
+      "AdminTabSummary": {
+        "allOf": [
+          { "$ref": "#/components/schemas/AdminTabAccount" },
+          {
+            "type": "object",
+            "required": ["due_cents", "total_orders", "charge_cents", "payment_cents", "last_payment_cents", "last_payment_at"],
+            "properties": {
+              "due_cents": { "type": "integer" },
+              "total_orders": { "type": "integer" },
+              "charge_cents": { "type": "integer" },
+              "payment_cents": { "type": "integer" },
+              "last_payment_cents": { "type": ["integer", "null"] },
+              "last_payment_at": { "type": ["string", "null"] }
+            }
+          }
+        ]
+      },
+      "AdminTabPayment": {
+        "type": "object",
+        "required": ["id", "tab_account_id", "amount_cents", "created_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "tab_account_id": { "type": "string", "format": "uuid" },
+          "amount_cents": { "type": "integer" },
+          "created_at": { "type": "string" }
+        }
+      },
+      "AdminTabCharge": {
+        "type": "object",
+        "required": ["id", "tab_account_id", "source_type", "table_session_id", "out_check_id", "amount_cents", "order_count", "created_at", "source_label"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "tab_account_id": { "type": "string", "format": "uuid" },
+          "source_type": { "type": "string", "enum": ["table_session", "out_check"] },
+          "table_session_id": { "type": ["string", "null"], "format": "uuid" },
+          "out_check_id": { "type": ["string", "null"], "format": "uuid" },
+          "amount_cents": { "type": "integer" },
+          "order_count": { "type": "integer" },
+          "created_at": { "type": "string" },
+          "source_label": { "type": "string" }
+        }
+      },
+      "AdminTabsData": {
+        "type": "object",
+        "required": ["generatedAt", "tabs"],
+        "properties": {
+          "generatedAt": { "type": "string" },
+          "tabs": { "type": "array", "items": { "$ref": "#/components/schemas/AdminTabSummary" } }
+        }
+      },
+      "AdminTabDetailData": {
+        "type": "object",
+        "required": ["generatedAt", "tab", "charges", "payments"],
+        "properties": {
+          "generatedAt": { "type": "string" },
+          "tab": { "$ref": "#/components/schemas/AdminTabSummary" },
+          "charges": { "type": "array", "items": { "$ref": "#/components/schemas/AdminTabCharge" } },
+          "payments": { "type": "array", "items": { "$ref": "#/components/schemas/AdminTabPayment" } }
+        }
+      },
+      "CreateTabRequest": {
+        "type": "object",
+        "required": ["name", "phone"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "phone": { "type": "string", "pattern": "^\\d{10}$" }
+        }
+      },
+      "CreateTabResponse": {
+        "type": "object",
+        "required": ["ok", "tab"],
+        "properties": {
+          "ok": { "const": true },
+          "tab": { "$ref": "#/components/schemas/AdminTabAccount" }
+        }
+      },
+      "AddTabPaymentRequest": {
+        "type": "object",
+        "required": ["amountCents"],
+        "properties": { "amountCents": { "type": "integer", "minimum": 1 } }
+      },
+      "AddTabPaymentResponse": {
+        "type": "object",
+        "required": ["ok", "payment"],
+        "properties": {
+          "ok": { "const": true },
+          "payment": { "$ref": "#/components/schemas/AdminTabPayment" }
+        }
+      },
+      "TransferToTabRequest": {
+        "type": "object",
+        "required": ["tabAccountId"],
+        "properties": { "tabAccountId": { "type": "string", "format": "uuid" } }
+      },
+      "OutCheckReceiptResponse": {
+        "type": "object",
+        "required": ["ok", "guestName", "orders"],
+        "properties": {
+          "ok": { "const": true },
+          "guestName": { "type": "string" },
+          "orders": { "type": "array", "items": { "$ref": "#/components/schemas/AdminOrder" } }
+        }
+      },
+      "Vendor": {
+        "type": "object",
+        "required": ["id", "name", "phone", "address", "notes", "is_active", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "phone": { "type": ["string", "null"] },
+          "address": { "type": ["string", "null"] },
+          "notes": { "type": ["string", "null"] },
+          "is_active": { "type": "boolean" },
+          "created_at": { "type": "string" },
+          "updated_at": { "type": "string" }
+        }
+      },
+      "VendorRequest": {
+        "type": "object",
+        "required": ["name", "phone", "address", "notes"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "phone": { "type": ["string", "null"], "maxLength": 80 },
+          "address": { "type": ["string", "null"], "maxLength": 500 },
+          "notes": { "type": ["string", "null"], "maxLength": 1000 }
+        }
+      },
+      "VendorMutationResponse": {
+        "type": "object",
+        "required": ["ok", "vendor"],
+        "properties": {
+          "ok": { "const": true },
+          "vendor": { "$ref": "#/components/schemas/Vendor" }
+        }
+      },
+      "PurchaseItem": {
+        "type": "object",
+        "required": ["id", "name", "is_active", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "is_active": { "type": "boolean" },
+          "created_at": { "type": "string" },
+          "updated_at": { "type": "string" }
+        }
+      },
+      "PurchaseItemRequest": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 160 } }
+      },
+      "PurchaseItemMutationResponse": {
+        "type": "object",
+        "required": ["ok", "purchaseItem"],
+        "properties": {
+          "ok": { "const": true },
+          "purchaseItem": { "$ref": "#/components/schemas/PurchaseItem" }
+        }
+      },
+      "StatusRequest": {
+        "type": "object",
+        "required": ["isActive"],
+        "properties": { "isActive": { "type": "boolean" } }
+      },
+      "PurchasePayloadWrapper": {
+        "type": "object",
+        "required": ["payload"],
+        "properties": { "payload": { "$ref": "#/components/schemas/PurchasePayload" } }
+      },
+      "PurchasePayload": {
+        "type": "object",
+        "required": ["purchase", "lines"],
+        "properties": {
+          "purchase": {
+            "type": "object",
+            "required": ["vendor_id", "purchase_date", "invoice_number", "payment_status", "payment_method", "notes", "subtotal_cents", "tax_cents", "discount_cents", "total_cents"],
+            "properties": {
+              "vendor_id": { "type": "string", "format": "uuid" },
+              "purchase_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "invoice_number": { "type": ["string", "null"], "maxLength": 120 },
+              "payment_status": { "type": "string", "enum": ["unpaid", "partial", "paid"] },
+              "payment_method": { "type": ["string", "null"], "enum": ["cash", "upi", "card", "bank_transfer", "other", null] },
+              "notes": { "type": ["string", "null"], "maxLength": 1000 },
+              "subtotal_cents": { "type": "integer", "minimum": 0 },
+              "tax_cents": { "type": "integer", "minimum": 0 },
+              "discount_cents": { "type": "integer", "minimum": 0 },
+              "total_cents": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/components/schemas/PurchaseLineInput" }
+          }
+        }
+      },
+      "PurchaseLineInput": {
+        "type": "object",
+        "required": ["purchase_item_id", "item_name", "quantity", "unit", "unit_price_cents", "line_total_cents"],
+        "properties": {
+          "purchase_item_id": { "type": "string", "format": "uuid" },
+          "item_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "quantity": { "type": "number", "exclusiveMinimum": 0 },
+          "unit": { "type": "string", "enum": ["kg", "g", "litre", "ml", "pcs", "pack", "box"] },
+          "unit_price_cents": { "type": "integer", "minimum": 0 },
+          "line_total_cents": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "Purchase": {
+        "type": "object",
+        "required": ["id", "vendor_id", "vendor_name", "purchase_date", "invoice_number", "payment_status", "payment_method", "notes", "subtotal_cents", "tax_cents", "discount_cents", "total_cents", "created_at", "updated_at", "lines"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "vendor_id": { "type": "string", "format": "uuid" },
+          "vendor_name": { "type": "string" },
+          "purchase_date": { "type": "string" },
+          "invoice_number": { "type": ["string", "null"] },
+          "payment_status": { "type": "string", "enum": ["unpaid", "partial", "paid"] },
+          "payment_method": { "type": ["string", "null"], "enum": ["cash", "upi", "card", "bank_transfer", "other", null] },
+          "notes": { "type": ["string", "null"] },
+          "subtotal_cents": { "type": "integer" },
+          "tax_cents": { "type": "integer" },
+          "discount_cents": { "type": "integer" },
+          "total_cents": { "type": "integer" },
+          "created_at": { "type": "string" },
+          "updated_at": { "type": "string" },
+          "lines": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                { "$ref": "#/components/schemas/PurchaseLineInput" },
+                {
+                  "type": "object",
+                  "required": ["id"],
+                  "properties": { "id": { "type": "string", "format": "uuid" } }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "PurchaseMutationResponse": {
+        "type": "object",
+        "required": ["ok", "purchaseId"],
+        "properties": {
+          "ok": { "const": true },
+          "purchaseId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "PurchasesDataResponse": {
+        "type": "object",
+        "required": ["generatedAt", "vendors", "purchaseItems", "purchases", "pagination"],
+        "properties": {
+          "generatedAt": { "type": "string" },
+          "vendors": { "type": "array", "items": { "$ref": "#/components/schemas/Vendor" } },
+          "purchaseItems": { "type": "array", "items": { "$ref": "#/components/schemas/PurchaseItem" } },
+          "purchases": { "type": "array", "items": { "$ref": "#/components/schemas/Purchase" } },
+          "pagination": {
+            "type": "object",
+            "required": ["page", "pageSize", "total", "pageCount"],
+            "properties": {
+              "page": { "type": "integer" },
+              "pageSize": { "type": "integer" },
+              "total": { "type": "integer" },
+              "pageCount": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "DashboardRange": {
+        "type": "object",
+        "required": ["timezone", "fromDate", "toDate", "fromTimestamp", "toTimestamp", "startAt", "endAt", "label", "isFallback"],
+        "properties": {
+          "timezone": { "type": "string" },
+          "fromDate": { "type": "string" },
+          "toDate": { "type": "string" },
+          "fromTimestamp": { "type": "integer" },
+          "toTimestamp": { "type": "integer" },
+          "startAt": { "type": "string", "format": "date-time" },
+          "endAt": { "type": "string", "format": "date-time" },
+          "label": { "type": "string" },
+          "isFallback": { "type": "boolean" }
+        }
+      },
+      "AdminDashboardResponse": {
+        "type": "object",
+        "required": ["range", "generatedAt", "kpis", "salesMix", "topItemsByQuantity", "topItemsByRevenue", "trendGranularity", "salesTrend", "orderTrend", "orders", "opsSnapshot"],
+        "properties": {
+          "range": { "$ref": "#/components/schemas/DashboardRange" },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "kpis": { "type": "object", "additionalProperties": { "type": "integer" } },
+          "salesMix": { "type": "object", "additionalProperties": true },
+          "topItemsByQuantity": { "type": "array", "items": { "$ref": "#/components/schemas/TopItem" } },
+          "topItemsByRevenue": { "type": "array", "items": { "$ref": "#/components/schemas/TopItem" } },
+          "trendGranularity": { "type": "string", "enum": ["hour", "day"] },
+          "salesTrend": { "type": "array", "items": { "$ref": "#/components/schemas/SalesTrendPoint" } },
+          "orderTrend": { "type": "array", "items": { "$ref": "#/components/schemas/OrderTrendPoint" } },
+          "orders": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "opsSnapshot": { "type": "object", "additionalProperties": true }
+        },
+        "additionalProperties": true
+      },
+      "TopItem": {
+        "type": "object",
+        "required": ["itemName", "quantity", "revenueCents"],
+        "properties": {
+          "itemName": { "type": "string" },
+          "quantity": { "type": "integer" },
+          "revenueCents": { "type": "integer" }
+        }
+      },
+      "SalesTrendPoint": {
+        "type": "object",
+        "required": ["key", "label", "revenueCents"],
+        "properties": {
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "revenueCents": { "type": "integer" }
+        }
+      },
+      "OrderTrendPoint": {
+        "type": "object",
+        "required": ["key", "label", "orderCount"],
+        "properties": {
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "orderCount": { "type": "integer" }
+        }
+      },
+      "ReportRange": {
+        "type": "object",
+        "required": ["date", "endAt", "generatedAt", "startAt", "timezone"],
+        "properties": {
+          "date": { "type": "string" },
+          "endAt": { "type": "string", "format": "date-time" },
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "startAt": { "type": "string", "format": "date-time" },
+          "timezone": { "type": "string" }
+        }
+      },
+      "DailySalesReportResponse": {
+        "type": "object",
+        "required": ["ok", "cafeId", "range", "totals"],
+        "properties": {
+          "ok": { "const": true },
+          "cafeId": { "type": "string", "format": "uuid" },
+          "range": { "$ref": "#/components/schemas/ReportRange" },
+          "totals": {
+            "type": "object",
+            "required": ["cancelledOrderCount", "cancelledValueCents", "grossSalesCents", "netSalesCents", "orderCount", "outOrderCount", "outOrderSalesCents", "tableOrderCount", "tableSalesCents"],
+            "properties": {
+              "cancelledOrderCount": { "type": "integer" },
+              "cancelledValueCents": { "type": "integer" },
+              "grossSalesCents": { "type": "integer" },
+              "netSalesCents": { "type": "integer" },
+              "orderCount": { "type": "integer" },
+              "outOrderCount": { "type": "integer" },
+              "outOrderSalesCents": { "type": "integer" },
+              "tableOrderCount": { "type": "integer" },
+              "tableSalesCents": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "ItemSalesReportResponse": {
+        "type": "object",
+        "required": ["ok", "cafeId", "range", "items"],
+        "properties": {
+          "ok": { "const": true },
+          "cafeId": { "type": "string", "format": "uuid" },
+          "range": { "$ref": "#/components/schemas/ReportRange" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["itemName", "orderCount", "quantity", "revenueCents"],
+              "properties": {
+                "itemName": { "type": "string" },
+                "orderCount": { "type": "integer" },
+                "quantity": { "type": "integer" },
+                "revenueCents": { "type": "integer" }
+              }
+            }
+          }
+        }
+      },
+      "SchemaReadinessResponse": {
+        "type": "object",
+        "required": ["ok", "checks"],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "label", "ok", "detail"],
+              "properties": {
+                "id": { "type": "string" },
+                "label": { "type": "string" },
+                "ok": { "type": "boolean" },
+                "detail": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "AuditLogListResponse": {
+        "type": "object",
+        "required": ["events", "nextCursor"],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AuditLogEntry" }
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        }
+      },
+      "AuditLogEntry": {
+        "type": "object",
+        "required": ["id", "action", "actorType", "actorUserId", "actorDisplayName", "actorEmail", "entityType", "entityId", "summary", "metadata", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "action": { "type": "string" },
+          "actorType": { "type": "string", "enum": ["admin", "support", "system"] },
+          "actorUserId": { "type": ["string", "null"], "format": "uuid" },
+          "actorDisplayName": { "type": ["string", "null"] },
+          "actorEmail": { "type": ["string", "null"], "format": "email" },
+          "entityType": { "type": "string" },
+          "entityId": { "type": ["string", "null"] },
+          "summary": { "type": "string" },
+          "metadata": { "type": "object", "additionalProperties": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "MediaImageUploadRequest": {
+        "type": "object",
+        "required": ["file", "purpose"],
+        "properties": {
+          "file": { "type": "string", "format": "binary" },
+          "purpose": { "type": "string", "enum": ["admin-profile-photo", "cafe-logo", "menu-item-image"] },
+          "cafeId": { "type": "string", "format": "uuid" },
+          "menuItemId": { "type": "string" },
+          "userId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "MediaImageUploadResponse": {
+        "type": "object",
+        "required": ["ok", "image"],
+        "properties": {
+          "ok": { "const": true },
+          "image": {
+            "type": "object",
+            "required": ["path", "url"],
+            "properties": {
+              "path": { "type": "string" },
+              "url": { "type": "string" }
+            }
+          }
+        }
+      },
+      "MediaErrorResponse": {
+        "type": "object",
+        "required": ["ok", "code", "message"],
+        "properties": {
+          "ok": { "const": false },
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      },
+      "SupportCafeStatus": {
+        "type": "string",
+        "enum": ["trialing", "active", "past_due", "disabled"]
+      },
+      "SupportCafe": {
+        "type": "object",
+        "required": ["id", "slug", "name", "cafeStatus", "subscriptionStatus", "trialState", "ownerCount", "adminCount", "staffCount", "createdAt", "updatedAt"],
+        "properties": {
+          "adminCount": { "type": "integer" },
+          "cafeStatus": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "currentPeriodEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "currentPeriodStartsAt": { "type": ["string", "null"], "format": "date-time" },
+          "disabledAt": { "type": ["string", "null"] },
+          "id": { "type": "string", "format": "uuid" },
+          "lastActivityAt": { "type": ["string", "null"] },
+          "name": { "type": "string" },
+          "ownerCount": { "type": "integer" },
+          "pastDueSince": { "type": ["string", "null"] },
+          "planCode": { "type": ["string", "null"] },
+          "planName": { "type": ["string", "null"] },
+          "slug": { "type": "string" },
+          "staffCount": { "type": "integer" },
+          "subscriptionStartedAt": { "type": ["string", "null"], "format": "date-time" },
+          "subscriptionStatus": { "type": ["string", "null"] },
+          "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "trialState": { "type": "string", "enum": ["active", "converted", "expired", "expiring", "none"] },
+          "updatedAt": { "type": "string" }
+        },
+        "additionalProperties": true
+      },
+      "SupportCafeListResponse": {
+        "type": "object",
+        "required": ["cafes"],
+        "properties": {
+          "cafes": { "type": "array", "items": { "$ref": "#/components/schemas/SupportCafe" } }
+        }
+      },
+      "SupportCustomerSuccess": {
+        "type": "object",
+        "required": ["customerNotes", "hardwareSetupStatus", "internalOwner", "lastContactedAt", "onboardingStatus", "renewalRisk"],
+        "properties": {
+          "customerNotes": { "type": ["string", "null"] },
+          "hardwareSetupStatus": { "type": "string", "enum": ["not_started", "planned", "ready", "blocked"] },
+          "internalOwner": { "type": ["string", "null"] },
+          "lastContactedAt": { "type": ["string", "null"], "format": "date-time" },
+          "onboardingStatus": { "type": "string", "enum": ["not_started", "in_progress", "ready", "blocked"] },
+          "renewalRisk": { "type": "boolean" }
+        }
+      },
+      "SupportEntitlements": {
+        "type": "object",
+        "required": ["features", "notes"],
+        "properties": {
+          "activeLiveSessionLimit": { "type": ["integer", "null"] },
+          "features": { "type": "array", "items": { "$ref": "#/components/schemas/CafeAccountFeature" } },
+          "maxActiveMenuCategories": { "type": ["integer", "null"] },
+          "maxActiveMenuItems": { "type": ["integer", "null"] },
+          "maxActiveTables": { "type": ["integer", "null"] },
+          "maxStaffUsers": { "type": ["integer", "null"] },
+          "monthlyServiceSessionLimit": { "type": ["integer", "null"] },
+          "notes": { "type": ["string", "null"] },
+          "websocketConnectionLimit": { "type": ["integer", "null"] }
+        }
+      },
+      "SupportUser": {
+        "type": "object",
+        "required": ["displayName", "email", "id", "isActive", "membershipStatus", "role"],
+        "properties": {
+          "displayName": { "type": ["string", "null"] },
+          "email": { "type": "string", "format": "email" },
+          "id": { "type": "string", "format": "uuid" },
+          "isActive": { "type": "boolean" },
+          "membershipStatus": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      },
+      "SupportCafeDetail": {
+        "type": "object",
+        "required": ["cafe", "customerSuccess", "entitlements", "onboarding", "users"],
+        "properties": {
+          "cafe": { "$ref": "#/components/schemas/SupportCafe" },
+          "customerSuccess": { "$ref": "#/components/schemas/SupportCustomerSuccess" },
+          "entitlements": { "$ref": "#/components/schemas/SupportEntitlements" },
+          "onboarding": { "$ref": "#/components/schemas/CafeOnboardingChecklist" },
+          "users": { "type": "array", "items": { "$ref": "#/components/schemas/SupportUser" } }
+        }
+      },
+      "UpdateSupportSubscriptionRequest": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "notes": { "type": ["string", "null"], "maxLength": 2000 },
+          "planCode": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9_]*[a-z0-9])?$" },
+          "status": { "$ref": "#/components/schemas/SupportCafeStatus" },
+          "trialEndsAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "ExpireDueTrialsResponse": {
+        "type": "object",
+        "required": ["ok", "expired"],
+        "properties": {
+          "ok": { "const": true },
+          "expired": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["cafeId", "cafeSlug", "planCode", "trialEndsAt"],
+              "properties": {
+                "cafeId": { "type": "string", "format": "uuid" },
+                "cafeSlug": { "type": "string" },
+                "planCode": { "type": "string" },
+                "trialEndsAt": { "type": ["string", "null"], "format": "date-time" }
+              }
+            }
+          }
+        }
+      },
+      "UpdateSupportEntitlementsRequest": {
+        "type": "object",
+        "properties": {
+          "features": {
+            "type": "object",
+            "properties": {
+              "basicReports": { "type": ["boolean", "null"] },
+              "csvExports": { "type": ["boolean", "null"] },
+              "purchaseTracking": { "type": ["boolean", "null"] },
+              "tabs": { "type": ["boolean", "null"] }
+            },
+            "additionalProperties": false
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "activeLiveSessionLimit": { "type": ["integer", "null"], "minimum": 1 },
+              "maxActiveMenuCategories": { "type": ["integer", "null"], "minimum": 1 },
+              "maxActiveMenuItems": { "type": ["integer", "null"], "minimum": 1 },
+              "maxActiveTables": { "type": ["integer", "null"], "minimum": 1 },
+              "maxStaffUsers": { "type": ["integer", "null"], "minimum": 1 },
+              "monthlyServiceSessionLimit": { "type": ["integer", "null"], "minimum": 1 },
+              "websocketConnectionLimit": { "type": ["integer", "null"], "minimum": 1 }
+            }
+          },
+          "notes": { "type": ["string", "null"], "maxLength": 2000 }
+        }
+      },
+      "UpdateCustomerSuccessRequest": {
+        "type": "object",
+        "properties": {
+          "customerNotes": { "type": ["string", "null"], "maxLength": 4000 },
+          "hardwareSetupStatus": { "type": "string", "enum": ["not_started", "planned", "ready", "blocked"] },
+          "internalOwner": { "type": ["string", "null"], "maxLength": 120 },
+          "lastContactedAt": { "type": ["string", "null"], "format": "date-time" },
+          "onboardingStatus": { "type": "string", "enum": ["not_started", "in_progress", "ready", "blocked"] },
+          "renewalRisk": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

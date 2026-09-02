@@ -3,7 +3,9 @@ import helmet from '@fastify/helmet'
 import multipart from '@fastify/multipart'
 import rateLimit from '@fastify/rate-limit'
 import websocket from '@fastify/websocket'
+import fastifySwagger from '@fastify/swagger'
 import Fastify from 'fastify'
+import path from "node:path"
 
 import { registerAdminLiveRoutes } from './domains/admin-live/routes.js'
 import { registerAdminReportingRoutes } from './domains/admin-reporting/routes.js'
@@ -29,6 +31,7 @@ import { LiveHub } from './live/hub.js'
 import { registerLiveRoutes } from './live/routes.js'
 import { LiveTicketStore } from './live/tickets.js'
 import { registerHealthRoutes } from './routes/health.js'
+import fastifySwaggerUi from '@fastify/swagger-ui'
 
 export async function buildApp(config: ServiceConfig) {
   const database = createDatabase(config)
@@ -100,6 +103,23 @@ export async function buildApp(config: ServiceConfig) {
   await app.register(registerAdminReportingRoutes, { database })
   await app.register(registerAuditLogRoutes, { database })
   await app.register(registerSupportConsoleRoutes, { config, database })
+  if (process.env.ENABLE_API_DOCS === "true") {
+    await app.register(fastifySwagger, {
+      mode: "static",
+      specification: {
+        path: path.resolve(process.cwd(), "docs/service-api-openapi.json"),
+        baseDir: path.resolve(process.cwd(), "docs"),
+      }
+    })
+
+    await app.register(fastifySwaggerUi, {
+      routePrefix: "/docs",
+      uiConfig: {
+        docExpansion: "list",
+        deepLinking: true,
+      },
+    });
+  }
 
   const warmupStartedAt = performance.now()
   await warmDatabasePool(database)

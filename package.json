@@ -30,5 +30,9 @@
   "devDependencies": {
     "@playwright/test": "^1.51.1",
     "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "@fastify/swagger": "^9.8.1",
+    "@fastify/swagger-ui": "^6.1.1"
   }
 }
