@@ -10,7 +10,7 @@ CafePOS is a monorepo with a Next.js frontend and a Fastify backend service back
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 22
 - npm
 - Postgres
 
@@ -86,7 +86,15 @@ npm run config:validate -w service
 
 ## Run
 
-Start the backend service:
+Start the app and backend together on Linux, macOS, or Windows:
+
+```sh
+npm run dev
+```
+
+The runner is installed in `node_modules` by `npm install`. Logs are labelled `app` and `service`; Ctrl+C stops both. If either command exits, the runner stops the other.
+
+You can also start each server in its own terminal. Start the backend service:
 
 ```bash
 npm run dev:service
