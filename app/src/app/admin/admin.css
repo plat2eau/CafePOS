@@ -272,6 +272,30 @@ html[data-color-scheme='dark'] {
   font-weight: 700;
 }
 
+.adminProfileMenuSectionLabel {
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--border);
+  padding: 10px 14px 5px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.adminProfileMenuToneItem {
+  min-height: 36px;
+}
+
+.adminProfileMenuToneIndicator {
+  display: inline-flex;
+  width: 20px;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  color: var(--accent);
+}
+
 .adminProfileMenuItem:hover,
 .adminProfileMenuSignOut:hover {
   background: var(--accent-soft);
@@ -718,6 +742,18 @@ html[data-color-scheme='dark'] .adminProcessedOrderPreview {
   padding-right: 4px;
 }
 
+.adminMenuCategoryNavigatorScroller {
+  min-width: 0;
+}
+
+.adminMenuCategoryNavButton {
+  display: none;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+}
+
 .adminMenuCategorySection {
   display: flex;
   flex-direction: column;
@@ -876,6 +912,19 @@ html[data-color-scheme='dark'] .adminProcessedOrderPreview {
 
   .adminCustomItemRow {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 640px) {
+  .adminMenuCategoryNavigator {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .adminMenuCategoryNavButton {
+    display: inline-flex;
   }
 }
 

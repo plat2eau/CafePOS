@@ -22,6 +22,36 @@ function formatDate(value: string | null) {
   }).format(new Date(value))
 }
 
+function formatStatus(value: string | null) {
+  if (!value) return 'Not set'
+
+  return value
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+}
+
+function formatDateRange(startValue: string | null, endValue: string | null) {
+  const start = formatDate(startValue)
+  const end = formatDate(endValue)
+
+  if (start && end) return `${start} to ${end}`
+  if (start) return `Started ${start}`
+  if (end) return `Ends ${end}`
+
+  return 'Not set'
+}
+
+function getExpiryValue(account: CafeAccount) {
+  const expiry = formatDate(account.currentPeriodEndsAt ?? account.trialEndsAt)
+
+  if (expiry) return expiry
+  if (account.subscriptionStatus === 'active') return 'No expiry date set'
+  if (account.subscriptionStatus === 'past_due') return 'Payment review pending'
+  if (account.subscriptionStatus === 'disabled') return 'Access disabled'
+
+  return 'Not set'
+}
+
 function getMetricCap(metric: CafeAccount['usage'][number]) {
   if (metric.limit === null) return null
   if (metric.enforcement === 'soft' && metric.blockAt) return metric.blockAt
@@ -66,9 +96,34 @@ function getTrialCaption(account: CafeAccount) {
 
 export function CafeAccountPanel({ account }: CafeAccountPanelProps) {
   const planLabel = account.planName ?? account.planCode ?? 'No active plan'
-  const statusLabel = account.subscriptionStatus ?? account.cafeStatus
-  const periodEndsAt = formatDate(account.currentPeriodEndsAt)
+  const statusLabel = formatStatus(account.subscriptionStatus ?? account.cafeStatus)
   const trialCaption = getTrialCaption(account)
+  const planDetails = [
+    {
+      label: 'Plan code',
+      value: account.planCode ?? 'Not assigned'
+    },
+    {
+      label: 'Current plan started',
+      value: formatDate(account.subscriptionStartedAt) ?? 'Not recorded'
+    },
+    {
+      label: account.subscriptionStatus === 'trialing' ? 'Trial expiry' : 'Expiry / renewal',
+      value: getExpiryValue(account)
+    },
+    {
+      label: 'Current period',
+      value: formatDateRange(account.currentPeriodStartsAt, account.currentPeriodEndsAt)
+    },
+    {
+      label: 'Cafe status',
+      value: formatStatus(account.cafeStatus)
+    },
+    {
+      label: 'Cafe ID',
+      value: account.cafeId
+    }
+  ]
 
   return (
     <SectionCard as="section" className="flex flex-col gap-4">
@@ -94,25 +149,31 @@ export function CafeAccountPanel({ account }: CafeAccountPanelProps) {
               {statusLabel}
             </Badge>
           </div>
-          {account.planCode ? (
-            <span className="mt-2 block text-sm font-semibold text-muted-foreground">
-              {account.planCode}
-            </span>
-          ) : null}
           {trialCaption ? (
             <span className="mt-2 block text-sm font-semibold text-muted-foreground">
               {trialCaption}
             </span>
           ) : null}
         </div>
-        <div className="rounded-[14px] bg-[var(--card-bg)] p-4">
-          <span className="text-sm text-muted-foreground">Cafe ID</span>
-          <code className="mt-1 block break-all text-sm">{account.cafeId}</code>
-          {periodEndsAt ? (
-            <span className="mt-3 block text-sm font-semibold text-muted-foreground">
-              Usage period ends {periodEndsAt}
-            </span>
-          ) : null}
+        <div className="rounded-lg bg-[var(--card-bg)] p-4">
+          <h3 className="text-sm font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+            Subscription details
+          </h3>
+          <dl className="mt-3 grid gap-3">
+            {planDetails.map((detail) => (
+              <div
+                key={detail.label}
+                className="grid gap-1 border-b border-border pb-3 last:border-b-0 last:pb-0"
+              >
+                <dt className="text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                  {detail.label}
+                </dt>
+                <dd className="break-words text-sm font-semibold text-[var(--text)]">
+                  {detail.label === 'Cafe ID' ? <code>{detail.value}</code> : detail.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
       <div className="divide-y divide-border border-t border-border">
