@@ -2,7 +2,7 @@
     "redirects": [
         {
             "source": "/table/:tableId",
-            "destination": "https://app.orderdeskpos.in/c/default/table/:tableId",
+            "destination": "https://app.orderdeskpos.in/c/cheekoos/table/:tableId",
             "permanent": true
         }
     ]
