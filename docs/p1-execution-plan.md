@@ -131,3 +131,19 @@ Added forward migration `0042_table_qr_aliases.sql`, nullable cafe-unique aliase
 Verified on disposable PostgreSQL 16: all migrations and seed scripts pass; 13 targeted integration tests pass across QR aliases, management, guest session isolation, and guest order isolation. Chromium E2E passes for admin alias assignment, PNG download, joining by alias, and the same session through a legacy URL. Workspace typecheck/lint and production app build pass. Production migration remains unapplied; deploy migration before service/frontend. No existing development or production database was reset.
 
 Hourly order chart update: per user preference, hourly orders now use the same area-chart style and height as hourly sales, with integer count ticks. Daily orders retain vertical bars. This supersedes the original horizontal-hourly-bars requirement.
+
+### Global QR redesign planned
+
+The user clarified that printed QR links must identify tables globally without a cafe slug. The [global table QR execution plan](global-table-qr-execution-plan.md) supersedes cafe-local aliases for newly issued QR codes, while preserving existing scoped links. Implementation has not started.
+
+Global QR redesign implemented: migration 0043 gives every table a globally unique opaque token; admin links use `/q/<token>` and resolve to canonical tenant-scoped ordering. Existing aliases/IDs remain compatible. See the global QR plan for validation and rollout.
+
+### Current completion status — 2026-10-05
+
+The subsequent QR changes supersede primary tokens: migrations 0044–0045 support multiple ordinary global hashes per table, with no primary mapping. The themed management row menu opens mapping management, including attach, download, and confirmed deletion. See the multiple-table QR mapping plan for its completed checks.
+
+The final P1 slice is implemented: `/c/[cafeSlug]/menu` reads a dedicated public service endpoint with shared response validation and tenant-scoped menu queries. Only public branding, active categories, and available items are exposed. The page reuses guest formatting, branding, and the extracted diet indicator, with category navigation, search, diet filters, photos, and portion prices. Loading, empty, no-match, not-found, and retry states are included. Menu item management has open/copy public-link controls.
+
+Verification: workspace typecheck and lint, isolated production app build, public-menu integration test, and Chromium mobile browser test pass. Integration checks cover tenant isolation, unavailable items, inactive categories, response fields, missing cafes, and unchanged session counts. Browser checks cover anonymous search, diet filters, availability edits after reload, absent ordering controls, zero mutation requests, and zero cookies. Tests used disposable PostgreSQL 16; no existing development or production database was reset. The public menu needs no new migration.
+
+All P1 implementation slices are complete. Deployment and target-environment smoke checks remain rollout work.

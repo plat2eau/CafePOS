@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { findCafeTenantBySlug } from '../tenancy/repository.js'
 import {
   tableRequestSchema,
@@ -15,6 +16,7 @@ import {
 import {
   createTable,
   resolveTableCode,
+  resolveGlobalTableQr,
   getAdminTables,
   updateTable,
   updateTableStatus
@@ -42,6 +44,13 @@ export async function registerTableManagementRoutes(
   app: FastifyInstance,
   options: TableManagementRoutesOptions
 ): Promise<void> {
+  app.get('/q/:token/resolve', async (request, reply) => {
+    const { token } = request.params as { token: string }
+    if (!z.string().uuid().safeParse(token).success) return sendError(reply, 404, 'not_found', 'QR code was not found.')
+    const result = await resolveGlobalTableQr(options.database.pool, token)
+    return result ?? sendError(reply, 404, 'not_found', 'QR code was not found.')
+  })
+
   app.get('/c/:cafeSlug/tables/:code/resolve', async (request, reply) => {
     const { cafeSlug, code } = request.params as { cafeSlug: string; code: string }
     const cafe = await findCafeTenantBySlug(options.database.pool, cafeSlug)

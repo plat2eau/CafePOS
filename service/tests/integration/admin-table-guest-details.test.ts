@@ -26,6 +26,7 @@ test('admin order saves guest details for a new table session and preserves them
       await pool.query('delete from public.order_items where cafe_id=$1 and order_id in (select id from public.orders where cafe_id=$1 and table_id=$2)', [cafeId, tableId])
       await pool.query('delete from public.orders where cafe_id=$1 and table_id=$2', [cafeId, tableId])
       await pool.query('delete from public.table_sessions where cafe_id=$1 and table_id=$2', [cafeId, tableId])
+      await pool.query('delete from public.table_qr_mappings where cafe_id=$1 and table_id=$2', [cafeId, tableId])
       await pool.query('delete from public.tables where cafe_id=$1 and id=$2', [cafeId, tableId])
     })
   }

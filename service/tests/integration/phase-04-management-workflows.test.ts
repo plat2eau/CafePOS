@@ -53,6 +53,7 @@ async function resetPhase04Fixture() {
       'delete from public.menu_categories where cafe_id = $1 or (cafe_id = $2 and id = $3)',
       [phase04CafeId, testCafeId, phase04Ids.category]
     )
+    await pool.query('delete from public.table_qr_mappings where cafe_id=$1 or (cafe_id=$2 and table_id=$3)', [phase04CafeId, testCafeId, phase04Ids.table])
     await pool.query(
       'delete from public.tables where cafe_id = $1 or (cafe_id = $2 and id = $3)',
       [phase04CafeId, testCafeId, phase04Ids.table]
@@ -453,7 +454,6 @@ describe('phase 04 management workflows', () => {
     expect(created.statusCode).toBe(200)
     expect(created.json().table).toMatchObject({
       id: phase04Ids.table,
-      qrPath: `/c/${testCafeSlug}/table/${created.json().table.qrCode}`
     })
     expect(duplicate.statusCode).toBe(200)
     expect(duplicate.json().table.id).toMatch(/^phase-04-table-\d+$/)

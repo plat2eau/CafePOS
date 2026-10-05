@@ -1,3 +1,4 @@
+import { MenuDietIndicator } from './MenuDietIndicator'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
 import { SectionCard } from '@/components/ui/section-card'
 import {
@@ -18,8 +19,6 @@ const menuCategoryTitleClassName =
 const menuItemRowClassName =
   'grid grid-cols-[minmax(0,1fr)_clamp(7.5rem,26vw,11rem)] items-start gap-4 border-b border-[rgb(var(--accent-rgb)/0.12)] py-5 last:border-b-0 max-[380px]:grid-cols-[minmax(0,1fr)_6.75rem] max-sm:gap-3 max-sm:py-4'
 const menuItemTitleRowClassName = 'flex min-w-0 items-center gap-2 max-sm:flex-nowrap'
-const dietIndicatorClassName =
-  'relative size-3.5 shrink-0 rounded-[3px] border border-current after:absolute after:inset-[2.5px] after:rounded-full after:bg-current'
 const menuItemMediaClassName =
   'relative min-h-[8.5rem] pb-7 max-[380px]:min-h-[7.75rem] max-sm:pb-6'
 const menuItemActionOnlyClassName = 'relative min-h-12 pt-1'
@@ -29,20 +28,6 @@ const menuItemAddButtonClassName =
   'absolute inset-x-0 bottom-0 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[rgb(var(--accent-rgb)/0.32)] bg-[var(--primary)] px-3 text-[0.95rem] font-extrabold uppercase tracking-[0.02em] text-[var(--primary-foreground)] shadow-[0_10px_22px_rgb(var(--shadow-rgb)/0.16)] transition hover:translate-y-[-1px] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 max-[380px]:min-h-11 max-[380px]:text-[0.86rem]'
 const menuItemQuantityStepperClassName =
   'absolute inset-x-0 bottom-0 max-w-full justify-center gap-1.5 rounded-xl border border-[rgb(var(--accent-rgb)/0.32)] bg-[var(--primary)] p-1 shadow-[0_10px_22px_rgb(var(--shadow-rgb)/0.16)] max-sm:w-auto [&_.quantityButton]:size-10 [&_.quantityButton]:border-0 [&_.quantityButton]:bg-transparent [&_.quantityButton]:text-[1.15rem] [&_.quantityButton]:font-extrabold [&_.quantityButton]:text-[var(--primary-foreground)] [&_.quantityValue]:min-w-[2ch] [&_.quantityValue]:text-base [&_.quantityValue]:font-extrabold [&_.quantityValue]:text-[var(--primary-foreground)] max-[380px]:[&_.quantityButton]:size-9'
-
-function getDietLabel(dietKind: 'veg' | 'egg' | 'non-veg') {
-  if (dietKind === 'veg') return 'Veg'
-  if (dietKind === 'egg') return 'Egg'
-
-  return 'Non veg'
-}
-
-function getDietClassName(dietKind: 'veg' | 'egg' | 'non-veg') {
-  if (dietKind === 'veg') return 'text-[#2f8f4e]'
-  if (dietKind === 'egg') return 'text-[#b7791f]'
-
-  return 'text-[#9f3e2d]'
-}
 
 type GuestMenuSectionsProps = {
   categorySections: CategorySection[]
@@ -225,13 +210,7 @@ function MenuItemCard({
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <div className={menuItemTitleRowClassName}>
-            {dietKind ? (
-              <span
-                className={`${dietIndicatorClassName} ${getDietClassName(dietKind)}`}
-                aria-label={getDietLabel(dietKind)}
-                title={getDietLabel(dietKind)}
-              />
-            ) : null}
+            <MenuDietIndicator kind={dietKind} />
             <h3 className="m-0 min-w-0 text-[clamp(1.05rem,1.55vw,1.35rem)] font-extrabold leading-[1.16] max-sm:flex-auto max-sm:text-[1.08rem]">
               {title}
             </h3>

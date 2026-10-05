@@ -1,5 +1,7 @@
 'use client'
 
+import { ManagementRowActions, type ManagementRowAction } from './ManagementRowActions'
+
 import { useMemo, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   closestCenter,
@@ -64,6 +66,8 @@ export type ManagementTableReorderMeta<Row> = {
 }
 
 type ManagementTableProps<Row> = {
+  rowActions?: (row: Row) => ManagementRowAction[]
+  rowActionsLabel?: (row: Row) => string
   columns: Array<ManagementTableColumn<Row>>
   getRowKey: (row: Row) => string
   emptyState: ReactNode
@@ -625,7 +629,9 @@ function SortableGroupedManagementTable<Row>({
 }
 
 export function ManagementTable<Row>({
-  columns,
+  columns: suppliedColumns,
+  rowActions,
+  rowActionsLabel,
   emptyState,
   getRowKey,
   groups,
@@ -636,11 +642,15 @@ export function ManagementTable<Row>({
   selectedRowKey,
   sortable
 }: ManagementTableProps<Row>) {
+  const columns = useMemo(() => rowActions ? [...suppliedColumns, {
+    key: '__row_actions', header: '', hideable: false, className: 'w-12 text-right',
+    render: (row: Row) => <ManagementRowActions label={rowActionsLabel?.(row) ?? `Actions for ${getRowKey(row)}`} actions={rowActions(row)} />
+  }] : suppliedColumns, [suppliedColumns, rowActions, rowActionsLabel, getRowKey])
   const [visibleColumnKeys, setVisibleColumnKeys] = useState(() => new Set(columns.map((column) => column.key)))
   const [searchQuery, setSearchQuery] = useState('')
   const [sortState, setSortState] = useState<ManagementTableSortState>(null)
   const visibleColumns = useMemo(
-    () => columns.filter((column) => visibleColumnKeys.has(column.key)),
+    () => columns.filter((column) => column.hideable === false || visibleColumnKeys.has(column.key)),
     [columns, visibleColumnKeys]
   )
   const filteredRows = useMemo(

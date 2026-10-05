@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import type {
   AdminTable,
@@ -20,25 +19,14 @@ function toIso(value: Date | string) {
   return value instanceof Date ? value.toISOString() : value
 }
 
-function toTable(row: TableRow, cafeSlug: string): AdminTable {
+function toTable(row: TableRow): AdminTable {
   return {
     id: row.id,
     label: row.label,
     isActive: row.is_active,
-    qrPath: `/c/${cafeSlug}/table/${encodeURIComponent(row.qr_code ?? row.id)}`,
     qrCode: row.qr_code,
     createdAt: toIso(row.created_at)
   }
-}
-
-async function getCafeSlug(pool: pg.Pool, scope: TenantReadScope) {
-  const result = await pool.query<{ slug: string }>(
-    'select slug from public.cafes where id = $1',
-    [scope.cafeId]
-  )
-
-  if (!result.rows[0]) throw new Error('Cafe was not found.')
-  return result.rows[0].slug
 }
 
 function toTableId(label: string) {
@@ -67,24 +55,16 @@ async function getAvailableTableId(client: pg.Pool, scope: TenantReadScope, labe
 }
 
 export async function getAdminTables(pool: pg.Pool, scope: TenantReadScope) {
-  const [slug, tables] = await Promise.all([
-    getCafeSlug(pool, scope),
-    pool.query<TableRow>(
-      `
-        select id, label, qr_code, is_active, created_at
-        from public.tables
-        where cafe_id = $1
-        order by is_active desc, label asc, id asc
-      `,
-      [scope.cafeId]
-    )
-  ])
+  const tables = await pool.query<TableRow>(
+    `select id, label, qr_code, is_active, created_at
+     from public.tables where cafe_id = $1 order by is_active desc, label asc, id asc`,
+    [scope.cafeId]
+  )
 
-  return { ok: true, tables: tables.rows.map((row) => toTable(row, slug)) }
+  return { ok: true, tables: tables.rows.map((row) => toTable(row)) }
 }
 
 export async function createTable(pool: pg.Pool, scope: TenantReadScope, input: TableRequest) {
-  const slug = await getCafeSlug(pool, scope)
   const id = await getAvailableTableId(pool, scope, input.label)
   const result = await pool.query<TableRow>(
     `
@@ -92,10 +72,10 @@ export async function createTable(pool: pg.Pool, scope: TenantReadScope, input: 
       values ($1, $2, $3, $4)
       returning id, label, qr_code, is_active, created_at
     `,
-    [scope.cafeId, id, input.label, input.qrCode === undefined ? `qr-${randomUUID()}` : input.qrCode]
+    [scope.cafeId, id, input.label, input.qrCode ?? null]
   )
 
-  return { ok: true, table: toTable(result.rows[0], slug) }
+  return { ok: true, table: toTable(result.rows[0]) }
 }
 
 export async function updateTable(
@@ -104,7 +84,6 @@ export async function updateTable(
   tableId: string,
   input: TableRequest
 ) {
-  const slug = await getCafeSlug(pool, scope)
   const result = await pool.query<TableRow>(
     `
       update public.tables
@@ -115,7 +94,7 @@ export async function updateTable(
     [scope.cafeId, tableId, input.label, input.qrCode !== undefined, input.qrCode ?? null]
   )
 
-  return result.rows[0] ? { ok: true, table: toTable(result.rows[0], slug) } : null
+  return result.rows[0] ? { ok: true, table: toTable(result.rows[0]) } : null
 }
 
 export async function updateTableStatus(
@@ -124,7 +103,6 @@ export async function updateTableStatus(
   tableId: string,
   input: TableStatusRequest
 ) {
-  const slug = await getCafeSlug(pool, scope)
   const result = await pool.query<TableRow>(
     `
       update public.tables
@@ -135,7 +113,7 @@ export async function updateTableStatus(
     [scope.cafeId, tableId, input.isActive]
   )
 
-  return result.rows[0] ? { ok: true, table: toTable(result.rows[0], slug) } : null
+  return result.rows[0] ? { ok: true, table: toTable(result.rows[0]) } : null
 }
 
 export async function resolveTableCode(pool: pg.Pool, scope: TenantReadScope, code: string) {
@@ -145,4 +123,16 @@ export async function resolveTableCode(pool: pg.Pool, scope: TenantReadScope, co
   )
   const table = result.rows[0]
   return table ? { ok: true, table: { id: table.id, label: table.label, isActive: table.is_active } } : null
+}
+
+export async function resolveGlobalTableQr(pool: pg.Pool, token: string) {
+  const result = await pool.query<{ slug: string; id: string; is_active: boolean }>(
+    `select c.slug, t.id, t.is_active from public.table_qr_mappings m
+     join public.tables t on t.cafe_id=m.cafe_id and t.id=m.table_id
+     join public.cafes c on c.id = t.cafe_id
+     where m.token = $1 and c.status in ('setup','trialing','active','past_due','disabled')`,
+    [token]
+  )
+  const row = result.rows[0]
+  return row ? { ok: true, cafeSlug: row.slug, tableId: row.id, isActive: row.is_active } : null
 }

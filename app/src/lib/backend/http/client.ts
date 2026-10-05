@@ -1,4 +1,5 @@
-import { tableResolutionResponseSchema } from '@cafepos/backend-contract'
+import { publicMenuResponseSchema } from '@cafepos/backend-contract'
+import { globalTableQrResponseSchema, tableResolutionResponseSchema } from '@cafepos/backend-contract'
 import {
   adminLoginResponseSchema,
   adminLogoutResponseSchema,
@@ -890,6 +891,14 @@ export class BackendHttpClient {
       method: 'DELETE',
       schema: z.unknown()
     })
+  }
+
+  async getPublicMenu(cafeSlug: string) {
+    return this.request(`/c/${encodeURIComponent(cafeSlug)}/menu`, { schema: publicMenuResponseSchema, cache: 'no-store' })
+  }
+
+  async resolveGlobalTableQr(token: string) {
+    return this.request(`/q/${encodeURIComponent(token)}/resolve`, { schema: globalTableQrResponseSchema, cache: 'no-store' })
   }
 
   async resolveTableCode(input: { cafeSlug: string; code: string }) {

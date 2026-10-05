@@ -10,9 +10,9 @@ export function ManagementRowEditButton({ label, onClick }: ManagementRowEditBut
   return (
     <Button
       type="button"
-      variant="ghost"
+      variant="soft"
       size="icon"
-      className="size-9 border border-[rgb(var(--accent-rgb)/0.22)] bg-[rgb(var(--accent-rgb)/0.08)] text-primary shadow-none transition-colors hover:border-[rgb(var(--accent-rgb)/0.35)] hover:bg-[rgb(var(--accent-rgb)/0.14)] hover:text-primary focus-visible:ring-[rgb(var(--accent-rgb)/0.24)]"
+      className="size-9"
       aria-label={label}
       onClick={onClick}
     >

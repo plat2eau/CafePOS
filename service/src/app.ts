@@ -1,3 +1,5 @@
+import { registerPublicMenuRoutes } from './domains/menu/public-menu-routes.js'
+import { registerTableQrMappingRoutes } from './domains/menu/table-qr-mapping-routes.js'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import multipart from '@fastify/multipart'
@@ -93,8 +95,10 @@ export async function buildApp(config: ServiceConfig) {
   await app.register(registerCafeSettingsRoutes, { database })
   await app.register(registerMediaRoutes, { config, database })
   await app.register(registerMenuRoutes, { database })
+  await app.register(registerPublicMenuRoutes, { database })
   await app.register(registerItemManagementRoutes, { database })
   await app.register(registerTableManagementRoutes, { database })
+  await app.register(registerTableQrMappingRoutes, { database })
   await app.register(registerStaffManagementRoutes, { database })
   await app.register(registerLiveOrderingRoutes, { database, liveHub })
   await app.register(registerAdminLiveRoutes, { database, liveHub })

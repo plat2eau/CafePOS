@@ -107,7 +107,8 @@ Owner/admin can:
 - create/edit/deactivate tables
 - set display label
 - view/copy QR path for each table
-- assign or clear one stable QR alias, with legacy table-ID links preserved
+- copy stable globally unique `/q/[token]` links generated automatically, with legacy links preserved
+- attach multiple printed UUIDs or `/q/<UUID>` links to a table via QR mappings
 - download a QR PNG for the current path
 - print QR pages later
 - prevent deletion when historical data exists

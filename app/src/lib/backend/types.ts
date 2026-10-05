@@ -602,6 +602,7 @@ export type OrdersBackend = {
 }
 
 export type TableSessionsBackend = {
+  resolveGlobalTableQr(token: string): Promise<{ ok: true; cafeSlug: string; tableId: string; isActive: boolean }>
   resolveTableCode(input: { cafeSlug: string; code: string }): Promise<{ ok: true; table: { id: string; label: string; isActive: boolean } }>
   createOrRefreshSession(
     input: CreateOrRefreshTableSessionInput
