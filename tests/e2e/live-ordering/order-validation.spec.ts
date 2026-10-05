@@ -30,7 +30,7 @@ test('guest cart validation, quantity changes, and notes reach admin order detai
   await cart.getByRole('button', { name: 'Remove one Espresso', exact: true }).click()
   await expect(cart.getByText('₹150.00').filter({ visible: true }).first()).toBeVisible()
 
-  await cart.getByLabel('Note for the cafe').fill('No sugar please')
+  await cart.getByLabel('Instructions for the cafe (optional)').fill('No sugar please')
   await cart.getByRole('button', { name: 'Place order' }).click()
   await expect(page).toHaveURL(/tab=orders/)
   await expect(page.getByRole('heading', { name: 'Your order has been sent' })).toBeVisible()
@@ -38,4 +38,23 @@ test('guest cart validation, quantity changes, and notes reach admin order detai
   await loginAdminInBrowser(page)
   await expect(page.getByText(/Note Guest/)).toBeVisible()
   await expect(page.getByText('Note: No sugar please').first()).toBeVisible()
+})
+
+test('guest can place an order with blank optional instructions on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 667 })
+  await page.goto(guestTablePath('3'))
+  await page.getByLabel('Guest name').fill('Blank Note Guest')
+  await page.getByLabel('Phone number').fill('9000000008')
+  await page.getByRole('button', { name: 'Continue to menu' }).click()
+  await page.getByRole('button', { name: 'Add one Espresso', exact: true }).click()
+  await page.getByRole('button', { name: 'View Cart' }).click()
+  const cart = page.getByRole('dialog').filter({
+    has: page.getByRole('heading', { name: 'Review your order' })
+  })
+  await expect(cart.getByLabel('Instructions for the cafe (optional)')).toHaveValue('')
+  await expect(cart.getByRole('button', { name: 'Place order' })).toBeInViewport()
+  await cart.getByRole('button', { name: 'Place order' }).click()
+  await expect(page.getByRole('heading', { name: 'Your order has been sent' })).toBeVisible()
+  await loginAdminInBrowser(page)
+  await expect(page.getByText(/Blank Note Guest/).first()).toBeVisible()
 })

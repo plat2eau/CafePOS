@@ -9,22 +9,25 @@ import {
   ImagePreview
 } from '@/features/cafe-settings/ImagePickerDialog'
 import { ManagementFormField } from '@/features/management-ui'
-import { toRupees } from '@/features/menu-management/helpers'
+import { getMenuItemFormSortOrder, toRupees } from '@/features/menu-management/helpers'
 
 type MenuItemFieldsProps = {
   cafeId: string
   categories: AdminMenuCategory[]
   item?: AdminMenuItem
+  items: AdminMenuItem[]
 }
 
 function CategorySelect({
   categories,
   id,
-  defaultValue
+  defaultValue,
+  onChange
 }: {
   categories: AdminMenuCategory[]
   id: string
   defaultValue?: string
+  onChange: (value: string) => void
 }) {
   return (
     <select
@@ -32,6 +35,7 @@ function CategorySelect({
       className="min-h-10 rounded-md border border-input bg-background px-3 text-sm"
       name="categoryId"
       defaultValue={defaultValue}
+      onChange={(event) => onChange(event.target.value)}
       aria-label="Category"
       required
     >
@@ -52,8 +56,11 @@ function getImageFallback(itemName: string | undefined) {
 export function MenuItemFields({
   cafeId,
   categories,
-  item
+  item,
+  items
 }: MenuItemFieldsProps) {
+  const [categoryId, setCategoryId] = useState(item?.categoryId ?? '')
+  const sortOrder = getMenuItemFormSortOrder(items, categoryId, item)
   const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? '')
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null)
   const [isImagePickerOpen, setIsImagePickerOpen] = useState(false)
@@ -66,7 +73,7 @@ export function MenuItemFields({
         label="Category"
         description="Group this item under an active menu category."
       >
-        <CategorySelect id="item-category" categories={categories} defaultValue={item?.categoryId} />
+        <CategorySelect id="item-category" categories={categories} defaultValue={item?.categoryId} onChange={setCategoryId} />
       </ManagementFormField>
       <ManagementFormField htmlFor="item-name" label="Item name" description="Name shown to staff and guests.">
         <Input id="item-name" name="name" defaultValue={item?.name ?? ''} placeholder="Item name" required />
@@ -94,9 +101,7 @@ export function MenuItemFields({
       <ManagementFormField htmlFor="item-full-price" label="Full price" description="Optional larger portion price.">
         <Input id="item-full-price" name="fullPrice" type="number" min={0} step="0.01" defaultValue={toRupees(item?.fullPriceCents ?? null)} placeholder="Full price" />
       </ManagementFormField>
-      <ManagementFormField htmlFor="item-sort-order" label="Sort order" description="Lower numbers appear earlier.">
-        <Input id="item-sort-order" name="sortOrder" type="number" min={0} defaultValue={item?.sortOrder ?? 0} />
-      </ManagementFormField>
+      <input type="hidden" name="sortOrder" value={sortOrder} />
       <ManagementFormField htmlFor="item-description" label="Description" description="Optional note shown with the item.">
         <Input id="item-description" name="description" defaultValue={item?.description ?? ''} placeholder="Description" />
       </ManagementFormField>

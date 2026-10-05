@@ -90,6 +90,7 @@ export function useNotificationSound() {
 
     function handleStorage(event: StorageEvent) {
       if (
+        event.key === null ||
         event.key === newOrderSoundPreferenceStorageKey ||
         event.key === newOrderTonePreferenceStorageKey
       ) {

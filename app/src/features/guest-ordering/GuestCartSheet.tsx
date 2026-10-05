@@ -48,8 +48,42 @@ export function GuestCartSheet({
       onOpenChange={onOpenChange}
       eyebrow="Your cart"
       title="Review your order"
-      description="Confirm the selected items, add a note for the cafe, and place the order when you are ready."
+      description="Confirm your items, optionally add instructions, and place your order."
       contentClassName="guestCartSheetContent"
+      footer={
+        <>
+          <div className="flex flex-col gap-3">
+            <Button
+              type="button"
+              size="form"
+              aria-busy={isSubmitting}
+              data-loading={isSubmitting ? 'true' : undefined}
+              disabled={previewMode || selectedItems.length === 0 || isSubmitting}
+              onClick={onPlaceOrder}
+            >
+              {isSubmitting ? (
+                <>
+                  <ButtonSpinner />
+                  Placing order...
+                </>
+              ) : previewMode ? (
+                'Preview mode'
+              ) : (
+                'Place order'
+              )}
+            </Button>
+            <p className="finePrint">
+              {previewMode
+                ? 'Admin preview: ordering is disabled in guest view preview mode.'
+                : 'No payment is required to place an order.'}
+            </p>
+          </div>
+
+          {state.status === 'error' ? (
+            <FlashMessage tone="error">{state.message}</FlashMessage>
+          ) : null}
+        </>
+      }
     >
       <div className="flex flex-col gap-3">
         {selectedItems.length === 0 ? (
@@ -93,7 +127,7 @@ export function GuestCartSheet({
       </SurfaceCard>
 
       <FormField>
-        <FormLabel htmlFor="order-note">Note for the cafe</FormLabel>
+        <FormLabel htmlFor="order-note">Instructions for the cafe (optional)</FormLabel>
         <Textarea
           id="order-note"
           rows={4}
@@ -104,37 +138,6 @@ export function GuestCartSheet({
           onChange={(event) => onNoteChange(event.target.value)}
         />
       </FormField>
-
-      <div className="flex flex-col gap-3">
-        <Button
-          type="button"
-          size="form"
-          aria-busy={isSubmitting}
-          data-loading={isSubmitting ? 'true' : undefined}
-          disabled={previewMode || selectedItems.length === 0 || isSubmitting}
-          onClick={onPlaceOrder}
-        >
-          {isSubmitting ? (
-            <>
-              <ButtonSpinner />
-              Placing order...
-            </>
-          ) : previewMode ? (
-            'Preview mode'
-          ) : (
-            'Place order'
-          )}
-        </Button>
-        <p className="finePrint">
-          {previewMode
-            ? 'Admin preview: ordering is disabled in guest view preview mode.'
-            : 'No payment is required to place an order.'}
-        </p>
-      </div>
-
-      {state.status === 'error' ? (
-        <FlashMessage tone="error">{state.message}</FlashMessage>
-      ) : null}
     </AppOverlaySheet>
   )
 }

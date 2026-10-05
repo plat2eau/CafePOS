@@ -1,0 +1,23 @@
+.adminComposerSearch {
+  position: sticky;
+  top: -1px;
+  z-index: 2;
+  min-width: 0;
+  padding-block: 8px;
+  background: var(--panel-strong);
+}
+
+.adminComposerSearch .menuFloatingNavigator,
+.adminComposerSearch .menuFloatingNavigatorInner {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.adminComposerSearch .menuFloatingNavigatorPill {
+  flex-shrink: 0;
+}
+
+.adminMenuSearchResults {
+  overscroll-behavior: contain;
+}
+

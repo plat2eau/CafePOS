@@ -73,6 +73,7 @@ export default function AdminProfileMenu({
 
     function handleStorage(event: StorageEvent) {
       if (
+        event.key === null ||
         event.key === newOrderSoundPreferenceStorageKey ||
         event.key === newOrderTonePreferenceStorageKey
       ) {
@@ -209,6 +210,8 @@ export default function AdminProfileMenu({
             <DropdownMenuItem
               key={tone.id}
               className="adminProfileMenuItem adminProfileMenuToneItem"
+              role="menuitemradio"
+              aria-checked={isSelected}
               aria-label={`Use ${tone.label} order notice tone`}
               onSelect={(event) => {
                 event.preventDefault()

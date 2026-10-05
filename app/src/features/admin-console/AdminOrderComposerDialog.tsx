@@ -1,3 +1,4 @@
+import './order-composer.css'
 import { Fragment } from 'react'
 import SearchBar from '@/components/SearchBar'
 import { Button } from '@/components/ui/button'
@@ -155,6 +156,7 @@ export function AdminOrderComposerDialog({
               label="Search items"
               placeholder="Search by item, description, or category"
               summary={searchSummary}
+              className="adminComposerSearch"
             >
               {menuCategorySections.length > 1 ? (
                 <AdminMenuCategoryNavigator

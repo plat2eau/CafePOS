@@ -1,9 +1,11 @@
+import { getNewOrderSoundSrc, resolveNewOrderTone, type NewOrderToneId } from './admin-notification-tones'
+
 export const newOrderSoundPreferenceStorageKey = 'cafepos-admin-new-order-sound-enabled'
 export const newOrderSoundPreferenceEventName = 'cafepos-admin-new-order-sound-preference'
 export const newOrderTonePreferenceStorageKey = 'cafepos-admin-new-order-tone'
 export const newOrderTonePreferenceEventName = 'cafepos-admin-new-order-tone-preference'
 
-const defaultOrderNoticeSoundSrc = '/soundreality-telephone-ring-129620.mp3'
+const defaultOrderNoticeSoundSrc = resolveNewOrderTone('telephone-ring').src
 const configuredOrderNoticeSoundSrc =
   process.env.NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH?.trim() || defaultOrderNoticeSoundSrc
 
@@ -50,6 +52,8 @@ export const adminNotificationToneOptions: readonly AdminNotificationToneDefinit
   {
     id: 'counter-chime',
     label: 'Counter chime',
+    source: getNewOrderSoundSrc('counter-chime', process.env.NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH),
+    fallbackSource: resolveNewOrderTone('counter-chime').src,
     waveform: 'sine',
     volume: 0.1,
     durationSeconds: 0.52,
@@ -61,6 +65,8 @@ export const adminNotificationToneOptions: readonly AdminNotificationToneDefinit
   {
     id: 'soft-bell',
     label: 'Soft bell',
+    source: getNewOrderSoundSrc('soft-bell', process.env.NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH),
+    fallbackSource: resolveNewOrderTone('soft-bell').src,
     waveform: 'triangle',
     volume: 0.09,
     durationSeconds: 0.62,
@@ -73,6 +79,8 @@ export const adminNotificationToneOptions: readonly AdminNotificationToneDefinit
   {
     id: 'urgent-pulse',
     label: 'Urgent pulse',
+    source: getNewOrderSoundSrc('urgent-pulse', process.env.NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH),
+    fallbackSource: resolveNewOrderTone('urgent-pulse').src,
     waveform: 'square',
     volume: 0.08,
     durationSeconds: 0.56,
@@ -84,12 +92,13 @@ export const adminNotificationToneOptions: readonly AdminNotificationToneDefinit
   }
 ]
 
-export const defaultNewOrderTonePreference: AdminNotificationToneId = 'classic-ring'
+export const defaultNewOrderTonePreference: AdminNotificationToneId = 'counter-chime'
 
 export function getAdminNotificationTone(toneId: string | null | undefined) {
+  const canonicalId = toneId === 'telephone-ring' ? 'classic-ring' : toneId
   return (
-    adminNotificationToneOptions.find((tone) => tone.id === toneId) ??
-    adminNotificationToneOptions[0]
+    adminNotificationToneOptions.find((tone) => tone.id === canonicalId) ??
+    adminNotificationToneOptions.find((tone) => tone.id === defaultNewOrderTonePreference)!
   )
 }
 
@@ -129,4 +138,9 @@ export function writeNewOrderTonePreference(toneId: AdminNotificationToneId) {
       detail: { toneId: tone.id }
     })
   )
+}
+
+// Compatibility for callers using the hosted tone registry's original IDs.
+export function writeNewOrderTone(toneId: NewOrderToneId) {
+  writeNewOrderTonePreference(getAdminNotificationTone(toneId).id)
 }

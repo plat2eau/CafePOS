@@ -137,3 +137,7 @@ VS Code debug profiles are included in `.vscode/launch.json`.
 - `2. Attach to Next worker process`: attaches to the Node worker process that executes App Router server code.
 
 For `app/src/app/api/**/route.ts` breakpoints, trigger the matching HTTP method while the worker process is attached.
+
+### Admin alert sounds
+
+Built-in alert tones stream from hosted Mixkit MP3 URLs; audio files are not stored in this repository. Counter chime is the default, with classic ring, soft bell, and urgent pulse available in the workspace menu. `NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH` can override the selected tone with your own hosted audio URL.

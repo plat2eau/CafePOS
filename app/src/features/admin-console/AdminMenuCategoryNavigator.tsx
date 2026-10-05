@@ -69,6 +69,7 @@ export function AdminMenuCategoryNavigator({
                 variant={isActive ? 'default' : 'secondary'}
                 type="button"
                 aria-current={isActive ? 'true' : undefined}
+                aria-controls={category.anchorId}
                 data-category-id={category.id}
                 onClick={() => onJumpToCategory(category.id, category.anchorId)}
               >
