@@ -284,6 +284,7 @@ export function createHttpBackend(): Backend {
       }
     },
     tableSessions: {
+      resolveTableCode: client.resolveTableCode.bind(client),
       createOrRefreshSession: (input) =>
         client.createOrRefreshTableSession(input.tableId, {
           cafeSlug: input.cafeSlug,

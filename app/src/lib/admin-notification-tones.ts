@@ -38,6 +38,6 @@ export function readNewOrderTone() {
   )
 }
 
-export function getNewOrderSoundSrc(toneId: string | null, override?: string) {
-  return override?.trim() || resolveNewOrderTone(toneId).src
+export function getNewOrderSoundSrc(toneId: string | null) {
+  return resolveNewOrderTone(toneId).src
 }

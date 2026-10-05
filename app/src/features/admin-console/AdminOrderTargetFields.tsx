@@ -156,6 +156,10 @@ export function AdminOrderTargetFields({
                 : 'A new out check will be created with this first order.'}
             </p>
           </FormField>
+        </>
+      )}
+      {(orderType === 'out' || (selectedTableId && !sessions.some((session) => session.table_id === selectedTableId))) ? (
+        <>
           <FormField>
             <FormLabel htmlFor="admin-order-customer-name">Name</FormLabel>
             <Input
@@ -164,8 +168,9 @@ export function AdminOrderTargetFields({
               type="text"
               value={customerName}
               onChange={(event) => onCustomerNameChange(event.target.value)}
-              disabled={selectedOutCheckId !== null}
-              required
+              disabled={orderType === 'out' && selectedOutCheckId !== null}
+              required={orderType === 'out'}
+              placeholder={orderType === 'table' ? 'Optional' : undefined}
             />
           </FormField>
           <FormField>
@@ -178,11 +183,11 @@ export function AdminOrderTargetFields({
               placeholder="Optional"
               value={customerPhone}
               onChange={(event) => onCustomerPhoneChange(event.target.value)}
-              disabled={selectedOutCheckId !== null}
+              disabled={orderType === 'out' && selectedOutCheckId !== null}
             />
           </FormField>
         </>
-      )}
+      ) : null}
     </>
   )
 }

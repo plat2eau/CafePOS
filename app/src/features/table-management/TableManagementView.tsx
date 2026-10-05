@@ -25,6 +25,7 @@ import {
   ManagementTable,
   useSuccessToast
 } from '@/features/management-ui'
+import { DownloadTableQrButton } from './DownloadTableQrButton'
 import { initialTableFormState, type TableFormState } from '@/features/table-management/types'
 
 type TableAction = (
@@ -85,6 +86,13 @@ function TableEditorForm({
           required
         />
       </ManagementFormField>
+      <ManagementFormField htmlFor="table-qr-code" label="QR code"
+        description={mode === 'create' ? 'Leave blank to generate a stable code.' : 'Leave blank to use the original table link.'}
+        error={state.fieldErrors?.qrCode}>
+        <Input id="table-qr-code" name="qrCode" defaultValue={table?.qrCode ?? ''}
+          placeholder="qr-table-1" maxLength={64} />
+      </ManagementFormField>
+      {table?.qrCode ? <Alert>Changing or clearing this code stops its current QR link from working. The original table link will continue to work.</Alert> : null}
       <StateMessage state={state} />
       <ManagementDrawerFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
@@ -283,11 +291,12 @@ export function TableManagementView({
           {
             key: 'edit',
             header: '',
-            className: 'w-[88px] text-right',
+            className: 'w-[128px] text-right',
             hideable: false,
             render: (table) => (
               <div className="flex justify-end gap-2">
                 <CopyTableLinkButton table={table} />
+                <DownloadTableQrButton table={table} />
                 <ManagementRowEditButton
                   label={`Edit ${table.label}`}
                   onClick={() => {

@@ -78,6 +78,7 @@ export {
   tableOrderingPageDataSchema,
   tableMutationResponseSchema,
   tableRequestSchema,
+  tableResolutionResponseSchema,
   tableStatusRequestSchema,
   staffCreateRequestSchema,
   staffInviteRequestSchema,

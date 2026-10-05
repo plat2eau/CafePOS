@@ -34,8 +34,4 @@ describe('new order tones', () => {
     }
   })
 
-  test('deployment override takes precedence; blank override uses the saved tone', () => {
-    expect(getNewOrderSoundSrc('telephone-ring', ' https://cdn.example.com/custom.mp3 ')).toBe('https://cdn.example.com/custom.mp3')
-    expect(getNewOrderSoundSrc('telephone-ring', ' ')).toBe('https://assets.mixkit.co/active_storage/sfx/1356/1356-preview.mp3')
-  })
 })

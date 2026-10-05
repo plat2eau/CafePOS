@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
+import { useTonePreview } from '@/features/admin-notifier/useTonePreview'
 import { ButtonSpinner } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -56,6 +57,7 @@ export default function AdminProfileMenu({
   cafe = null,
   canSwitchCafe = false
 }: AdminProfileMenuProps) {
+  const { previewTone, stopPreview } = useTonePreview()
   const [isPending, setIsPending] = useState(false)
   const [isNewOrderSoundEnabled, setIsNewOrderSoundEnabled] = useState(true)
   const [selectedToneId, setSelectedToneId] =
@@ -99,6 +101,7 @@ export default function AdminProfileMenu({
   }, [])
 
   async function handleLogout() {
+    stopPreview()
     setIsPending(true)
     await signOutAdmin()
   }
@@ -121,6 +124,7 @@ export default function AdminProfileMenu({
   function changeOrderNoticeTone(toneId: AdminNotificationToneId) {
     writeNewOrderTonePreference(toneId)
     setSelectedToneId(toneId)
+    previewTone(toneId)
   }
 
   function clearSelectedCafe() {

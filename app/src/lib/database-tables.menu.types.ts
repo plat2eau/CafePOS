@@ -90,6 +90,7 @@ export type MenuDatabaseTables = {
           created_at: string
           id: string
           is_active: boolean
+          qr_code: string | null
           label: string
         }
         Insert: {
@@ -97,11 +98,13 @@ export type MenuDatabaseTables = {
           id: string
           is_active?: boolean
           label: string
+          qr_code?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           is_active?: boolean
+          qr_code?: string | null
           label?: string
         }
         Relationships: []

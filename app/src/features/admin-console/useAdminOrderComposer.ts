@@ -324,8 +324,8 @@ export function useAdminOrderComposer({
           orderType,
           tableId: orderType === 'table' ? selectedTableId : undefined,
           outCheckId: orderType === 'out' ? selectedOutCheckId ?? undefined : undefined,
-          customerName: orderType === 'out' ? customerName : undefined,
-          customerPhone: orderType === 'out' ? customerPhone : undefined,
+          customerName: orderType === 'out' || !selectedSession ? customerName : undefined,
+          customerPhone: orderType === 'out' || !selectedSession ? customerPhone : undefined,
           note,
           items: selectedItems.map((item) => ({
             itemId: item.itemId,

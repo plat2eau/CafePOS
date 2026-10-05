@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import type {
   AdminTable,
@@ -10,6 +11,7 @@ import type { TenantReadScope } from './repository.js'
 type TableRow = {
   id: string
   label: string
+  qr_code: string | null
   is_active: boolean
   created_at: Date | string
 }
@@ -23,7 +25,8 @@ function toTable(row: TableRow, cafeSlug: string): AdminTable {
     id: row.id,
     label: row.label,
     isActive: row.is_active,
-    qrPath: `/c/${cafeSlug}/table/${encodeURIComponent(row.id)}`,
+    qrPath: `/c/${cafeSlug}/table/${encodeURIComponent(row.qr_code ?? row.id)}`,
+    qrCode: row.qr_code,
     createdAt: toIso(row.created_at)
   }
 }
@@ -34,7 +37,8 @@ async function getCafeSlug(pool: pg.Pool, scope: TenantReadScope) {
     [scope.cafeId]
   )
 
-  return result.rows[0]?.slug ?? 'default'
+  if (!result.rows[0]) throw new Error('Cafe was not found.')
+  return result.rows[0].slug
 }
 
 function toTableId(label: string) {
@@ -52,7 +56,7 @@ async function getAvailableTableId(client: pg.Pool, scope: TenantReadScope, labe
   for (let suffix = 0; suffix < 100; suffix += 1) {
     const id = suffix === 0 ? baseId : `${baseId}-${suffix + 1}`
     const existing = await client.query(
-      'select 1 from public.tables where cafe_id = $1 and id = $2',
+      'select 1 from public.tables where cafe_id = $1 and (id = $2 or qr_code = $2)',
       [scope.cafeId, id]
     )
 
@@ -67,7 +71,7 @@ export async function getAdminTables(pool: pg.Pool, scope: TenantReadScope) {
     getCafeSlug(pool, scope),
     pool.query<TableRow>(
       `
-        select id, label, is_active, created_at
+        select id, label, qr_code, is_active, created_at
         from public.tables
         where cafe_id = $1
         order by is_active desc, label asc, id asc
@@ -84,11 +88,11 @@ export async function createTable(pool: pg.Pool, scope: TenantReadScope, input: 
   const id = await getAvailableTableId(pool, scope, input.label)
   const result = await pool.query<TableRow>(
     `
-      insert into public.tables (cafe_id, id, label)
-      values ($1, $2, $3)
-      returning id, label, is_active, created_at
+      insert into public.tables (cafe_id, id, label, qr_code)
+      values ($1, $2, $3, $4)
+      returning id, label, qr_code, is_active, created_at
     `,
-    [scope.cafeId, id, input.label]
+    [scope.cafeId, id, input.label, input.qrCode === undefined ? `qr-${randomUUID()}` : input.qrCode]
   )
 
   return { ok: true, table: toTable(result.rows[0], slug) }
@@ -104,11 +108,11 @@ export async function updateTable(
   const result = await pool.query<TableRow>(
     `
       update public.tables
-      set label = $3
+      set label = $3, qr_code = case when $4 then $5 else qr_code end
       where cafe_id = $1 and id = $2
-      returning id, label, is_active, created_at
+      returning id, label, qr_code, is_active, created_at
     `,
-    [scope.cafeId, tableId, input.label]
+    [scope.cafeId, tableId, input.label, input.qrCode !== undefined, input.qrCode ?? null]
   )
 
   return result.rows[0] ? { ok: true, table: toTable(result.rows[0], slug) } : null
@@ -126,10 +130,19 @@ export async function updateTableStatus(
       update public.tables
       set is_active = $3
       where cafe_id = $1 and id = $2
-      returning id, label, is_active, created_at
+      returning id, label, qr_code, is_active, created_at
     `,
     [scope.cafeId, tableId, input.isActive]
   )
 
   return result.rows[0] ? { ok: true, table: toTable(result.rows[0], slug) } : null
+}
+
+export async function resolveTableCode(pool: pg.Pool, scope: TenantReadScope, code: string) {
+  const result = await pool.query<TableRow>(
+    'select id, label, is_active from public.tables where cafe_id = $1 and (id = $2 or qr_code = $2)',
+    [scope.cafeId, code]
+  )
+  const table = result.rows[0]
+  return table ? { ok: true, table: { id: table.id, label: table.label, isActive: table.is_active } } : null
 }

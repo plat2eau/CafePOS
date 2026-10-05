@@ -163,3 +163,63 @@
 {"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":34998,"time":"2026-10-05T11:56:32.910Z","msg":"Module disabled in configuration. Not starting."}
 {"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":34998,"time":"2026-10-05T11:56:32.856Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
 {"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":34998,"time":"2026-10-05T11:56:32.858Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":37315,"time":"2026-10-05T12:34:24.203Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":37315,"time":"2026-10-05T12:34:24.205Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":37315,"time":"2026-10-05T12:34:24.151Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":37315,"time":"2026-10-05T12:34:24.153Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":37835,"time":"2026-10-05T12:43:18.336Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":37835,"time":"2026-10-05T12:43:18.338Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":37835,"time":"2026-10-05T12:43:18.285Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":37835,"time":"2026-10-05T12:43:18.286Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":40816,"time":"2026-10-05T13:20:44.945Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":40816,"time":"2026-10-05T13:20:44.947Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":40816,"time":"2026-10-05T13:20:44.895Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":40816,"time":"2026-10-05T13:20:44.896Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41572,"time":"2026-10-05T13:21:37.519Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41572,"time":"2026-10-05T13:21:37.520Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41572,"time":"2026-10-05T13:21:37.457Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41572,"time":"2026-10-05T13:21:37.459Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41741,"time":"2026-10-05T13:21:49.251Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41741,"time":"2026-10-05T13:21:49.253Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41741,"time":"2026-10-05T13:21:49.198Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41741,"time":"2026-10-05T13:21:49.200Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41927,"time":"2026-10-05T13:22:26.216Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41927,"time":"2026-10-05T13:22:26.218Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41927,"time":"2026-10-05T13:22:26.162Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":41927,"time":"2026-10-05T13:22:26.164Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":43901,"time":"2026-10-05T13:24:43.619Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":43901,"time":"2026-10-05T13:24:43.621Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":43901,"time":"2026-10-05T13:24:43.569Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":43901,"time":"2026-10-05T13:24:43.571Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":45834,"time":"2026-10-05T13:29:48.450Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":45834,"time":"2026-10-05T13:29:48.453Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":45834,"time":"2026-10-05T13:29:48.366Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":45834,"time":"2026-10-05T13:29:48.368Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":47270,"time":"2026-10-05T13:38:02.777Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":47270,"time":"2026-10-05T13:38:02.778Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":47270,"time":"2026-10-05T13:38:02.725Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":47270,"time":"2026-10-05T13:38:02.727Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":47499,"time":"2026-10-05T13:38:57.164Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":47499,"time":"2026-10-05T13:38:57.165Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":47499,"time":"2026-10-05T13:38:57.106Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":47499,"time":"2026-10-05T13:38:57.108Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":49266,"time":"2026-10-05T13:42:32.306Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v22.23.2."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":49266,"time":"2026-10-05T13:42:32.307Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":49266,"time":"2026-10-05T13:42:32.361Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v22.23.2."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":49266,"time":"2026-10-05T13:42:32.363Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":50546,"time":"2026-10-05T13:44:04.409Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":50546,"time":"2026-10-05T13:44:04.411Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":50546,"time":"2026-10-05T13:44:04.356Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":50546,"time":"2026-10-05T13:44:04.357Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":51389,"time":"2026-10-05T13:44:48.957Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":51389,"time":"2026-10-05T13:44:48.959Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":51389,"time":"2026-10-05T13:44:48.904Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":51389,"time":"2026-10-05T13:44:48.906Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":57535,"time":"2026-10-05T14:24:23.402Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":57535,"time":"2026-10-05T14:24:23.404Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":57535,"time":"2026-10-05T14:24:23.349Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":57535,"time":"2026-10-05T14:24:23.351Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":58033,"time":"2026-10-05T14:26:56.715Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":58033,"time":"2026-10-05T14:26:56.717Z","msg":"Module disabled in configuration. Not starting."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":58033,"time":"2026-10-05T14:26:56.638Z","msg":"Using New Relic for Node.js. Agent version: 14.1.0; Node version: v24.21.0."}
+{"v":0,"level":30,"name":"newrelic","hostname":"akhil-Ubuntu","pid":58033,"time":"2026-10-05T14:26:56.641Z","msg":"Module disabled in configuration. Not starting."}

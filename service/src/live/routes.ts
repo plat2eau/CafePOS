@@ -80,9 +80,9 @@ export async function registerLiveRoutes(
       return
     }
 
-    assertCanConnectLiveSocket(options, socket, ticket.cafeId, () => {
+    return assertCanConnectLiveSocket(options, socket, ticket.cafeId, () => {
       options.hub.addAdminClient(socket, ticket.cafeId)
-    })
+    }, request.log)
   })
 
   app.get('/live/tables/:tableId', { websocket: true }, (socket, request) => {
@@ -96,11 +96,11 @@ export async function registerLiveRoutes(
       return
     }
 
-    assertCanConnectLiveSocket(options, socket, ticket.cafeId, () => {
+    return assertCanConnectLiveSocket(options, socket, ticket.cafeId, () => {
       options.hub.addTableClient(socket, {
         cafeId: ticket.cafeId,
         tableId
       })
-    })
+    }, request.log)
   })
 }

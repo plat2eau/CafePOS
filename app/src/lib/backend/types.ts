@@ -602,6 +602,7 @@ export type OrdersBackend = {
 }
 
 export type TableSessionsBackend = {
+  resolveTableCode(input: { cafeSlug: string; code: string }): Promise<{ ok: true; table: { id: string; label: string; isActive: boolean } }>
   createOrRefreshSession(
     input: CreateOrRefreshTableSessionInput
   ): Promise<CreateOrRefreshTableSessionResult>

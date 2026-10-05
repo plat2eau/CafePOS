@@ -34,7 +34,6 @@ import { registerHealthRoutes } from './routes/health.js'
 import fastifySwaggerUi from '@fastify/swagger-ui'
 
 export async function buildApp(config: ServiceConfig) {
-  const database = createDatabase(config)
   const errorMonitor = createErrorMonitor(config.ERROR_MONITORING_WEBHOOK_URL)
   const liveTickets = new LiveTicketStore()
   const app = Fastify({
@@ -42,6 +41,7 @@ export async function buildApp(config: ServiceConfig) {
     logger: true,
     requestIdHeader: 'x-request-id'
   })
+  const database = createDatabase(config, app.log)
   const liveHub = new LiveHub({ logger: app.log })
 
   app.addHook('onClose', async () => {

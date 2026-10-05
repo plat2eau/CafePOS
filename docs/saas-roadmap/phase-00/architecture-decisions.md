@@ -66,6 +66,12 @@ Future branded guest ordering URLs:
 https://[cafeSlug].cafepos.in/table/[tableId]
 ```
 
+Table links also accept one configured QR alias per table: `/c/[cafeSlug]/table/[code]`.
+Legacy table-ID links remain valid. Aliases are unique within a cafe and cannot collide with another
+table's ID. Guest pages resolve codes within the cafe before reading cookies or starting any
+session workflow; cookies, storage, orders, and receipts always use the canonical table ID.
+Changing/clearing an alias invalidates its previous URL; no historical alias redirects are kept.
+
 The service must resolve `cafeSlug` and `tableId` together. `tableId` alone is not a tenant-safe
 identifier.
 

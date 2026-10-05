@@ -307,6 +307,7 @@ export const adminTableSchema = z.object({
   label: z.string().min(1),
   isActive: z.boolean(),
   qrPath: z.string().min(1),
+  qrCode: z.string().nullable(),
   createdAt: z.string()
 })
 
@@ -321,7 +322,15 @@ export const tableMutationResponseSchema = z.object({
 })
 
 export const tableRequestSchema = z.object({
-  label: z.string().trim().min(1).max(120)
+  label: z.string().trim().min(1).max(120),
+  qrCode: z.string().trim().toLowerCase().min(1).max(64)
+    .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/, 'Use letters, digits, and hyphens; start and end with a letter or digit.')
+    .nullable().optional()
+})
+
+export const tableResolutionResponseSchema = z.object({
+  ok: z.literal(true),
+  table: z.object({ id: z.string().min(1), label: z.string(), isActive: z.boolean() })
 })
 
 export const tableStatusRequestSchema = z.object({

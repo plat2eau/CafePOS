@@ -453,7 +453,7 @@ describe('phase 04 management workflows', () => {
     expect(created.statusCode).toBe(200)
     expect(created.json().table).toMatchObject({
       id: phase04Ids.table,
-      qrPath: `/c/${testCafeSlug}/table/${phase04Ids.table}`
+      qrPath: `/c/${testCafeSlug}/table/${created.json().table.qrCode}`
     })
     expect(duplicate.statusCode).toBe(200)
     expect(duplicate.json().table.id).toMatch(/^phase-04-table-\d+$/)

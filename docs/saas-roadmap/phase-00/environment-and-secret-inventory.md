@@ -20,7 +20,6 @@ Source: `app/.env.example`
 
 | Variable | Owner | Environments | Secret | Current Example | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH` | App | development, staging, production | No | empty string | Public client value. May point to a hosted alert sound path. |
 | `BACKEND_SERVICE_URL` | App server | development, staging, production | No | `http://localhost:4000` | Server-side URL used by the Next app to call the Fastify service. |
 | `ERROR_MONITORING_WEBHOOK_URL` | App server | development, staging, production | Maybe | empty string | Optional fallback webhook for frontend runtime/API monitoring events. |
 | `NEW_RELIC_ENABLED` | App server | development, staging, production | No | `false` | Explicit gate for New Relic APM/browser publishing. Set to `true` only where telemetry should be sent. |

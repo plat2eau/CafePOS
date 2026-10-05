@@ -1,5 +1,5 @@
 import type { AdminAuthContext } from '@cafepos/backend-contract'
-import type { FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from 'fastify'
 import type { WebSocket } from 'ws'
 
 import { getCafeResourceLimits } from '../domains/entitlements/resource-usage.js'
@@ -105,13 +105,16 @@ export async function assertCanCreateLiveTicket(
   return true
 }
 
-export function assertCanConnectLiveSocket(
+export async function assertCanConnectLiveSocket(
   options: LiveLimitOptions,
   socket: WebSocket,
   cafeId: string,
-  onAllowed: () => void
-): void {
-  void getCafeResourceLimits(options.database.pool, cafeId).then((limits) => {
+  onAllowed: () => void,
+  logger?: Pick<FastifyBaseLogger, 'error'>
+): Promise<void> {
+  try {
+    const limits = await getCafeResourceLimits(options.database.pool, cafeId)
+    if (socket.readyState !== 1) return
     const limit = limits?.websocket_connection_limit ?? 40
 
     if (options.hub.getCafeConnectionCount(cafeId) >= limit) {
@@ -120,7 +123,12 @@ export function assertCanConnectLiveSocket(
     }
 
     onAllowed()
-  })
+  } catch (error) {
+    logger?.error({ err: error, cafeId }, 'Live websocket admission failed')
+    if (socket.readyState === 1) {
+      socket.close(1011, 'Live connection temporarily unavailable.')
+    }
+  }
 }
 
 function getHeaderValue(request: FastifyRequest, name: string) {

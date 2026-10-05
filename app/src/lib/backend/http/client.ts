@@ -1,3 +1,4 @@
+import { tableResolutionResponseSchema } from '@cafepos/backend-contract'
 import {
   adminLoginResponseSchema,
   adminLogoutResponseSchema,
@@ -443,7 +444,8 @@ export class BackendHttpClient {
       cafeId: options.cafeId,
       method: 'PATCH',
       body: {
-        label: input.label
+        label: input.label,
+        qrCode: input.qrCode
       },
       schema: tableMutationResponseSchema
     })
@@ -887,6 +889,12 @@ export class BackendHttpClient {
       cafeId: options.cafeId,
       method: 'DELETE',
       schema: z.unknown()
+    })
+  }
+
+  async resolveTableCode(input: { cafeSlug: string; code: string }) {
+    return this.request(`/c/${encodeURIComponent(input.cafeSlug)}/tables/${encodeURIComponent(input.code)}/resolve`, {
+      schema: tableResolutionResponseSchema, cache: 'no-store'
     })
   }
 
