@@ -17,7 +17,6 @@ const serviceEnv = {
 const appEnv = {
   ...process.env,
   BACKEND_SERVICE_URL: serviceBaseUrl,
-  NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH: '',
   PRINT_TOKEN_SECRET: 'test-print-token-secret'
 }
 

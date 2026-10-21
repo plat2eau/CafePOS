@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation'
+import { BackendHttpError } from '@/lib/backend/http/client'
 import { cookies } from 'next/headers'
 import {
   createOrRefreshTableSession,
@@ -27,7 +29,12 @@ type TenantTablePageProps = {
 }
 
 export default async function TenantTablePage({ params, searchParams }: TenantTablePageProps) {
-  const { cafeSlug, tableId } = await params
+  const { cafeSlug, tableId: code } = await params
+  const resolved = await backend.tableSessions.resolveTableCode({ cafeSlug, code }).catch((error: unknown) => {
+    if (error instanceof BackendHttpError && error.status === 404) notFound()
+    throw error
+  })
+  const tableId = resolved.table.id
   const { placed, tab } = await searchParams
   const cookieStore = await cookies()
   const currentSessionId = cookieStore.get(getTableSessionCookieName(tableId, cafeSlug))?.value

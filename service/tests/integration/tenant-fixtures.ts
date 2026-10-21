@@ -91,6 +91,7 @@ export async function resetTwoCafeTenantFixture(pool: pg.Pool): Promise<void> {
   const cafeIds = Object.values(twoCafeFixtureIds)
   const userIds = fixtureUsers.map((user) => user.id)
   const cafeScopedTables = [
+    'table_qr_mappings',
     'tab_payments',
     'tab_charges',
     'purchase_lines',

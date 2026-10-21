@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { checksum, matchesMigrationChecksum } from './migration-checksum.js'
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -80,10 +80,6 @@ async function readSqlFiles(directory: string): Promise<Array<{ filename: string
   )
 }
 
-function checksum(sql: string): string {
-  return createHash('sha256').update(sql).digest('hex')
-}
-
 async function getAppliedMigrations(client: pg.PoolClient): Promise<Map<string, AppliedMigration>> {
   const result = await client.query<AppliedMigration>(
     'select filename, checksum, applied_at from public.service_migrations order by filename'
@@ -105,7 +101,7 @@ async function migrate(): Promise<void> {
       const current = applied.get(migration.filename)
 
       if (current) {
-        if (current.checksum !== nextChecksum) {
+        if (!matchesMigrationChecksum(migration.sql, current.checksum)) {
           throw new Error(`Migration checksum changed after apply: ${migration.filename}`)
         }
 

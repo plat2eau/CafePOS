@@ -73,20 +73,6 @@ export function getTrendValueLabel(value: number, metricLabel: 'revenue' | 'orde
   return metricLabel === 'revenue' ? toPrice(value) : value.toString()
 }
 
-export function getXAxisLabels(points: TrendDisplayPoint[]) {
-  if (points.length <= 2) {
-    return points.map((point, index) => ({ ...point, index }))
-  }
-
-  const middleIndex = Math.floor((points.length - 1) / 2)
-
-  return [
-    { ...points[0], index: 0 },
-    { ...points[middleIndex], index: middleIndex },
-    { ...points[points.length - 1], index: points.length - 1 }
-  ]
-}
-
 export function getPeakSalesPoint(points: AdminDashboardData['salesTrend']) {
   return points.reduce<AdminDashboardData['salesTrend'][number] | null>((peak, point) => {
     if (!peak || point.revenueCents > peak.revenueCents) {

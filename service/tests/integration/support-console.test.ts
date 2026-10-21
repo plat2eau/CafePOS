@@ -385,6 +385,7 @@ describe('support console', () => {
         { plan_code: 'standard', status: 'active' }
       ])
     } finally {
+      await pool.query('delete from public.table_qr_mappings where cafe_id=$1 and (table_id like $2 or table_id=$3)', [testCafeId, `${tablePrefix}%`, blockedTableId])
       await pool.query(
         `
           delete from public.tables

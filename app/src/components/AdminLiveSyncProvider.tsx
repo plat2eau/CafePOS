@@ -12,6 +12,7 @@ import {
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import { useRouter } from 'next/navigation'
 import type { LiveEvent } from '@cafepos/backend-contract'
+import { startAdminRefreshFallback } from '@/lib/admin-refresh-fallback'
 import { fetchAdminOverviewResult } from '@/lib/admin-api-client'
 import { closeLiveConnection, getAdminLiveTicketPath, useLiveSocket } from '@/lib/live-client'
 import type { AdminOrder, AdminOverviewData, AdminServiceRequest } from '@/lib/admin-data'
@@ -99,6 +100,7 @@ export function AdminLiveSyncProvider({
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null)
   const [notices, setNotices] = useState<AdminNotice[]>([])
   const mountedRef = useRef(false)
+  const refreshGenerationRef = useRef(0)
   const isHandlingAuthFailureRef = useRef(false)
   const refreshRequestRef = useRef<Promise<AdminOverviewData | null> | null>(null)
   const needsFollowUpRefreshRef = useRef(false)
@@ -160,17 +162,20 @@ export function AdminLiveSyncProvider({
   )
 
   const refreshOverview = useCallback(async () => {
+    if (!mountedRef.current || isHandlingAuthFailureRef.current) return null
+
     if (refreshRequestRef.current) {
       needsFollowUpRefreshRef.current = true
       return refreshRequestRef.current
     }
 
     setIsLoading(true)
+    const generation = refreshGenerationRef.current
 
     const runRefresh = async (): Promise<AdminOverviewData | null> => {
       const result = await fetchAdminOverviewResult()
 
-      if (!mountedRef.current) {
+      if (!mountedRef.current || generation !== refreshGenerationRef.current || isHandlingAuthFailureRef.current) {
         return null
       }
 
@@ -187,16 +192,19 @@ export function AdminLiveSyncProvider({
       return result.data
     }
 
-    refreshRequestRef.current = (async () => {
+    const request = (async () => {
       let latest = await runRefresh()
 
-      while (needsFollowUpRefreshRef.current && mountedRef.current) {
+      while (needsFollowUpRefreshRef.current && mountedRef.current &&
+             generation === refreshGenerationRef.current && !isHandlingAuthFailureRef.current) {
         needsFollowUpRefreshRef.current = false
         latest = await runRefresh()
       }
 
       return latest
     })().finally(() => {
+      if (refreshRequestRef.current !== request) return
+
       refreshRequestRef.current = null
       needsFollowUpRefreshRef.current = false
 
@@ -205,7 +213,8 @@ export function AdminLiveSyncProvider({
       }
     })
 
-    return refreshRequestRef.current
+    refreshRequestRef.current = request
+    return request
   }, [handleAuthFailure, reconcileOverview])
 
   const dismissNotice = useCallback((id: string) => {
@@ -233,6 +242,7 @@ export function AdminLiveSyncProvider({
   })
 
   useEffect(() => {
+    refreshGenerationRef.current += 1
     previousOrderIdsRef.current = getOverviewOrderIds(initialOverview)
     previousServiceRequestIdsRef.current = getOverviewServiceRequestIds(initialOverview)
     refreshRequestRef.current = null
@@ -243,6 +253,10 @@ export function AdminLiveSyncProvider({
     setIsLoading(false)
     setLastSyncedAt(new Date())
   }, [cafeId, initialOverview])
+
+  useEffect(() => {
+    isHandlingAuthFailureRef.current = false
+  }, [cafeId])
 
   useEffect(() => {
     mountedRef.current = true
@@ -260,17 +274,20 @@ export function AdminLiveSyncProvider({
       seenNoticeIdsRef.current = new Set()
     }
 
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void refreshOverview()
-      }
-    }
-
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    const stopFallback = startAdminRefreshFallback({
+      browserWindow: window,
+      browserDocument: document,
+      canRefresh: () => mountedRef.current && !isHandlingAuthFailureRef.current &&
+        !refreshRequestRef.current,
+      refresh: () => { void refreshOverview() }
+    })
 
     return () => {
       mountedRef.current = false
-      document.removeEventListener('visibilitychange', onVisibilityChange)
+      refreshGenerationRef.current += 1
+      refreshRequestRef.current = null
+      needsFollowUpRefreshRef.current = false
+      stopFallback()
     }
   }, [currentSeenNoticeStorageKey, refreshOverview])
 

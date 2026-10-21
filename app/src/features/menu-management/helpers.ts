@@ -98,3 +98,17 @@ export function parseMenuItemForm(formData: FormData) {
 export function toRupees(priceCents: number | null) {
   return priceCents === null ? '' : String(priceCents / 100)
 }
+
+// Edits retain their existing order, including when the category changes.
+export function getMenuItemFormSortOrder(
+  items: Pick<AdminMenuItem, 'categoryId' | 'sortOrder'>[],
+  categoryId: string,
+  item?: Pick<AdminMenuItem, 'sortOrder'>
+) {
+  if (item) return item.sortOrder
+
+  const categoryItems = items.filter((entry) => entry.categoryId === categoryId)
+  return categoryItems.length > 0
+    ? Math.max(...categoryItems.map((entry) => entry.sortOrder)) + 10
+    : 0
+}

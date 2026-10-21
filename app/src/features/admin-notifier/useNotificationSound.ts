@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  defaultNewOrderTonePreference,
+  getAdminNotificationTone,
+  newOrderTonePreferenceEventName,
+  newOrderTonePreferenceStorageKey,
   newOrderSoundPreferenceEventName,
   newOrderSoundPreferenceStorageKey,
-  readNewOrderSoundPreference
+  readNewOrderSoundPreference,
+  readNewOrderTonePreference,
+  type AdminNotificationToneId
 } from '@/lib/admin-notification-preferences'
 
-const defaultNotificationSoundSrc = '/soundreality-telephone-ring-129620.mp3'
-const notificationSoundSrc =
-  process.env.NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH?.trim() || defaultNotificationSoundSrc
 const soundPromptDismissedStorageKey = 'cafepos-admin-sound-prompt-dismissed'
 const soundReadyStorageKey = 'cafepos-admin-sound-ready'
 
 export function useNotificationSound() {
   const [isNewOrderSoundEnabled, setIsNewOrderSoundEnabled] = useState(true)
+  const [selectedToneId, setSelectedToneId] =
+    useState<AdminNotificationToneId>(defaultNewOrderTonePreference)
   const [isSoundReady, setIsSoundReady] = useState(false)
   const [isTestingSound, setIsTestingSound] = useState(false)
   const [soundStatusMessage, setSoundStatusMessage] = useState<string | null>(null)
   const [isSoundPromptDismissed, setIsSoundPromptDismissed] = useState(false)
-  const audioContextRef = useRef<AudioContext | null>(null)
   const audioElementRef = useRef<HTMLAudioElement | null>(null)
+  const audioSourceRef = useRef<string | null>(null)
 
   const createAudioElement = useCallback((src: string) => {
     const audio = new Audio(src)
@@ -28,20 +33,37 @@ export function useNotificationSound() {
     return audio
   }, [])
 
+  const stopCurrentAudioElement = useCallback(() => {
+    if (!audioElementRef.current) return
+
+    audioElementRef.current.pause()
+    audioElementRef.current.currentTime = 0
+    audioElementRef.current.loop = false
+  }, [])
+
+  const setAudioSource = useCallback(
+    (src: string) => {
+      if (audioElementRef.current && audioSourceRef.current === src) {
+        return
+      }
+
+      stopCurrentAudioElement()
+      audioElementRef.current = createAudioElement(src)
+      audioSourceRef.current = src
+    },
+    [createAudioElement, stopCurrentAudioElement]
+  )
+
   const ensureAudioReady = useCallback(async () => {
-    if (!audioContextRef.current) {
-      audioContextRef.current = new window.AudioContext()
+    const selectedTone = getAdminNotificationTone(selectedToneId)
+    if (selectedTone.source) {
+      setAudioSource(selectedTone.source)
     }
-
-    await audioContextRef.current.resume().catch(() => undefined)
-
-    if (!audioElementRef.current) {
-      audioElementRef.current = createAudioElement(notificationSoundSrc)
-    }
-  }, [createAudioElement])
+  }, [selectedToneId, setAudioSource])
 
   useEffect(() => {
     setIsNewOrderSoundEnabled(readNewOrderSoundPreference())
+    setSelectedToneId(readNewOrderTonePreference())
 
     if (window.sessionStorage.getItem(soundReadyStorageKey) === 'true') {
       setIsSoundReady(true)
@@ -55,19 +77,26 @@ export function useNotificationSound() {
   useEffect(() => {
     function syncPreference() {
       setIsNewOrderSoundEnabled(readNewOrderSoundPreference())
+      setSelectedToneId(readNewOrderTonePreference())
     }
 
     function handleStorage(event: StorageEvent) {
-      if (event.key === newOrderSoundPreferenceStorageKey) {
+      if (
+        event.key === null ||
+        event.key === newOrderSoundPreferenceStorageKey ||
+        event.key === newOrderTonePreferenceStorageKey
+      ) {
         syncPreference()
       }
     }
 
     window.addEventListener(newOrderSoundPreferenceEventName, syncPreference)
+    window.addEventListener(newOrderTonePreferenceEventName, syncPreference)
     window.addEventListener('storage', handleStorage)
 
     return () => {
       window.removeEventListener(newOrderSoundPreferenceEventName, syncPreference)
+      window.removeEventListener(newOrderTonePreferenceEventName, syncPreference)
       window.removeEventListener('storage', handleStorage)
     }
   }, [])
@@ -87,88 +116,41 @@ export function useNotificationSound() {
     return () => {
       window.removeEventListener('pointerdown', warmUpAudio)
       window.removeEventListener('keydown', warmUpAudio)
-      void audioContextRef.current?.close().catch(() => undefined)
-      audioContextRef.current = null
+      stopCurrentAudioElement()
       audioElementRef.current = null
+      audioSourceRef.current = null
     }
-  }, [ensureAudioReady, isNewOrderSoundEnabled])
+  }, [ensureAudioReady, isNewOrderSoundEnabled, stopCurrentAudioElement])
 
   useEffect(() => {
     if (!isNewOrderSoundEnabled) {
-      if (audioElementRef.current) {
-        audioElementRef.current.pause()
-        audioElementRef.current.currentTime = 0
-        audioElementRef.current.loop = false
-      }
-
+      stopCurrentAudioElement()
       setIsTestingSound(false)
     }
-  }, [isNewOrderSoundEnabled])
+  }, [isNewOrderSoundEnabled, stopCurrentAudioElement])
 
-  const playFallbackNotificationSound = useCallback(async () => {
-    const context = audioContextRef.current
-
-    if (!context) return
-
-    if (context.state === 'suspended') {
-      await context.resume().catch(() => undefined)
-    }
-
-    if (context.state !== 'running') return
-
-    const gain = context.createGain()
-    gain.gain.setValueAtTime(0.0001, context.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.01)
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.42)
-    gain.connect(context.destination)
-
-    for (const tone of [
-      { frequency: 880, start: 0, stop: 0.14 },
-      { frequency: 1175, start: 0.16, stop: 0.3 }
-    ]) {
-      const oscillator = context.createOscillator()
-      oscillator.type = 'triangle'
-      oscillator.frequency.setValueAtTime(tone.frequency, context.currentTime + tone.start)
-      oscillator.connect(gain)
-      oscillator.start(context.currentTime + tone.start)
-      oscillator.stop(context.currentTime + tone.stop)
-    }
-  }, [])
+  useEffect(() => {
+    stopCurrentAudioElement()
+    audioElementRef.current = null
+    audioSourceRef.current = null
+    setIsTestingSound(false)
+  }, [selectedToneId, stopCurrentAudioElement])
 
   const playNotificationSound = useCallback(async () => {
-    if (!isNewOrderSoundEnabled) {
-      return
-    }
-
-    await ensureAudioReady()
-
-    if (!audioElementRef.current) {
-      audioElementRef.current = createAudioElement(notificationSoundSrc)
-    }
+    if (!isNewOrderSoundEnabled) return
 
     try {
-      audioElementRef.current.pause()
-      audioElementRef.current.currentTime = 0
-      await audioElementRef.current.play()
+      await ensureAudioReady()
+      const audio = audioElementRef.current
+      if (!audio) return
+      stopCurrentAudioElement()
+      await audio.play()
     } catch {
-      if (notificationSoundSrc !== defaultNotificationSoundSrc) {
-        try {
-          audioElementRef.current = createAudioElement(defaultNotificationSoundSrc)
-          await audioElementRef.current.play()
-          return
-        } catch {
-          // Fall through to generated beep.
-        }
-      }
-
-      await playFallbackNotificationSound()
+      setIsSoundReady(false)
+      window.sessionStorage.removeItem(soundReadyStorageKey)
+      setSoundStatusMessage('Could not play the order notice sound. Check the audio link and browser playback permission.')
     }
-  }, [
-    createAudioElement,
-    ensureAudioReady,
-    isNewOrderSoundEnabled,
-    playFallbackNotificationSound
-  ])
+  }, [ensureAudioReady, isNewOrderSoundEnabled, stopCurrentAudioElement])
 
   function stopTestingSound() {
     stopAlertSound()
@@ -176,11 +158,7 @@ export function useNotificationSound() {
   }
 
   function stopAlertSound() {
-    if (audioElementRef.current) {
-      audioElementRef.current.pause()
-      audioElementRef.current.currentTime = 0
-      audioElementRef.current.loop = false
-    }
+    stopCurrentAudioElement()
   }
 
   function dismissSoundPrompt() {
@@ -195,21 +173,22 @@ export function useNotificationSound() {
 
     try {
       await ensureAudioReady()
+      const selectedTone = getAdminNotificationTone(selectedToneId)
 
-      if (!audioElementRef.current) {
-        audioElementRef.current = createAudioElement(notificationSoundSrc)
-      }
+      setAudioSource(selectedTone.source)
+      const audio = audioElementRef.current
+      if (!audio) throw new Error('Audio is unavailable.')
 
-      audioElementRef.current.pause()
-      audioElementRef.current.currentTime = 0
-      audioElementRef.current.loop = true
-      await audioElementRef.current.play()
+      stopCurrentAudioElement()
+      audio.loop = true
+      await audio.play()
       setIsTestingSound(true)
-      setSoundStatusMessage('Testing alert sound. Stop it or confirm that it works.')
+      setSoundStatusMessage(`Testing ${selectedTone.label}. Stop it or confirm that it works.`)
     } catch {
       stopTestingSound()
       setIsSoundReady(false)
-      setSoundStatusMessage('Browser blocked playback. Tap again after interacting with the page.')
+      window.sessionStorage.removeItem(soundReadyStorageKey)
+      setSoundStatusMessage('Could not play the order notice sound. Check the audio link and browser playback permission.')
     }
   }
 
@@ -219,7 +198,7 @@ export function useNotificationSound() {
     setIsSoundPromptDismissed(true)
     window.sessionStorage.setItem(soundReadyStorageKey, 'true')
     window.sessionStorage.setItem(soundPromptDismissedStorageKey, 'true')
-    setSoundStatusMessage('Alert sound enabled.')
+    setSoundStatusMessage('Order notice sound enabled.')
   }
 
   return {

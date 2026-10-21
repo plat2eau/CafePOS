@@ -10,7 +10,7 @@ CafePOS is a monorepo with a Next.js frontend and a Fastify backend service back
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 22
 - npm
 - Postgres
 
@@ -19,7 +19,6 @@ CafePOS is a monorepo with a Next.js frontend and a Fastify backend service back
 Create `app/.env` from `app/.env.example`:
 
 ```env
-NEXT_PUBLIC_ADMIN_ALERT_SOUND_PATH=""
 BACKEND_SERVICE_URL="http://localhost:4000"
 PRINT_TOKEN_SECRET="replace-with-a-long-random-secret"
 ```
@@ -86,7 +85,15 @@ npm run config:validate -w service
 
 ## Run
 
-Start the backend service:
+Start the app and backend together on Linux, macOS, or Windows:
+
+```sh
+npm run dev
+```
+
+The runner is installed in `node_modules` by `npm install`. Logs are labelled `app` and `service`; Ctrl+C stops both. If either command exits, the runner stops the other.
+
+You can also start each server in its own terminal. Start the backend service:
 
 ```bash
 npm run dev:service
@@ -137,3 +144,19 @@ VS Code debug profiles are included in `.vscode/launch.json`.
 - `2. Attach to Next worker process`: attaches to the Node worker process that executes App Router server code.
 
 For `app/src/app/api/**/route.ts` breakpoints, trigger the matching HTTP method while the worker process is attached.
+
+### Admin alert sounds
+
+Built-in alert tones stream from hosted Mixkit MP3 URLs; audio files are not stored in this repository. Counter chime is the default, with classic ring, soft bell, and urgent pulse available in the workspace menu.
+
+### Table QR links
+
+Tables start without QR mappings. In Admin → Menu → Tables, open the row actions menu → QR mappings and attach existing `/q/<UUID>` links. All attached links open that table without requiring a cafe slug; label and availability edits preserve mappings. Previously generated links remain valid as ordinary mappings. Apply migrations through `0045_remove_primary_table_qr.sql` before deploying.
+
+Set `NEXT_PUBLIC_APP_ORIGIN` to the canonical public app origin when building the frontend (for example `https://pos.example.com`) to keep downloaded QR links on your stable domain. If omitted, copy/download uses the current browser origin. Keep that public domain available for the lifetime of printed codes.
+
+To attach additional printed QR links to the same table, open **QR mappings** beside that table and attach each UUID or `/q/<UUID>` URL. A hash can belong to only one table globally; a table can have multiple hashes. Previously generated links remain valid as ordinary mappings.
+
+### Public menu
+
+Share `/c/<cafeSlug>/menu` for anonymous menu browsing. Admin → Menu → Items provides **Open public menu** and **Copy public menu link**. The page uses outlet branding, search, diet filters, category links, photos, and portion prices. It shows active categories and available items, with fresh data on reload, and does not create a guest session or offer ordering. No additional database migration is needed for this feature.

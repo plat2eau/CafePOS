@@ -106,8 +106,11 @@ Owner/admin can:
 
 - create/edit/deactivate tables
 - set display label
-- view QR path for each table
-- print or download QR pages later
+- view/copy QR path for each table
+- copy stable globally unique `/q/[token]` links generated automatically, with legacy links preserved
+- attach multiple printed UUIDs or `/q/<UUID>` links to a table via QR mappings
+- download a QR PNG for the current path
+- print QR pages later
 - prevent deletion when historical data exists
 
 ### Staff Management

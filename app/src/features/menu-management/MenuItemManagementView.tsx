@@ -70,6 +70,7 @@ function ItemEditorForm({
   cafeId,
   categories,
   item,
+  items,
   mode,
   onCancel
 }: {
@@ -77,6 +78,7 @@ function ItemEditorForm({
   cafeId: string
   categories: AdminMenuCategory[]
   item?: AdminMenuItem
+  items: AdminMenuItem[]
   mode: Exclude<ItemFormMode, null>
   onCancel: () => void
 }) {
@@ -94,7 +96,7 @@ function ItemEditorForm({
     <form action={formAction} className="flex min-h-full flex-col gap-4">
       {item ? <input type="hidden" name="itemId" value={item.id} /> : null}
       <div className="grid gap-4 lg:grid-cols-2">
-        <MenuItemFields cafeId={cafeId} categories={categories} item={item} />
+        <MenuItemFields cafeId={cafeId} categories={categories} item={item} items={items} />
       </div>
       <StateMessage state={state} />
       <ManagementDrawerFooter>
@@ -335,6 +337,7 @@ export function MenuItemManagementView({
             cafeId={cafeId}
             categories={formMode === 'edit' ? categories : activeCategories}
             item={formMode === 'edit' ? selectedItem ?? undefined : undefined}
+            items={items}
             mode={formMode}
             onCancel={() => setFormMode(null)}
           />

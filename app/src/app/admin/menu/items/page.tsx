@@ -1,3 +1,4 @@
+import { PublicMenuShare } from '@/features/public-menu/PublicMenuShare'
 import { EmptyStateCard } from '@/components/AppCards'
 import { ManagementPageHeader } from '@/features/management-ui'
 import { MenuItemManagementView } from '@/features/menu-management/MenuItemManagementView'
@@ -49,6 +50,7 @@ export default async function AdminMenuItemsPage() {
           description="Create, price, sort, search, edit, and toggle availability for menu items."
           statusLabel={`${items.length} items`}
         />
+        <PublicMenuShare cafeSlug={auth.activeCafe.slug} />
         <MenuItemManagementView
           cafeId={auth.activeCafe.id}
           categories={categories}

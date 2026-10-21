@@ -1,18 +1,11 @@
 'use client'
 
+
 import { useActionState, useEffect, useRef, useState } from 'react'
 import type { AdminTable } from '@cafepos/backend-contract'
-import { Link } from 'lucide-react'
-import { toast } from 'sonner'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger
-} from '@/components/ui/tooltip'
 import {
   ManagementActionBar,
   ManagementAvailabilitySwitch,
@@ -20,11 +13,11 @@ import {
   ManagementDrawerFooter,
   ManagementEmptyState,
   ManagementFormField,
-  ManagementRowEditButton,
   ManagementRowSelector,
   ManagementTable,
   useSuccessToast
 } from '@/features/management-ui'
+import { TableQrMappingsDrawer } from './TableQrMappingsDrawer'
 import { initialTableFormState, type TableFormState } from '@/features/table-management/types'
 
 type TableAction = (
@@ -141,47 +134,13 @@ function TableAvailabilityToggle({
   )
 }
 
-function CopyTableLinkButton({ table }: { table: AdminTable }) {
-  async function copyLink() {
-    const href = `${window.location.origin}${table.qrPath}`
-
-    try {
-      await navigator.clipboard.writeText(href)
-      toast.success(`${table.label} link copied.`)
-    } catch {
-      toast.error('Could not copy table link.')
-    }
-  }
-
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-9 border border-[rgb(var(--accent-rgb)/0.22)] bg-[rgb(var(--accent-rgb)/0.08)] text-primary shadow-none transition-colors hover:border-[rgb(var(--accent-rgb)/0.35)] hover:bg-[rgb(var(--accent-rgb)/0.14)] hover:text-primary focus-visible:ring-[rgb(var(--accent-rgb)/0.24)]"
-            aria-label={`Copy link for ${table.label}`}
-            onClick={() => {
-              void copyLink()
-            }}
-          >
-            <Link className="size-4" aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Copy link</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  )
-}
-
 export function TableManagementView({
   createAction,
   tables,
   updateAction,
   updateStatusAction
 }: TableManagementViewProps) {
+  const [mappingTable, setMappingTable] = useState<AdminTable | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(tables[0]?.id ?? null)
   const [formMode, setFormMode] = useState<TableFormMode>(null)
   const selectedTable = tables.find((table) => table.id === selectedId) ?? null
@@ -190,6 +149,7 @@ export function TableManagementView({
 
   return (
     <div className="flex flex-col gap-4">
+      <TableQrMappingsDrawer key={mappingTable?.id ?? 'closed'} table={mappingTable} onClose={() => setMappingTable(null)} />
       <ManagementActionBar
         actions={
           <>
@@ -231,10 +191,15 @@ export function TableManagementView({
         rows={tables}
         getRowKey={(table) => table.id}
         selectedRowKey={selectedId}
+        rowActionsLabel={table => `Actions for ${table.label}`}
+        rowActions={table => [
+          { key: 'edit', label: 'Edit', onSelect: () => { setSelectedId(table.id); setFormMode('edit') } },
+          { key: 'qr', label: 'QR mappings', onSelect: () => setMappingTable(table) }
+        ]}
         emptyState={
           <ManagementEmptyState
             title="No tables"
-            description="Create the first table to generate a guest QR path."
+            description="Create a table, then attach your printed QR links."
           />
         }
         columns={[
@@ -265,13 +230,6 @@ export function TableManagementView({
             )
           },
           {
-            key: 'qr',
-            header: 'QR path',
-            searchValue: (table) => table.qrPath,
-            sortValue: (table) => table.qrPath,
-            render: (table) => <code className="text-sm">{table.qrPath}</code>
-          },
-          {
             key: 'status',
             header: 'Availability',
             searchValue: (table) => table.isActive ? 'active available visible' : 'inactive unavailable hidden',
@@ -280,24 +238,7 @@ export function TableManagementView({
               <TableAvailabilityToggle table={table} updateStatusAction={updateStatusAction} />
             )
           },
-          {
-            key: 'edit',
-            header: '',
-            className: 'w-[88px] text-right',
-            hideable: false,
-            render: (table) => (
-              <div className="flex justify-end gap-2">
-                <CopyTableLinkButton table={table} />
-                <ManagementRowEditButton
-                  label={`Edit ${table.label}`}
-                  onClick={() => {
-                    setSelectedId(table.id)
-                    setFormMode('edit')
-                  }}
-                />
-              </div>
-            )
-          }
+
         ]}
       />
     </div>

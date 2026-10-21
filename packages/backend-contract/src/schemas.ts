@@ -306,7 +306,7 @@ export const adminTableSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
   isActive: z.boolean(),
-  qrPath: z.string().min(1),
+  qrCode: z.string().nullable(),
   createdAt: z.string()
 })
 
@@ -321,7 +321,15 @@ export const tableMutationResponseSchema = z.object({
 })
 
 export const tableRequestSchema = z.object({
-  label: z.string().trim().min(1).max(120)
+  label: z.string().trim().min(1).max(120),
+  qrCode: z.string().trim().toLowerCase().min(1).max(64)
+    .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/, 'Use letters, digits, and hyphens; start and end with a letter or digit.')
+    .nullable().optional()
+})
+
+export const tableResolutionResponseSchema = z.object({
+  ok: z.literal(true),
+  table: z.object({ id: z.string().min(1), label: z.string(), isActive: z.boolean() })
 })
 
 export const tableStatusRequestSchema = z.object({
@@ -842,3 +850,24 @@ export type TransferToTabRequest = z.infer<typeof transferToTabRequestSchema>
 export type UpdateCafeSettingsRequest = z.infer<typeof updateCafeSettingsRequestSchema>
 export type LiveEvent = z.infer<typeof liveEventSchema>
 export type LiveTicketResponse = z.infer<typeof liveTicketResponseSchema>
+
+export const globalTableQrResponseSchema = z.object({
+  ok: z.literal(true), cafeSlug: z.string().min(1), tableId: z.string().min(1), isActive: z.boolean()
+})
+
+export const tableQrMappingRequestSchema = z.object({ token: z.string().uuid().transform(value => value.toLowerCase()) })
+export const tableQrMappingsResponseSchema = z.object({
+  ok: z.literal(true), mappings: z.array(z.object({ token: z.string().uuid(), qrPath: z.string() }))
+})
+
+export const publicMenuResponseSchema = z.object({
+  ok: z.literal(true),
+  cafe: z.object({ name: z.string(), logoUrl: imageUrlSchema.nullable(), logoLightUrl: imageUrlSchema.nullable(), logoDarkUrl: imageUrlSchema.nullable(), lightColorScheme: cafeColorSchemeSchema.nullable(), darkColorScheme: cafeColorSchemeSchema.nullable() }),
+  categories: z.array(z.object({ id: z.string(), name: z.string(), sort_order: z.number().int() })),
+  items: z.array(z.object({
+    id: z.string(), category_id: z.string(), name: z.string(), description: z.string().nullable(),
+    diet_type: menuItemDietTypeSchema.nullable(), image_url: imageUrlSchema.nullable(), price_cents: z.number().int(),
+    half_price_cents: z.number().int().nullable(), full_price_cents: z.number().int().nullable(), sort_order: z.number().int()
+  }))
+})
+export type PublicMenuResponse = z.infer<typeof publicMenuResponseSchema>

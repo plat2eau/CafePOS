@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { SectionCard } from '@/components/ui/section-card'
-import { MoreHorizontal, ReceiptText, Table2 } from 'lucide-react'
+import { MoreHorizontal, ReceiptText, Armchair } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { AdminOrder, AdminOutCheck, AdminOverviewData, AdminTableOption } from '@/lib/admin-data'
 import { formatTimestamp, toPrice } from './helpers'
@@ -320,7 +320,7 @@ function TableSessionCard({
       <SessionCardShell
         badge={(
           <SessionTypeBadge
-            icon={<Table2 aria-hidden="true" className="size-3.5" strokeWidth={2.25} />}
+            icon={<Armchair aria-hidden="true" className="size-3.5" strokeWidth={2.25} />}
             label="Table"
             muted
           />
@@ -360,7 +360,7 @@ function TableSessionCard({
       badge={(
         <div className="flex flex-wrap items-center gap-1.5">
           <SessionTypeBadge
-            icon={<Table2 aria-hidden="true" className="size-3.5" strokeWidth={2.25} />}
+            icon={<Armchair aria-hidden="true" className="size-3.5" strokeWidth={2.25} />}
             label="Table"
           />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--accent-rgb)/0.24)] bg-[var(--card-bg-strong)] px-2.5 py-1 text-xs font-bold text-foreground">

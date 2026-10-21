@@ -2,7 +2,8 @@ import { tableRequestSchema } from '@cafepos/backend-contract'
 
 export function parseTableForm(formData: FormData) {
   return tableRequestSchema.safeParse({
-    label: String(formData.get('label') ?? '').trim()
+    label: String(formData.get('label') ?? '').trim(),
+    ...(formData.has('qrCode') ? { qrCode: String(formData.get('qrCode') ?? '').trim() || (formData.has('tableId') ? null : undefined) } : {})
   })
 }
 

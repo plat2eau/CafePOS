@@ -85,10 +85,10 @@ export async function createAdminOrder(
                 guest_phone,
                 last_active_at
               )
-              values ($1, $2, 'Guest', null, now())
+              values ($1, $2, $3, $4, now())
               returning id
             `,
-            [context.cafeId, input.tableId]
+            [context.cafeId, input.tableId, customerName.trim() || 'Guest', customerPhone.trim() || null]
           )
         )
         sessionId = created.rows[0].id

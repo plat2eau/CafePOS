@@ -29,6 +29,278 @@
     { "name": "Support" }
   ],
   "paths": {
+    "/q/{token}/resolve": {
+      "get": {
+        "tags": [
+          "Public Menu"
+        ],
+        "operationId": "resolveGlobalTableQr",
+        "summary": "Resolve a global QR hash to its cafe and table",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalTableQrResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "description": "Invalid or unmapped UUIDs return 404."
+      }
+    },
+    "/c/{cafeSlug}/tables/{code}/resolve": {
+      "get": {
+        "tags": [
+          "Public Menu"
+        ],
+        "operationId": "resolveTableCode",
+        "summary": "Resolve a cafe-local table ID or QR alias",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CafeSlugPath"
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableResolutionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/c/{cafeSlug}/menu": {
+      "get": {
+        "tags": [
+          "Public Menu"
+        ],
+        "operationId": "getPublicMenu",
+        "summary": "Read public branding and available menu items without creating a session",
+        "description": "Returns active categories and available items in those categories. Responses use Cache-Control: no-store.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CafeSlugPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicMenuResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/tables/{tableId}/qr-mappings": {
+      "get": {
+        "tags": [
+          "Menu Management"
+        ],
+        "operationId": "getTableQrMappings",
+        "summary": "List global QR mappings for a table",
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CafeIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/TableIdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableQrMappingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Menu Management"
+        ],
+        "operationId": "attachTableQrMapping",
+        "summary": "Attach a global QR hash to a table",
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CafeIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/TableIdPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableQrMappingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TableQrMappingRequest"
+              }
+            }
+          }
+        },
+        "description": "Idempotent when already attached to this table; returns 409 if assigned to another table. Requires owner/admin mutation access."
+      }
+    },
+    "/admin/tables/{tableId}/qr-mappings/{token}": {
+      "delete": {
+        "tags": [
+          "Menu Management"
+        ],
+        "operationId": "deleteTableQrMapping",
+        "summary": "Delete a QR mapping from this table",
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CafeIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/TableIdPath"
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableQrMappingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "description": "Idempotent for an absent mapping. Other mappings and table sessions remain unchanged. Requires owner/admin mutation access."
+      }
+    },
     "/health": {
       "get": {
         "tags": ["Health"],
@@ -2539,6 +2811,279 @@
       }
     },
     "schemas": {
+      "GlobalTableQrResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "cafeSlug",
+          "tableId",
+          "isActive"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "cafeSlug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tableId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TableResolutionResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "table"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "table": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "isActive"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "isActive": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "TableQrMappingRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TableQrMappingsResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "mappings"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "token",
+                "qrPath"
+              ],
+              "properties": {
+                "token": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "qrPath": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "PublicMenuResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "cafe",
+          "categories",
+          "items"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "cafe": {
+            "type": "object",
+            "required": [
+              "name",
+              "logoUrl",
+              "logoLightUrl",
+              "logoDarkUrl",
+              "lightColorScheme",
+              "darkColorScheme"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "logoUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 500,
+                "pattern": "^(?:$|/|https?://)",
+                "description": "Empty, app-relative, or HTTP(S) image URL."
+              },
+              "logoLightUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 500,
+                "pattern": "^(?:$|/|https?://)",
+                "description": "Empty, app-relative, or HTTP(S) image URL."
+              },
+              "logoDarkUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 500,
+                "pattern": "^(?:$|/|https?://)",
+                "description": "Empty, app-relative, or HTTP(S) image URL."
+              },
+              "lightColorScheme": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CafeColorScheme"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "darkColorScheme": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CafeColorScheme"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "sort_order"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sort_order": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "category_id",
+                "name",
+                "description",
+                "diet_type",
+                "image_url",
+                "price_cents",
+                "half_price_cents",
+                "full_price_cents",
+                "sort_order"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "category_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "diet_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "veg",
+                    "egg",
+                    "non-veg",
+                    null
+                  ]
+                },
+                "image_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500,
+                  "pattern": "^(?:$|/|https?://)",
+                  "description": "Empty, app-relative, or HTTP(S) image URL."
+                },
+                "price_cents": {
+                  "type": "integer"
+                },
+                "half_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "full_price_cents": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sort_order": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
       "OkResponse": {
         "type": "object",
         "required": ["ok"],
@@ -3539,13 +4084,32 @@
       },
       "AdminTable": {
         "type": "object",
-        "required": ["id", "label", "isActive", "qrPath", "createdAt"],
+        "required": [
+          "id",
+          "label",
+          "isActive",
+          "createdAt",
+          "qrCode"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "label": { "type": "string" },
-          "isActive": { "type": "boolean" },
-          "qrPath": { "type": "string" },
-          "createdAt": { "type": "string" }
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "qrCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       },
       "AdminTablesResponse": {
@@ -3566,8 +4130,26 @@
       },
       "TableRequest": {
         "type": "object",
-        "required": ["label"],
-        "properties": { "label": { "type": "string", "minLength": 1, "maxLength": 120 } }
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "qrCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+            "description": "Optional legacy cafe-local alias; omitted preserves the existing alias, null clears it."
+          }
+        }
       },
       "TableStatusRequest": {
         "type": "object",

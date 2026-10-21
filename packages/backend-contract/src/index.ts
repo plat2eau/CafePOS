@@ -78,6 +78,10 @@ export {
   tableOrderingPageDataSchema,
   tableMutationResponseSchema,
   tableRequestSchema,
+  tableResolutionResponseSchema,
+  globalTableQrResponseSchema,
+  tableQrMappingRequestSchema,
+  tableQrMappingsResponseSchema,
   tableStatusRequestSchema,
   staffCreateRequestSchema,
   staffInviteRequestSchema,
@@ -174,3 +178,5 @@ export {
   type TransferToTabRequest,
   type UpdateCafeSettingsRequest
 } from './schemas.js'
+
+export { publicMenuResponseSchema, type PublicMenuResponse } from './schemas.js'

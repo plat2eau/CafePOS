@@ -1,3 +1,4 @@
+import './order-composer.css'
 import { Fragment } from 'react'
 import SearchBar from '@/components/SearchBar'
 import { Button } from '@/components/ui/button'
@@ -15,6 +16,7 @@ import { LoadingButton } from '@/components/ui/loading-button'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
 import { SummaryRow } from '@/components/ui/summary-row'
 import { Textarea } from '@/components/ui/textarea'
+import { AdminMenuCategoryNavigator } from './AdminMenuCategoryNavigator'
 import { AdminOrderTargetFields } from './AdminOrderTargetFields'
 import { buildQuantityKey, isPortionEnabled, toPrice } from './helpers'
 import type { useAdminOrderComposer } from './useAdminOrderComposer'
@@ -154,25 +156,15 @@ export function AdminOrderComposerDialog({
               label="Search items"
               placeholder="Search by item, description, or category"
               summary={searchSummary}
+              className="adminComposerSearch"
             >
               {menuCategorySections.length > 1 ? (
-                <nav className="menuFloatingNavigator" aria-label="Menu sections">
-                  <div className="menuFloatingNavigatorInner" ref={navigatorRef}>
-                    {menuCategorySections.map((category) => (
-                      <Button
-                        key={category.id}
-                        className="menuFloatingNavigatorPill"
-                        size="sm"
-                        variant={activeMenuCategoryId === category.id ? 'default' : 'secondary'}
-                        type="button"
-                        data-category-id={category.id}
-                        onClick={() => onJumpToMenuCategory(category.id, category.anchorId)}
-                      >
-                        {category.name}
-                      </Button>
-                    ))}
-                  </div>
-                </nav>
+                <AdminMenuCategoryNavigator
+                  activeCategoryId={activeMenuCategoryId}
+                  categories={menuCategorySections}
+                  navigatorRef={navigatorRef}
+                  onJumpToCategory={onJumpToMenuCategory}
+                />
               ) : null}
             </SearchBar>
 

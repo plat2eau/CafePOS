@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { Check } from 'lucide-react'
+import { useTonePreview } from '@/features/admin-notifier/useTonePreview'
 import { ButtonSpinner } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -13,8 +15,17 @@ import {
 import { signOutAdmin } from '@/lib/admin-session-client'
 import { selectedAdminCafeStorageKey } from '@/lib/admin-cafe-selection'
 import {
+  adminNotificationToneOptions,
+  defaultNewOrderTonePreference,
+  newOrderSoundPreferenceEventName,
+  newOrderSoundPreferenceStorageKey,
+  newOrderTonePreferenceEventName,
+  newOrderTonePreferenceStorageKey,
   readNewOrderSoundPreference,
-  writeNewOrderSoundPreference
+  readNewOrderTonePreference,
+  writeNewOrderSoundPreference,
+  writeNewOrderTonePreference,
+  type AdminNotificationToneId
 } from '@/lib/admin-notification-preferences'
 import {
   colorSchemeStorageKey,
@@ -46,22 +57,51 @@ export default function AdminProfileMenu({
   cafe = null,
   canSwitchCafe = false
 }: AdminProfileMenuProps) {
+  const { previewTone, stopPreview } = useTonePreview()
   const [isPending, setIsPending] = useState(false)
   const [isNewOrderSoundEnabled, setIsNewOrderSoundEnabled] = useState(true)
+  const [selectedToneId, setSelectedToneId] =
+    useState<AdminNotificationToneId>(defaultNewOrderTonePreference)
   const [selectedScheme, setSelectedScheme] = useState<ColorSchemeId>(defaultColorScheme)
   const userName = auth?.displayName?.trim() || auth?.email?.trim() || 'Staff'
   const avatarUrl = auth?.avatarUrl?.trim() || '/default-admin-avatar.svg'
   const isDarkMode = selectedScheme === 'dark'
 
   useEffect(() => {
-    setIsNewOrderSoundEnabled(readNewOrderSoundPreference())
+    function syncNotificationPreferences() {
+      setIsNewOrderSoundEnabled(readNewOrderSoundPreference())
+      setSelectedToneId(readNewOrderTonePreference())
+    }
+
+    function handleStorage(event: StorageEvent) {
+      if (
+        event.key === null ||
+        event.key === newOrderSoundPreferenceStorageKey ||
+        event.key === newOrderTonePreferenceStorageKey
+      ) {
+        syncNotificationPreferences()
+      }
+    }
+
+    syncNotificationPreferences()
     setSelectedScheme(
       (document.documentElement.dataset.colorScheme as ColorSchemeId | undefined) ??
         defaultColorScheme
     )
+
+    window.addEventListener(newOrderSoundPreferenceEventName, syncNotificationPreferences)
+    window.addEventListener(newOrderTonePreferenceEventName, syncNotificationPreferences)
+    window.addEventListener('storage', handleStorage)
+
+    return () => {
+      window.removeEventListener(newOrderSoundPreferenceEventName, syncNotificationPreferences)
+      window.removeEventListener(newOrderTonePreferenceEventName, syncNotificationPreferences)
+      window.removeEventListener('storage', handleStorage)
+    }
   }, [])
 
   async function handleLogout() {
+    stopPreview()
     setIsPending(true)
     await signOutAdmin()
   }
@@ -79,6 +119,12 @@ export default function AdminProfileMenu({
 
     writeNewOrderSoundPreference(nextValue)
     setIsNewOrderSoundEnabled(nextValue)
+  }
+
+  function changeOrderNoticeTone(toneId: AdminNotificationToneId) {
+    writeNewOrderTonePreference(toneId)
+    setSelectedToneId(toneId)
+    previewTone(toneId)
   }
 
   function clearSelectedCafe() {
@@ -158,6 +204,31 @@ export default function AdminProfileMenu({
             {isNewOrderSoundEnabled ? 'On' : 'Off'}
           </span>
         </DropdownMenuItem>
+        <DropdownMenuLabel className="adminProfileMenuSectionLabel">
+          Order notice tone
+        </DropdownMenuLabel>
+        {adminNotificationToneOptions.map((tone) => {
+          const isSelected = selectedToneId === tone.id
+
+          return (
+            <DropdownMenuItem
+              key={tone.id}
+              className="adminProfileMenuItem adminProfileMenuToneItem"
+              role="menuitemradio"
+              aria-checked={isSelected}
+              aria-label={`Use ${tone.label} order notice tone`}
+              onSelect={(event) => {
+                event.preventDefault()
+                changeOrderNoticeTone(tone.id)
+              }}
+            >
+              <span>{tone.label}</span>
+              <span className="adminProfileMenuToneIndicator">
+                {isSelected ? <Check className="size-4" aria-hidden="true" /> : null}
+              </span>
+            </DropdownMenuItem>
+          )
+        })}
         <DropdownMenuItem
           className="adminProfileMenuSignOut"
           onSelect={(event) => {

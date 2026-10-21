@@ -52,6 +52,15 @@ trusted request body.
 If a user belongs to one active cafe, the app may select it automatically. If a user belongs to
 multiple active cafes, the app must provide a cafe switcher.
 
+### Global QR entry links
+
+New printed table QR codes use `/q/[token]`, where a random UUID is unique across all tables.
+This entry route resolves the token to its owning cafe and canonical table ID, then temporarily
+redirects to the existing tenant-scoped ordering page. It creates no session and grants no PIN
+bypass. Tokens survive label and cafe-slug changes. Global lookup is an explicit exception only
+for locating the cafe; subsequent workflows remain tenant-scoped. Existing scoped IDs/aliases
+continue working. Table management issues global paths and no longer offers alias editing.
+
 ### Guest Table URLs
 
 Current Vercel guest ordering URLs:
@@ -65,6 +74,12 @@ Future branded guest ordering URLs:
 ```text
 https://[cafeSlug].cafepos.in/table/[tableId]
 ```
+
+Table links also accept one configured QR alias per table: `/c/[cafeSlug]/table/[code]`.
+Legacy table-ID links remain valid. Aliases are unique within a cafe and cannot collide with another
+table's ID. Guest pages resolve codes within the cafe before reading cookies or starting any
+session workflow; cookies, storage, orders, and receipts always use the canonical table ID.
+Changing/clearing an alias invalidates its previous URL; no historical alias redirects are kept.
 
 The service must resolve `cafeSlug` and `tableId` together. `tableId` alone is not a tenant-safe
 identifier.
@@ -210,3 +225,9 @@ Phase 01 may start when:
 - `cafe_memberships` as role source of truth is accepted.
 - Current-session logout behavior is preserved.
 - Explicit tenant provisioning is accepted for development, tests, and production workflows.
+
+### Many-to-one global QR mappings
+
+Global `/q/[token]` resolution uses `table_qr_mappings`: each UUID belongs to one canonical cafe/table pair, while a table accepts multiple UUIDs. Existing primary tokens are backfilled; new primary tokens register automatically. Owner/admin attachment rejects hashes already owned by another table and is idempotent for the same table. Extra mappings do not change session ownership, PIN checks, or tenant scope. No batch printing, inventory, or reassignment workflow is introduced.
+
+After migration 0045, tables have no primary token or automatic QR generation. Existing generated hashes remain ordinary mappings; owner/admin users attach the preprinted hashes they need.

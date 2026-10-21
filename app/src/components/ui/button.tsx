@@ -14,6 +14,7 @@ const buttonVariants = cva(
         secondary:
           'border border-primary bg-transparent text-primary shadow-sm hover:bg-accent hover:text-accent-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
+        soft: 'border border-[rgb(var(--accent-rgb)/0.22)] bg-[rgb(var(--accent-rgb)/0.08)] text-primary shadow-none hover:border-[rgb(var(--accent-rgb)/0.35)] hover:bg-[rgb(var(--accent-rgb)/0.14)] hover:text-primary focus-visible:ring-[rgb(var(--accent-rgb)/0.24)] data-[state=open]:border-[rgb(var(--accent-rgb)/0.35)] data-[state=open]:bg-[rgb(var(--accent-rgb)/0.14)]',
         link: 'text-primary underline-offset-4 hover:underline'
       },
       size: {
